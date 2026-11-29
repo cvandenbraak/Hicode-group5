@@ -107,9 +107,191 @@ GLOSSARY = {
             "are often added, so it is best to pay or contact the sender quickly."
         ),
     },
+    "bewijs van inschrijving": {
+        "aliases": [
+            "inschrijvingsbewijs",
+            "bewijs van inschrijving brp",
+            "bewijs van inschrijving rni",
+            "registration certificate",
+        ],
+        "explanation": (
+            "'Bewijs van inschrijving' is the proof of registration you receive from the "
+            "municipality after registering in the BRP or RNI. You often need it to open a "
+            "bank account, arrange healthcare, or apply for other services."
+        ),
+    },
     "vervaldatum": {
         "aliases": ["uiterste betaaldatum"],
         "explanation": "The 'vervaldatum' is the deadline by which you have to pay.",
+    },
+    "brp": {
+        "aliases": [
+            "basisregistratie personen",
+            "basisregistratie",
+            "gemeentelijke basisadministratie",
+            "gba",
+            "personal records database",
+        ],
+        "explanation": (
+            "The 'BRP' (Basisregistratie Personen) is the municipal database in which all "
+            "residents of the Netherlands are registered. If you stay in the Netherlands for "
+            "more than four months, you must register with the municipality."
+        ),
+    },
+    "rni": {
+        "aliases": [
+            "registratie niet-ingezetenen",
+            "registratie niet ingezetenen",
+            "non-residents records",
+        ],
+        "explanation": (
+            "The 'RNI' (Registratie Niet-Ingezetenen) is a registration for people who stay in "
+            "the Netherlands for less than four months, for example for work or study. You "
+            "still receive a BSN after registering."
+        ),
+    },
+    "burgerservicenummer": {
+        "aliases": ["bsn", "burger service nummer", "citizen service number", "sofinummer"],
+        "explanation": (
+            "A 'burgerservicenummer' (BSN) is your unique personal number in the Netherlands. "
+            "You receive it after registering in the BRP or RNI. You need it for work, a bank "
+            "account, health insurance and many official applications."
+        ),
+    },
+    "uittreksel brp": {
+        "aliases": [
+            "uittreksel basisregistratie personen",
+            "uittreksel gba",
+            "brp uittreksel",
+        ],
+        "explanation": (
+            "An 'uittreksel BRP' is an official extract from the BRP. You can request it from "
+            "the municipality as proof of your address, marital status, or other personal data."
+        ),
+    },
+    "digid": {
+        "aliases": ["digi-d", "digital identity"],
+        "explanation": (
+            "'DigiD' is your digital identity for Dutch government websites. With DigiD you can "
+            "arrange matters online, such as applying for benefits (toeslagen), viewing your "
+            "tax information, or communicating with the municipality."
+        ),
+    },
+    "ind": {
+        "aliases": [
+            "immigratie- en naturalisatiedienst",
+            "immigration and naturalisation service",
+            "immigration service",
+        ],
+        "explanation": (
+            "The 'IND' (Immigratie- en Naturalisatiedienst) is the Dutch immigration service. "
+            "It handles residence permits and naturalisation. Documents from the IND can be "
+            "required when you register with the municipality."
+        ),
+    },
+    "verblijfsvergunning": {
+        "aliases": [
+            "verblijfsdocument",
+            "residence permit",
+            "mvv",
+            "machtiging tot voorlopig verblijf",
+        ],
+        "explanation": (
+            "A 'verblijfsvergunning' is a residence permit that gives you the right to live in "
+            "the Netherlands. An 'MVV' (Machtiging tot Voorlopig Verblijf) is a special visa you "
+            "may need before travelling to the Netherlands."
+        ),
+    },
+    "inburgering": {
+        "aliases": ["inburgeren", "civic integration", "integration"],
+        "explanation": (
+            "'Inburgering' is the process in which newcomers learn the Dutch language and "
+            "knowledge of Dutch society. The municipality plays a role in offering integration "
+            "courses."
+        ),
+    },
+    "geboorteakte": {
+        "aliases": ["birth certificate", "akte van geboorte"],
+        "explanation": (
+            "A 'geboorteakte' is your birth certificate. You often need it when you register "
+            "with the municipality. Foreign birth certificates usually need to be legalised and "
+            "may need to be translated by a sworn translator."
+        ),
+    },
+    "huwelijksakte": {
+        "aliases": ["marriage certificate", "akte van huwelijk"],
+        "explanation": (
+            "A 'huwelijksakte' is your marriage certificate. If you are married, you may need to "
+            "show it when registering with the municipality. Foreign marriage certificates often "
+            "need to be legalised and translated."
+        ),
+    },
+    "echtscheidingsakte": {
+        "aliases": ["divorce certificate", "akte van echtscheiding"],
+        "explanation": (
+            "An 'echtscheidingsakte' is your divorce certificate. If you are divorced, you may "
+            "need to show it when registering with the municipality. Foreign divorce certificates "
+            "often need to be legalised and translated."
+        ),
+    },
+    "legalisatie": {
+        "aliases": ["legaliseren", "apostille", "legalisation"],
+        "explanation": (
+            "'Legalisatie' means that an official document from another country is made valid "
+            "for use in the Netherlands. This often involves a stamp (apostille) from the "
+            "authorities of the country of origin. Check with the municipality or "
+            "NederlandWereldwijd.nl which rules apply to your documents."
+        ),
+    },
+    "beëdigd vertaler": {
+        "aliases": [
+            "beedigde vertaler",
+            "sworn translator",
+            "gecertificeerde vertaler",
+        ],
+        "explanation": (
+            "A 'beëdigd vertaler' (sworn translator) is a translator whose translations are "
+            "officially recognised. Foreign documents often need to be translated by a sworn "
+            "translator before the municipality will accept them."
+        ),
+    },
+    "huurcontract": {
+        "aliases": [
+            "huurovereenkomst",
+            "lease contract",
+            "rental contract",
+            "tenancy agreement",
+        ],
+        "explanation": (
+            "A 'huurcontract' (or 'huurovereenkomst') is your rental contract. You can use it as "
+            "proof of your address when registering with the municipality."
+        ),
+    },
+    "koopcontract": {
+        "aliases": ["koopovereenkomst", "purchase contract", "sales contract"],
+        "explanation": (
+            "A 'koopcontract' (or 'koopovereenkomst') is the contract for buying a home. You can "
+            "use it as proof of your address when registering with the municipality."
+        ),
+    },
+    "verklaring van inwoning": {
+        "aliases": ["inwoningsverklaring", "verklaring inwoning"],
+        "explanation": (
+            "A 'verklaring van inwoning' is a declaration that you live at someone else's "
+            "address. If you are staying with someone, the municipality may ask for this "
+            "together with a toestemmingsverklaring from the main resident."
+        ),
+    },
+    "toestemmingsverklaring hoofdbewoner": {
+        "aliases": [
+            "toestemmingsverklaring",
+            "verklaring hoofdbewoner",
+            "consent main resident",
+        ],
+        "explanation": (
+            "A 'toestemmingsverklaring van de hoofdbewoner' is a written declaration in which "
+            "the main resident of an address gives permission for you to register there."
+        ),
     },
 }
 
