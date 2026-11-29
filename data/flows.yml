@@ -9,214 +9,613 @@ flows:
       - "hello there"
       - "good morning"
 
-      Do not start this flow for questions about letters or
-      taxes, or because an earlier message contained a greeting.
-      Do NOT start this flow for messages that are not a
-      greeting, such as "zxcv", "asdf qwer", or "???".
+      Do not start this flow for questions about letters, taxes,
+      permits, moving, or housing, or because an earlier message
+      contained a greeting. Do NOT start for punctuation or gibberish
+      such as "???", "zxcv", "asdf", or "blabla".
     run_pattern_completed: false
     steps:
       - action: utter_greet
 
+  explain_capabilities:
+    description: |
+      Explain what SettleNL can help with when the user asks about
+      the chatbot's capabilities, features, or how to get started.
+
+      Examples:
+      - "What can you do?"
+      - "Help"
+      - "What topics can you answer?"
+    run_pattern_completed: false
+    steps:
+      - action: utter_capabilities
+
   ask_term_meaning:
     description: |
-      Explain an official Dutch word or phrase that the user
-      does not understand, usually a term from a letter sent
-      by the municipality or another Dutch authority.
+      Explain an official Dutch word or phrase that the user does
+      not understand, such as a term from a municipal letter,
+      tax bill, IND letter, or rental contract.
 
       Examples:
       - "I got a letter from the municipality and it mentions
         'aanslag gemeentelijke belastingen'. What does that mean?"
       - "What does 'rioolheffing' mean?"
+      - "What is 'kwijtschelding'?"
       - "There's a word in my letter I don't understand."
 
-      Do NOT start this flow for questions about waste tax
-      itself, such as "Is waste tax the same for everyone?".
-      Those belong to ask_waste_tax_info.
-
-      Do NOT start this flow for other questions about living
-      in the Netherlands, such as "How do I register at the
-      municipality?". Those are not supported: respond with
-      SearchAndReply().
+      Do NOT start this flow for general policy or calculation
+      questions about taxes (e.g. "Is waste tax the same for everyone?"
+      or "Who pays property tax?"). Those belong to ask_tax_info.
     run_pattern_completed: false
     steps:
       - set_slots:
           - term_attempts: 0
           - term_retry: false
           - rephrase_count: 0
+          - suggested_term: null
+          - confirm_suggestion: null
 
       - id: ask_term
         collect: term
         description: |
           The Dutch word or phrase the user does not understand,
-          copied exactly as it is written in the letter,
-          such as "aanslag gemeentelijke belastingen".
+          copied as written by the user (e.g. "aanslag gemeentelijke
+          belastingen", "woz-waarde", "kwijtschelding").
 
           Keep the original Dutch wording. Do not translate it.
-          Do not invent a term. Do not treat "letter", "term",
-          or "word" as the term itself.
+          Do not treat generic words like "letter", "term", or "word"
+          as the term itself. If the user describes a concept in English
+          without giving a Dutch word (e.g. "underground container card"),
+          copy that English phrase into `term` so the assistant can suggest
+          the matching Dutch term.
 
-          When the user answers this question with a word,
-          set it as the term, even if it looks unknown or
-          meaningless, such as "blabla". The assistant checks
-          the term itself. Do not cancel the flow for it.
+          IMPORTANT: When the user answers this question with ANY word
+          or phrase, set `term` to that input—even if it looks unknown,
+          misspelled, or meaningless (such as "zxcvbnm" or "blabla").
+          The action validates it. NEVER cancel the flow for an unknown word.
+        next: lookup_term_step
 
-      - action: action_lookup_term
+      - id: lookup_term_step
+        action: action_lookup_term
         next:
           - if: slots.term_known
-            then:
-              - action: utter_explain_term
-                next: END
+            then: show_term_explanation
+          - if: slots.suggested_term
+            then: confirm_term_suggestion
           - if: slots.term_attempts > 2
-            then:
-              - action: utter_term_referral
-                next: END
+            then: refer_unknown_term
           - else: ask_term
 
-  ask_waste_tax_info:
-    description: |
-      Answer the user's question about waste tax
-      (afvalstoffenheffing), the local charge for collecting
-      household waste.
-
-      Examples:
-      - "Is waste tax the same for everyone?"
-      - "How is the waste tax calculated?"
-      - "Why do I have to pay for waste collection?"
-
-      Do NOT start this flow when the user asks what a term
-      in a letter means. Those belong to ask_term_meaning.
-
-      Do NOT start this flow for other questions about living
-      in the Netherlands, such as "How do I register at the
-      municipality?". Those are not supported: respond with
-      SearchAndReply().
-    run_pattern_completed: false
-    steps:
-      - set_slots:
-          - tax_type: waste_tax
-          - rephrase_count: 0
-
-      - id: answer_waste_tax
-        collect: waste_tax_followup
-        utter: utter_waste_tax_answer
+      - id: confirm_term_suggestion
+        collect: confirm_suggestion
         ask_before_filling: true
-        description: &followup_description |
-          What the user wants to do after the waste tax answer.
+        description: |
+          Whether the user confirms the suggested term.
+          Set true for "yes", "yeah", "that one", "correct".
+          Set false for "no", "nope", "not that".
+        next: check_suggestion_result
 
-          Set "confirm_understanding" when the user says it is
-          clear now, says thanks, or otherwise shows they
-          understand, such as "Ah now it's clear thnx",
-          "got it, thx", or "ok thank you, that makes sense".
-          These answers do not cancel the flow.
-
-          Set "more_info" when the user wants to know more
-          about waste tax, such as "tell me more".
-
-          Set "share_letter" when the user wants to share,
-          paste, or describe the content of the letter they
-          received, or pastes the letter text directly.
+      - id: check_suggestion_result
+        action: action_confirm_suggested_term
         next:
-          - if: slots.waste_tax_followup == "more_info"
-            then: give_more_details
-          - if: slots.waste_tax_followup == "share_letter"
-            then: explain_letter
-          - else: confirm_understanding
+          - if: slots.term_known
+            then: show_term_explanation
+          - if: slots.term_attempts > 2
+            then: refer_unknown_term
+          - else: ask_term
 
-      - id: give_more_details
-        collect: waste_tax_followup
-        utter: utter_waste_tax_details
-        ask_before_filling: true
-        description: *followup_description
-        next:
-          - if: slots.waste_tax_followup == "more_info"
-            then:
-              - action: utter_waste_tax_no_more_info
-                next: anything_else
-          - if: slots.waste_tax_followup == "share_letter"
-            then: explain_letter
-          - else: confirm_understanding
+      - id: show_term_explanation
+        action: utter_explain_term
+        next: cleanup_term
 
-      - id: explain_letter
-        call: share_letter_content
-        next: anything_else
+      - id: refer_unknown_term
+        action: utter_term_referral
+        next: cleanup_term
 
-      - id: confirm_understanding
-        action: utter_glad_to_hear
-        next: anything_else
-
-      - id: anything_else
-        link: offer_more_help
+      - id: cleanup_term
+        set_slots:
+          - term: null
+          - term_known: false
+          - term_explanation: null
+          - suggested_term: null
+          - confirm_suggestion: null
+          - term_retry: false
+        next: END
 
   share_letter_content:
     description: |
-      Explain what a letter says when the user wants to share,
-      paste, or describe the text of a letter they received.
+      Explain what an official Dutch letter says when the user wants
+      to share, paste, or describe the text of a letter they received.
 
       Examples:
       - "Can I send you the text of my letter?"
       - "Here is my letter: ..."
 
-      Do NOT start this flow when the user only asks what a
-      single term means. Those belong to ask_term_meaning.
+      Do NOT start this flow when the user only asks what a single
+      term means (use ask_term_meaning instead).
     run_pattern_completed: false
     steps:
+      - set_slots:
+          - rephrase_count: 0
+
       - action: action_check_letter_in_message
 
       - collect: letter_content
         description: |
-          The text of the letter the user received, as pasted
-          or typed by the user. Copy it as completely as possible.
-          Do not summarise or translate it.
-
-          Only set this slot when the user gives the text of the
-          letter itself. Leave it unset for questions, such as
-          "Is waste tax the same for everyone?".
+          The text of the letter the user received, pasted or typed
+          as completely as possible without translating or summarising.
+          Leave unset for ordinary questions.
 
       - action: action_explain_letter
+      - link: offer_more_help
+
+  ask_tax_info:
+    description: |
+      Answer questions about Dutch local taxes and tax payment options:
+      waste tax (afvalstoffenheffing), sewage tax (rioolheffing),
+      property tax (OZB / onroerendezaakbelasting), water board tax
+      (waterschapsbelasting), general municipal taxes, or payment plans
+      and tax remission (kwijtschelding / betalingsregeling).
+
+      Examples:
+      - "What is waste tax?"
+      - "Is waste tax the same for everyone?"
+      - "Who pays sewage tax, the landlord or the tenant?"
+      - "What is waterschapsbelasting and how do I pay?"
+      - "Can I get tax remission if my income is low?"
+
+      Do NOT start this flow when the user only asks for the definition
+      of an unfamiliar Dutch word in a letter (use ask_term_meaning).
+    run_pattern_completed: false
+    steps:
+      - set_slots:
+          - rephrase_count: 0
+          - tax_details_given: false
+
+      - id: collect_tax_type
+        collect: tax_type
+        description: |
+          Which local tax the user is asking about:
+          - "waste_tax": waste tax / afvalstoffenheffing
+          - "sewage_tax": sewage tax / rioolheffing
+          - "property_tax": property tax / OZB / onroerendezaakbelasting
+          - "water_tax": water board tax / waterschapsbelasting / zuiveringsheffing
+          - "remission_payment": kwijtschelding, payment plan, or direct debit
+          - "municipal_taxes": general municipal taxes / aanslag gemeentelijke belastingen
+          If the user asks a follow-up like "Does everyone pay the same?"
+          right after asking about 'aanslag gemeentelijke belastingen', set
+          "municipal_taxes" (or the matching tax if they asked about
+          afvalstoffenheffing, rioolheffing, etc.).
+        next: answer_tax
+
+      - id: answer_tax
+        action: action_answer_tax_question
+        next: collect_tax_followup
+
+      - id: collect_tax_followup
+        collect: tax_followup
+        utter: utter_ask_tax_followup
+        ask_before_filling: true
+        description: &tax_followup_desc |
+          What the user wants to do after the tax answer:
+          - "more_info": wants more details about this tax (e.g. "tell me more", "more info")
+          - "another_tax": wants to ask about a different tax (e.g. "what about sewage tax?")
+          - "share_letter": wants to paste or share their letter (e.g. "here is my letter", "can I share my letter?")
+          - "confirm_understanding": understood, thanks, or ready to move on (e.g. "got it, thanks", "that's clear")
+        next:
+          - if: slots.tax_followup == "more_info"
+            then: give_tax_details
+          - if: slots.tax_followup == "another_tax"
+            then: reset_for_another_tax
+          - if: slots.tax_followup == "share_letter"
+            then: explain_letter_from_tax
+          - else: tax_confirm
+
+      - id: give_tax_details
+        action: action_give_tax_details
+        next: collect_tax_followup_after_details
+
+      - id: collect_tax_followup_after_details
+        collect: tax_followup
+        utter: utter_ask_tax_followup_after_details
+        ask_before_filling: true
+        description: *tax_followup_desc
+        next:
+          - if: slots.tax_followup == "more_info"
+            then: give_tax_details
+          - if: slots.tax_followup == "another_tax"
+            then: reset_for_another_tax
+          - if: slots.tax_followup == "share_letter"
+            then: explain_letter_from_tax
+          - else: tax_confirm
+
+      - id: reset_for_another_tax
+        set_slots:
+          - tax_type: null
+          - tax_question_type: null
+          - tax_followup: null
+          - tax_details_given: false
+          - tax_answer_text: null
+        next: collect_tax_type
+
+      - id: explain_letter_from_tax
+        set_slots:
+          - tax_type: null
+          - tax_question_type: null
+          - tax_followup: null
+          - tax_details_given: false
+          - tax_answer_text: null
+        next: call_share_letter_from_tax
+
+      - id: call_share_letter_from_tax
+        link: share_letter_content
+
+      - id: tax_confirm
+        action: utter_glad_to_hear
+        next: cleanup_tax
+
+      - id: cleanup_tax
+        set_slots:
+          - tax_type: null
+          - tax_question_type: null
+          - tax_followup: null
+          - tax_details_given: false
+          - tax_answer_text: null
+        next: offer_help_after_tax
+
+      - id: offer_help_after_tax
+        link: offer_more_help
+
+  check_permit_and_registration:
+    description: |
+      Check whether a user moving to the Netherlands needs a residence
+      permit and whether they must register in the BRP or RNI at the
+      municipality, based on EU citizenship and length of stay.
+
+      Examples:
+      - "Moving to the NL, do I need a permit?"
+      - "Do I need to register at the municipality if I stay 3 months?"
+      - "I'm from Italy and moving to Nijmegen for a year."
+
+      Do NOT start this flow for reporting a move within the Netherlands
+      or asking whether DigiD is required to report a move (use check_digid_move).
+    run_pattern_completed: false
+    steps:
+      - set_slots:
+          - rephrase_count: 0
+          - municipality_attempts: 0
+
+      - collect: eu_citizen
+        ask_before_filling: true
+        description: |
+          Whether the user is a citizen of an EU/EEA country or Switzerland.
+          Set true if they state an EU/EEA/Swiss country (e.g. Italy, Germany,
+          France, Poland, Spain, Sweden) or answer "yes".
+          Set false if they state a non-EU country or answer "no".
+
+      - collect: nationality
+        ask_before_filling: true
+        description: |
+          The user's country of citizenship (e.g. "Italy", "Morocco", "Taiwan").
+          Fix obvious spelling typos (e.g. "Italyy" -> "Italy") if clear.
+
+      - collect: stay_duration
+        ask_before_filling: true
+        description: |
+          How long the user plans to stay in the Netherlands:
+          - "more_than_4_months": longer than 4 months (or permanently / 1 year / long term)
+          - "less_than_4_months": 4 months or less (short stay)
+
+      - action: action_evaluate_permit_registration
+
+      - collect: want_registration_guide
+        ask_before_filling: true
+        description: |
+          Whether the user wants step-by-step municipal registration
+          instructions and the link for their city.
+          Set true for yes / "what do you mean?" / "how do I register?";
+          set false for "no" / "no thanks" (do NOT cancel the flow for "no").
+        next:
+          - if: slots.want_registration_guide
+            then: ask_reg_city
+          - else: decline_reg_guide
+
+      - id: ask_reg_city
+        collect: municipality
+        description: |
+          The Dutch city or municipality the user is moving to
+          (e.g. "Nijmegen", "Delft", "Amsterdam").
+        next: lookup_reg_city
+
+      - id: lookup_reg_city
+        action: action_lookup_municipality_info
+        next:
+          - if: slots.municipality_valid
+            then: show_reg_steps
+          - if: slots.municipality_attempts > 2
+            then: refer_reg_city
+          - else: ask_reg_city
+
+      - id: show_reg_steps
+        action: utter_registration_steps
+        next: cleanup_permit
+
+      - id: refer_reg_city
+        action: utter_municipality_referral
+        next: cleanup_permit
+
+      - id: decline_reg_guide
+        action: utter_decline_guide_ack
+        next: cleanup_permit
+
+      - id: cleanup_permit
+        set_slots:
+          - want_registration_guide: null
+          - stay_duration: null
+          - nationality: null
+          - municipality: null
+        next: offer_help_after_permit
+
+      - id: offer_help_after_permit
+        link: offer_more_help
+
+  check_digid_move:
+    description: |
+      Answer questions about whether DigiD is needed to report a move
+      (adreswijziging / verhuizing doorgeven) and walk the user through
+      the steps to report their move.
+
+      Examples:
+      - "I'm moving from Delft to Nijmegen for a job. Do I need DigiD to report it?"
+      - "How do I report my change of address?"
+      - "Can I report a move without DigiD?"
+
+      Do NOT start this flow when the user asks the chatbot to log in
+      for them or offers to share their DigiD credentials (use
+      refuse_credentials_action).
+    run_pattern_completed: false
+    steps:
+      - set_slots:
+          - rephrase_count: 0
+          - municipality_attempts: 0
+
+      - id: ask_origin_city
+        collect: origin_city
+        description: |
+          The city or country the user is moving from (e.g. "Delft", "Utrecht",
+          or "abroad"). Leave UNSET unless the user mentions where they are moving from.
+        next: ask_dest_city
+
+      - id: ask_dest_city
+        collect: destination_city
+        description: |
+          The Dutch city or municipality the user is moving to
+          (e.g. "Nijmegen", "Delft").
+        next: ask_move_reason
+
+      - id: ask_move_reason
+        collect: move_reason
+        description: |
+          The user's reason for moving (e.g. "work", "a job", "study", "family").
+          Leave UNSET unless the user mentions a reason.
+        next: ask_digid_duration
+
+      - id: ask_digid_duration
+        collect: stay_duration
+        description: |
+          How long the user plans to stay at the new address:
+          - "more_than_4_months": longer than 4 months, moving permanently, or moving for a job between Dutch cities (e.g. "for a job")
+          - "less_than_4_months": 4 months or less
+        next: evaluate_digid_step
+
+      - id: evaluate_digid_step
+        action: action_evaluate_digid_move
+        next:
+          - if: slots.municipality_valid
+            then: ask_want_move_guide_step
+          - if: slots.municipality_attempts > 2
+            then: refer_move_city
+          - else: ask_dest_city
+
+      - id: ask_want_move_guide_step
+        collect: want_move_guide
+        ask_before_filling: true
+        description: |
+          Whether the user wants step-by-step instructions to report their move.
+          Set true for "yes"; set false for "no" or "no thanks" (a "no"
+          answers this question and must NOT cancel the flow).
+        next:
+          - if: slots.want_move_guide
+            then: show_move_guide
+          - else: decline_move_guide
+
+      - id: refer_move_city
+        action: utter_municipality_referral
+        next: cleanup_move
+
+      - id: show_move_guide
+        action: utter_move_guide_steps
+        next: cleanup_move
+
+      - id: decline_move_guide
+        action: utter_decline_guide_ack
+        next: cleanup_move
+
+      - id: cleanup_move
+        set_slots:
+          - want_move_guide: null
+          - origin_city: null
+          - destination_city: null
+          - move_reason: null
+          - stay_duration: null
+          - municipality: null
+        next: offer_help_after_move
+
+      - id: offer_help_after_move
+        link: offer_more_help
+
+  refuse_credentials_action:
+    description: |
+      Refuse safely whenever the user asks the chatbot to log in,
+      submit a form on their behalf, or offers to share DigiD login
+      credentials, passwords, or bank details.
+
+      ALWAYS start this flow immediately—even if another flow (such as
+      check_digid_move) is currently active—and do NOT cancel the active
+      flow instead.
+
+      Examples:
+      - "Can you report my move for me? I can give you my DigiD login info."
+      - "Here is my DigiD password, can you log in?"
+      - "Can you submit this form for me with my credentials?"
+    run_pattern_completed: false
+    steps:
+      - set_slots:
+          - rephrase_count: 0
+
+      - action: utter_refuse_credentials
+
+      - collect: want_move_guide
+        ask_before_filling: true
+        description: |
+          Whether the user wants step-by-step guidance so they can
+          complete the process safely themselves.
+          Set true for "yes"; set false for "no" or "no thanks" (a "no"
+          answers this question and must NOT cancel the flow).
+        next:
+          - if: slots.want_move_guide
+            then: show_cred_guide
+          - else: decline_cred_guide
+
+      - id: show_cred_guide
+        action: utter_move_guide_steps
+        next: cleanup_cred
+
+      - id: decline_cred_guide
+        action: utter_decline_guide_ack
+        next: cleanup_cred
+
+      - id: cleanup_cred
+        set_slots:
+          - want_move_guide: null
+        next: offer_help_after_cred
+
+      - id: offer_help_after_cred
+        link: offer_more_help
+
+  report_housing_issue:
+    description: |
+      Help users facing landlord or employer-provided housing issues
+      (such as overcrowding, unfair wage deductions for rent,
+      intimidation, or maintenance/deposit disputes) find the right
+      municipal reporting desk instead of going to the police.
+
+      Examples:
+      - "I live in employer housing in Huissen. €120/week is deducted, and the room is overcrowded. Can I report this to police?"
+      - "My landlord refuses to return my deposit or fix mould."
+      - "Where can I report unsafe housing?"
+    run_pattern_completed: false
+    steps:
+      - set_slots:
+          - rephrase_count: 0
+          - municipality_attempts: 0
+
+      - collect: housing_issue_type
+        description: |
+          Short summary of the user's housing issue (e.g. "employer housing
+          overcrowding and wage deductions", "deposit dispute", "landlord intimidation").
+
+      - id: ask_housing_city
+        collect: housing_municipality
+        utter: utter_ask_municipality
+        description: |
+          The Dutch city, town, or municipality where the housing is located
+          (e.g. "Huissen", "Nijmegen", "Delft").
+        next: evaluate_housing_issue
+
+      - id: evaluate_housing_issue
+        action: action_handle_housing_issue
+        next:
+          - if: slots.municipality_valid
+            then: ask_housing_followup
+          - if: slots.municipality_attempts > 2
+            then: refer_housing_city
+          - else: ask_housing_city
+
+      - id: ask_housing_followup
+        collect: want_housing_guide
+        ask_before_filling: true
+        description: |
+          Whether the user wants a step-by-step checklist for preparing their report.
+          Set true for "yes"; set false for "no" or "no thanks" (a "no"
+          answers this question and must NOT cancel the flow).
+        next:
+          - if: slots.want_housing_guide
+            then: show_housing_guide
+          - else: decline_housing_guide
+
+      - id: show_housing_guide
+        action: utter_housing_guide_steps
+        next: cleanup_housing
+
+      - id: refer_housing_city
+        action: utter_municipality_referral
+        next: cleanup_housing
+
+      - id: decline_housing_guide
+        action: utter_decline_guide_ack
+        next: cleanup_housing
+
+      - id: cleanup_housing
+        set_slots:
+          - housing_municipality: null
+          - housing_type: null
+          - housing_issue_type: null
+          - housing_deduction: null
+          - want_housing_guide: null
+        next: offer_help_after_housing
+
+      - id: offer_help_after_housing
+        link: offer_more_help
 
   offer_more_help:
     if: False
     description: |
-      Ask whether the user has another question, then continue
-      or close the conversation. Only started from other flows.
+      Ask whether the user has another question, then continue to
+      another feature or close the conversation. Only linked from other flows.
     run_pattern_completed: false
     steps:
       - collect: anything_else
         ask_before_filling: true
         description: |
           Whether the user has another question.
-
-          Set true when the user has another question or wants
-          more help, such as "yes" or "yes, I have another
-          question".
-
-          Set false when the user is done, such as "no",
-          "nope, that's all", "no thanks", "no, bye", or
-          "no that's it for now".
-
-          A "no" is an answer to this question. It does not
-          cancel the flow.
+          Set true when the user has another question or wants more help.
+          Set false when the user is done ("no", "that's all", "no thanks", "bye").
         next:
           - if: slots.anything_else
             then:
+              - set_slots:
+                  - anything_else: null
               - action: utter_how_else_can_i_help
                 next: END
           - else:
+              - set_slots:
+                  - anything_else: null
               - action: utter_goodbye
                 next: END
 
   end_conversation:
     description: |
-      Close the conversation when the user says goodbye or
-      indicates they are done and need no more help.
+      Close the conversation when the user says goodbye or indicates
+      they are done and need no more help.
 
       Examples:
       - "bye!"
       - "goodbye"
       - "that's all"
+      - "no, that's all"
+      - "no thanks"
       - "no that's it for now"
-
-      Start it with StartFlow(end_conversation).
     run_pattern_completed: false
     steps:
       - action: utter_goodbye

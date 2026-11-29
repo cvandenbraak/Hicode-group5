@@ -1,0 +1,46 @@
+{
+  "source": "simulated_persona",
+  "session_id": "sim_piotr_employer_housing",
+  "messages": [
+    {
+      "sender": "user",
+      "text": "Employer deducts €120/week and room is overcrowded. Can I report this to police?"
+    },
+    {
+      "sender": "bot",
+      "text": "Which Dutch city or municipality do you live in (or are moving to)?"
+    },
+    {
+      "sender": "user",
+      "text": "Holland"
+    },
+    {
+      "sender": "bot",
+      "text": "Sorry, I didn't catch a Dutch city or municipality name. Could you name the city you live in or are moving to (for example Nijmegen, Delft, or Huissen)?"
+    },
+    {
+      "sender": "user",
+      "text": "Huissen"
+    },
+    {
+      "sender": "bot",
+      "text": "I'm sorry to hear that! For overcrowding and employer wage deductions in Huissen (Municipality of Lingewaard), you normally do not go to the police (unless there is immediate physical danger or threats, in which case call 112).\n\nInstead, it is best to start with Huissen (Municipality of Lingewaard)'s Good Landlordship desk (Meldpunt Goed Verhuurderschap) at https://www.lingewaard.nl/meldpunt-goed-verhuurderschap or by calling (026) 326 01 11.\n• If your employer deducts housing costs from your wages or the room is unsafe/overcrowded, you can also report this to the Netherlands Labour Authority (Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n• For disputes about rent price or service costs, the Huurcommissie can help."
+    },
+    {
+      "sender": "bot",
+      "text": "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+    },
+    {
+      "sender": "user",
+      "text": "No, I'll check the website myself"
+    },
+    {
+      "sender": "bot",
+      "text": "No problem! You can check the website whenever you're ready."
+    },
+    {
+      "sender": "bot",
+      "text": "Is there anything else I can help you with today?"
+    }
+  ]
+}

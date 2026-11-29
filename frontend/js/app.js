@@ -106,10 +106,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const voiceIndicator = document.querySelector('.voice-indicator');
     const voiceControls = document.querySelector('.voice-controls');
     const clearButton = document.querySelector('.btn-clear');
+    const exportButton = document.querySelector('.btn-export');
+    const connectionBadge = document.getElementById('connectionBadge');
+    const suggestionChips = document.querySelectorAll('.suggestion-chip');
 
     // State
     let isTyping = false;
-    let conversationContext = {};
+    const SESSION_STORAGE_KEY = 'settlenl_session_id';
+
+    function generateSessionId() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+        }
+        return 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+    }
+
+    function getOrCreateSessionId() {
+        let id = localStorage.getItem(SESSION_STORAGE_KEY);
+        if (!id) {
+            id = generateSessionId();
+            localStorage.setItem(SESSION_STORAGE_KEY, id);
+        }
+        return id;
+    }
+
+    let sessionId = getOrCreateSessionId();
+    let conversationContext = { session_id: sessionId };
 
     // Initialize
     chatInput.focus();
@@ -121,6 +143,16 @@ document.addEventListener('DOMContentLoaded', () => {
     chatInput.addEventListener('keydown', handleInputKeydown);
     sendButton.addEventListener('click', sendMessage);
     clearButton.addEventListener('click', clearChat);
+    if (exportButton) {
+        exportButton.addEventListener('click', exportTranscript);
+    }
+    suggestionChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            const prompt = chip.getAttribute('data-prompt') || chip.textContent.trim();
+            chatInput.value = prompt;
+            sendMessage();
+        });
+    });
 
     // Initialize the voices as soon as possible
     function initVoices() {
@@ -206,11 +238,18 @@ document.addEventListener('DOMContentLoaded', () => {
     async function initChatbot() {
         try {
             console.log('Initializing Chatbot...');
+            updateConnectionBadge();
+            setInterval(updateConnectionBadge, 30000);
+
             // Load previous conversations for context
             const conversations = await loadRecentConversations();
-            conversations.forEach((conversation) => {
-                addMessageToChat(conversation.sender, conversation.message, Date.parse(conversation.timestamp), false);
-            })
+            if (conversations && conversations.length > 0) {
+                conversations.forEach((conversation) => {
+                    addMessageToChat(conversation.sender, conversation.message, Date.parse(conversation.timestamp), false);
+                });
+            } else {
+                showWelcomeMessage();
+            }
 
             console.log('Chatbot initialization complete');
         } catch (error) {
@@ -218,22 +257,63 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function showWelcomeMessage() {
+        addMessageToChat(
+            'bot',
+            "Hi! I'm **SettleNL**. Ask me in your own words (or click a starter topic below) about:\n" +
+            "• **Dutch letters & official terms** (you can also paste part of a letter)\n" +
+            "• **Local taxes** (waste, sewage, property, water board, remission)\n" +
+            "• **Moving to the Netherlands** (permits & BRP/RNI registration)\n" +
+            "• **Reporting a move & DigiD** (without ever sharing your login info)\n" +
+            "• **Housing & landlord issues** (where to report safely)",
+            new Date(),
+            false
+        );
+    }
+
+    async function updateConnectionBadge() {
+        if (!connectionBadge || !window.rasaAPI) return;
+        const ok = await window.rasaAPI.checkAvailability();
+        connectionBadge.textContent = ok ? 'Rasa online' : 'Rasa offline';
+        connectionBadge.classList.toggle('online', ok);
+        connectionBadge.classList.toggle('offline', !ok);
+    }
+
+    async function exportTranscript() {
+        try {
+            const conversations = (await loadRecentConversations()) || [];
+            const payload = {
+                source: 'pilot_user_study',
+                session_id: sessionId,
+                exported_at: new Date().toISOString(),
+                messages: conversations.map((c) => ({
+                    sender: c.sender,
+                    text: c.message,
+                    timestamp: c.timestamp
+                }))
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `settlenl-transcript-${sessionId.slice(0, 8)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            console.error('Error exporting transcript:', error);
+        }
+    }
+
     /**
-     * Load recent conversations from the database
+     * Load recent conversations from the database for UI display only.
+     * Session state lives in Rasa's tracker store keyed by sessionId.
      */
     async function loadRecentConversations() {
         try {
             const conversations = (await window.DB.getConversations())
                 .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-
-            // Only load the last 10 conversations if there are any
-            if (conversations && conversations.length > 0) {
-                const recentConversations = conversations.slice(-10);
-
-                // Update context with historical data
-                conversationContext.history = recentConversations;
-                console.log('Loaded conversation history for context:', conversationContext);
-            }
 
             return conversations;
         } catch (error) {
@@ -287,33 +367,35 @@ document.addEventListener('DOMContentLoaded', () => {
         // Show typing indicator
         showTypingIndicator();
 
-        // Send message to Python backend and get response
-        fetch('/api/send_message', { 
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ message: message, context: conversationContext })
-        })
-            .then(response => {
+        // Send message via RasaAPI helper (timeout/connection tracking)
+        const requestPromise = window.rasaAPI
+            ? window.rasaAPI.sendMessage(message, conversationContext, { senderId: sessionId })
+            : fetch('/api/send_message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sender_id: sessionId,
+                    message: message,
+                    context: conversationContext
+                })
+            }).then(response => {
                 if (!response.ok) {
                     throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
                 }
                 return response.json();
-            })
+            });
+
+        requestPromise
             .then(data => {
-                console.log("Response from Rasa:", data); // Debug: log the response
+                console.log("Response from Rasa:", data);
                 const responseTimestamp = new Date();
                 hideTypingIndicator();
 
-                // Check if data is in the expected format
                 if (data.fallback_response) {
-                    // Handle fallback response (error case)
                     addMessageToChat('bot', data.fallback_response[0].text, responseTimestamp);
                     return;
                 }
 
-                // Process Rasa response
                 handleRasaResponse(data, responseTimestamp);
             })
             .catch(error => {
@@ -453,21 +535,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const textDiv = document.createElement('div');
         textDiv.classList.add('message-text');
 
-        // Format the text content properly
-        // Check if the text contains HTML and handle accordingly
-        if (/<[a-z][\s\S]*>/i.test(text)) {
-            // If the text contains HTML, set it as innerHTML
-            textDiv.innerHTML = text;
-        } else {
-            // Convert plain text to HTML with line breaks and formatting
-            const formattedText = text
-                .replace(/\n/g, '<br>')
-                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                .replace(/\*(.*?)\*/g, '<em>$1</em>')
-                .replace(/```(.*?)/gs, '<pre><code>$1</code></pre>')
-                .replace(/`(.*?)`/g, '<code>$1</code>');
-            textDiv.innerHTML = formattedText;
-        }
+        // Escape HTML first to prevent XSS and preserve pasted <...> text, then apply markdown
+        const escaped = String(text || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        const formattedText = escaped
+            .replace(/\n/g, '<br>')
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.*?)\*/g, '<em>$1</em>')
+            .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+            .replace(/`(.*?)`/g, '<code>$1</code>');
+        textDiv.innerHTML = formattedText;
 
         const timeDiv = document.createElement('div');
         timeDiv.classList.add('message-time');
@@ -553,8 +633,27 @@ document.addEventListener('DOMContentLoaded', () => {
             // Clear conversations from database
             clearConversationsFromDB();
 
-            // Reset conversation context
-            conversationContext = {};
+            // Reset Rasa session and rotate session ID
+            const oldSessionId = sessionId;
+            sessionId = generateSessionId();
+            localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
+            conversationContext = { session_id: sessionId };
+            showWelcomeMessage();
+
+            fetch('/api/reset_session', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sender_id: oldSessionId })
+            })
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (data && data.sender_id) {
+                        sessionId = data.sender_id;
+                        localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
+                        conversationContext = { session_id: sessionId };
+                    }
+                })
+                .catch(err => console.warn('Could not notify backend of session reset:', err));
         }
     }
 
@@ -576,50 +675,15 @@ document.addEventListener('DOMContentLoaded', () => {
     function scrollToBottom() {
         chatMessages.scrollTop = chatMessages.scrollHeight;
     }
+
+    // Expose safe helper inside DOMContentLoaded scope
+    window.sendToRasa = function (message) {
+        if (!message) return;
+        chatInput.value = message;
+        sendMessage();
+    };
 });
 
 
 // Make the function available globally
 window.speakText = speakText;
-
-// Helper function for LLM action buttons to send messages to Rasa
-function sendToRasa(message) {
-    // Create a timestamp
-    const timestamp = new Date();
-    
-    // Show message in chat
-    addMessageToChat('user', message, timestamp);
-    
-    // Show typing indicator
-    showTypingIndicator();
-    
-    // Send to Rasa
-    fetch('/api/send_message', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ message: message, context: conversationContext })
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
-        }
-        return response.json();
-    })
-    .then(data => {
-        const responseTimestamp = new Date();
-        hideTypingIndicator();
-        
-        // Process response
-        handleRasaResponse(data, responseTimestamp);
-    })
-    .catch(error => {
-        console.error('Error communicating with Rasa:', error);
-        hideTypingIndicator();
-        addMessageToChat('bot', 'Sorry, I encountered an error processing that request.', new Date());
-    });
-}
-
-// Make sendToRasa available globally
-window.sendToRasa = sendToRasa;

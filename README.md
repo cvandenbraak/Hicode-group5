@@ -1,10 +1,10 @@
 
 # Getting Started
-It's recommended to run this repository in GitHub Codespaces (in GitHub, press the green 'Code' button and then Codespaces). If you prefer to work in VS Code or another IDE, you need to manually run these commands:
+You can run this repository either locally or in GitHub Codespaces. On macOS / local machines:
 
-```
+```bash
 pip install -U pip uv
-uv venv
+uv venv --python 3.10 .venv
 source .venv/bin/activate
 uv pip install --extra-index-url https://europe-west3-python.pkg.dev/rasa-releases/rasa-pro-python/simple rasa-pro
 uv pip install -r requirements.txt
@@ -21,6 +21,8 @@ RASA_LICENSE=<the Rasa license key you received when creating your developer acc
 **Train the Rasa model**
 
    ```bash
+   source .venv/bin/activate
+   set -a && source .env && set +a
    rasa train
    ```
 
@@ -38,8 +40,10 @@ You can run the application in two ways:
 
 This script will:
 
+- Load `.env` and activate `.venv`
 - Start the Rasa server with proper CORS settings on port 5005
-- Start the Flask server (frontend) on port 5000
+- Start the Flask server (frontend) on port 3000 (avoiding macOS AirPlay Receiver on port 5000)
+- Open `http://localhost:3000` in your browser
 - Press `Ctrl+C` to stop both servers
 
 ### Option 2: Starting servers manually
@@ -47,12 +51,15 @@ This script will:
 1. **Start the Flask server**
 
    ```bash
+   source .venv/bin/activate
    python app.py
    ```
 
 2. **Start the Rasa server (in a separate terminal)**
 
    ```bash
+   source .venv/bin/activate
+   set -a && source .env && set +a
    rasa run --enable-api --cors "*"
    ```
 
@@ -60,6 +67,6 @@ This script will:
 
 3. **Access the application**
 
-   Open your browser and navigate to `<your-codespace-id-xxxxx>-5000.app.github.dev` if you are running the app in Github codespaces, or `http://localhost:5000` if you are running it locally.
+   Open your browser and navigate to `http://localhost:3000` if running locally (or `<your-codespace-id-xxxxx>-3000.app.github.dev` in Codespaces).
 
 ---

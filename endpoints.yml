@@ -13,9 +13,12 @@
 action_endpoint:
   actions_module: "actions"
 
-# Tracker store which is used to store the conversations.
-# By default the conversations are stored in memory.
-# https://rasa.com/docs/rasa-pro/production/tracker-stores
+# Tracker store which is used to store structured session slots and events per sender_id.
+# Using SQLite persists session state across server restarts without scanning chat logs.
+tracker_store:
+  type: SQL
+  dialect: "sqlite"
+  db: "rasa_trackers.db"
 
 #tracker_store:
 #    type: redis
@@ -53,6 +56,10 @@ model_groups:
       - provider: rasa
         model: rasa/cmd_gen_codellama_13b_calm_demo
         api_base: "https://tutorial-llm.rasa.ai"
+      # Optional fallback if tutorial-llm.rasa.ai is slow/unavailable during live studies
+      # (set OPENAI_API_KEY in .env and uncomment below):
+      # - provider: openai
+      #   model: gpt-4o-mini
 
 # Added CORS configuration to allow all origins
 cors:

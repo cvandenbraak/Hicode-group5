@@ -1,0 +1,50 @@
+{
+  "source": "simulated_persona",
+  "session_id": "sim_amina_non_eu_engineer",
+  "messages": [
+    {
+      "sender": "user",
+      "text": "I'm moving from Delft to Nijmegen for a job. Do I need DigiD to report it?"
+    },
+    {
+      "sender": "bot",
+      "text": "Yes—if you are moving from Delft to Nijmegen for a job within the Netherlands and already have a BSN, the easiest way to report your move is online with DigiD on your new municipality's website (from 4 weeks before until 5 days after moving). If you are arriving from abroad or do not have a DigiD yet, you will need to book an in-person appointment at the city hall instead. You can start on Nijmegen's page: https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/."
+    },
+    {
+      "sender": "bot",
+      "text": "Would you like me to walk you through the steps for reporting your move?"
+    },
+    {
+      "sender": "user",
+      "text": "Can you report my move for me? I can give you my DigiD login info."
+    },
+    {
+      "sender": "bot",
+      "text": "I can't log in or submit forms on your behalf, and **please never share your DigiD username, password, SMS codes, or personal banking credentials with anyone—including me**. I can, however, walk you through the steps so you can complete it safely yourself."
+    },
+    {
+      "sender": "bot",
+      "text": "Would you like me to walk you through the steps for reporting your move?"
+    },
+    {
+      "sender": "user",
+      "text": "Okay, yes please guide me"
+    },
+    {
+      "sender": "bot",
+      "text": "Here is how to report your move: 1. **If you already have DigiD**: log in on your new municipality's website (https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/) up to 4 weeks before or within 5 days after moving, enter your new address, and upload your rental contract or main resident's permission. 2. **If you don't have DigiD yet**: book an in-person appointment at your municipality's city hall via https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/ (or call 14 024) and bring your ID and proof of address. 3. Once processed, the municipality updates the BRP automatically—you don't need to deregister at your old Dutch municipality."
+    },
+    {
+      "sender": "bot",
+      "text": "Is there anything else I can help you with today?"
+    },
+    {
+      "sender": "user",
+      "text": "No thanks, bye"
+    },
+    {
+      "sender": "bot",
+      "text": "Alright! Good luck, and feel free to come back anytime if you have another question. Goodbye!"
+    }
+  ]
+}

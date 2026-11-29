@@ -1,9 +1,9 @@
 class RasaAPI {
     constructor() {
         this.baseUrl = '/api/send_message';
-        this.maxRetries = 2;
+        this.maxRetries = 1;
         this.retryDelay = 1000; // 1 second
-        this.defaultTimeout = 15000; // 15 seconds (increased from 10)
+        this.defaultTimeout = 30000; // 30 seconds to match backend timeout
         
         // Keep track of pending requests to avoid duplicates
         this.pendingRequests = new Map();
@@ -83,6 +83,7 @@ class RasaAPI {
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({ 
+                        sender_id: options.senderId || context.session_id,
                         message: message, 
                         context: context 
                     }),
@@ -114,8 +115,8 @@ class RasaAPI {
                     this.lastCheckTime = Date.now();
                 }
                 
-                // Don't retry if it's not a timeout or network error
-                if (error.name !== 'AbortError' && !error.message.includes('NetworkError')) {
+                // Don't retry on AbortError timeouts (may already be processing on server)
+                if (error.name === 'AbortError' || !error.message.includes('NetworkError')) {
                     break;
                 }
                 

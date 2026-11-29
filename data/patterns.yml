@@ -1,14 +1,20 @@
 flows:
   pattern_chitchat:
     description: |
-      Handle casual small talk, such as "how are you?"
-      or "you're a funny bot", without disrupting an active flow.
+      Handle genuine casual small talk, such as "how are you?",
+      "thank you", or "you're a funny bot", without disrupting an active flow.
 
-      Do not handle greetings, questions about letters or taxes,
-      Dutch terms, or answers to questions asked by an active flow.
+      Do NOT handle greetings, questions about letters, taxes,
+      Dutch terms, permits, moving/DigiD, housing issues, or answers
+      to questions asked by an active flow.
 
-      Responses such as "it's clear now", "tell me more", or
-      "no that's it for now" belong to the active flow.
+      CRITICAL: Do NOT start this flow for gibberish, random keyboard
+      letters, or unclear inputs like "???", "asdf", "blabla", "zxcvbnm",
+      or "mnbvcxz" — those are NOT small talk and must trigger
+      CannotHandle (pattern_cannot_handle). Also do NOT start this flow
+      for off-topic informational or "where/how can I..." questions (e.g.
+      "Where can I buy a used bicycle?") — those must trigger
+      SearchAndReply (pattern_search).
     name: pattern chitchat
     steps:
       - action: utter_free_chitchat_response
@@ -24,11 +30,11 @@ flows:
 
   pattern_cancel_flow:
     description: |
-      Handle a cancelled flow. The language model often
-      cancels the flow when the user answers "no" to
-      "Is there anything else you want to ask?". The user
-      is done then, so say goodbye as in the diagram.
+      Handle a cancelled flow. If the user cancels while being asked
+      "Is there anything else I can help you with today?" (e.g. by saying
+      "no"), close politely with goodbye.
     name: pattern cancel flow
+    run_pattern_completed: false
     steps:
       - action: action_cancel_flow
       - noop: true
@@ -36,6 +42,10 @@ flows:
           - if: context.canceled_name == "offer more help"
             then:
               - action: utter_goodbye
+                next: END
+          - if: context.canceled_name == "refuse credentials action" or context.canceled_name == "check permit and registration"
+            then:
+              - action: utter_decline_guide_ack
                 next: END
           - else:
               - action: utter_flow_cancelled_rasa

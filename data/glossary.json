@@ -1,0 +1,620 @@
+{
+  "aanslag gemeentelijke belastingen": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "aanslagbiljet gemeentelijke belastingen",
+      "gemeentelijke belastingen",
+      "municipal tax assessment",
+      "municipal taxes"
+    ],
+    "keywords": ["waste", "sewage", "local tax", "municipality tax"],
+    "explanation": "The term 'aanslag gemeentelijke belastingen' is the official municipal tax bill. It usually covers local charges such as waste collection (afvalstoffenheffing), sewage (rioolheffing), and—if you own a home—property tax (OZB)."
+  },
+  "aanslag": {
+    "category": "taxes",
+    "sender_hint": null,
+    "aliases": [
+      "aanslagbiljet",
+      "belastingaanslag",
+      "voorlopige aanslag",
+      "definitieve aanslag",
+      "tax assessment"
+    ],
+    "keywords": ["tax bill", "assessment", "invoice"],
+    "explanation": "An 'aanslag' (or 'aanslagbiljet') is an official tax bill or assessment. It tells you which tax you have to pay, how much, and before which deadline."
+  },
+  "afvalstoffenheffing": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "afvalheffing",
+      "waste tax",
+      "waste collection tax",
+      "garbage tax"
+    ],
+    "keywords": ["household waste", "trash", "bins", "garbage"],
+    "explanation": "'Afvalstoffenheffing' is the local waste tax. It pays for collecting and processing household waste, and is charged to the people registered at an address."
+  },
+  "rioolheffing": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "rioolrecht",
+      "rioolbelasting",
+      "sewage tax",
+      "sewerage charge"
+    ],
+    "keywords": ["sewer", "rainwater", "wastewater"],
+    "explanation": "'Rioolheffing' is the local sewage charge. It pays for maintaining the sewer system that drains rainwater and wastewater from homes."
+  },
+  "onroerendezaakbelasting": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "ozb",
+      "onroerende zaakbelasting",
+      "onroerende-zaakbelasting",
+      "property tax"
+    ],
+    "keywords": ["homeowner", "woz", "property"],
+    "explanation": "'Onroerendezaakbelasting' (OZB) is the local property tax. Homeowners pay it based on the WOZ value of their home; tenants normally do not pay the owner's share."
+  },
+  "woz-waarde": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "woz",
+      "woz waarde",
+      "wozwaarde",
+      "woz-beschikking",
+      "woz beschikking",
+      "property valuation"
+    ],
+    "keywords": ["valuation", "home value", "house value"],
+    "explanation": "The 'WOZ-waarde' is the official market value of a home, determined every year by the municipality. It is used to calculate taxes such as property tax (OZB) and water board tax."
+  },
+  "waterschapsbelasting": {
+    "category": "taxes",
+    "sender_hint": "waterschap",
+    "aliases": [
+      "waterschapslasten",
+      "waterschap",
+      "zuiveringsheffing",
+      "ingezetenenomslag",
+      "water board tax",
+      "water authority tax"
+    ],
+    "keywords": ["water", "dykes", "dikes", "wastewater", "rivierenland"],
+    "explanation": "'Waterschapsbelasting' is the regional water authority tax (separate from your municipality). It pays for flood protection (dykes), clean surface water, and purifying wastewater (zuiveringsheffing). Both tenants and homeowners usually pay part of it."
+  },
+  "reinigingsrechten": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "reinigingsrecht",
+      "reinigingsheffing",
+      "cleaning fee"
+    ],
+    "keywords": ["waste container", "street cleaning", "business waste"],
+    "explanation": "'Reinigingsrechten' are charges for specific municipal waste or cleaning services, such as emptying containers or using underground waste containers."
+  },
+  "afvalpas": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "milieupas",
+      "waste pass",
+      "container pass"
+    ],
+    "keywords": ["underground container", "recycling", "waste card"],
+    "explanation": "An 'afvalpas' (or 'milieupas') is the waste pass linked to your address. You use it to open underground waste containers and to enter the municipal recycling centre."
+  },
+  "parkeerbelasting": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "naheffingsaanslag parkeerbelasting",
+      "parkeerboete",
+      "parkeervergunning",
+      "parking tax",
+      "parking fine"
+    ],
+    "keywords": ["parking", "car", "ticket"],
+    "explanation": "'Parkeerbelasting' is municipal parking tax. A 'naheffingsaanslag parkeerbelasting' is a fine you receive if you parked in a paid zone without a valid ticket or permit."
+  },
+  "hondenbelasting": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "dog tax"
+    ],
+    "keywords": ["dog", "pet"],
+    "explanation": "'Hondenbelasting' is a municipal tax for owning one or more dogs. Not every municipality charges it, so check your local municipality's rules."
+  },
+  "automatische incasso": {
+    "category": "payment",
+    "sender_hint": null,
+    "aliases": [
+      "incasso",
+      "machtiging",
+      "sepa incasso",
+      "direct debit"
+    ],
+    "keywords": ["bank", "automatic payment", "instalments", "installments"],
+    "explanation": "'Automatische incasso' means direct debit: you give an organisation permission (machtiging) to collect payments from your bank account automatically, often in monthly instalments."
+  },
+  "betalingsregeling": {
+    "category": "payment",
+    "sender_hint": null,
+    "aliases": [
+      "uitstel van betaling",
+      "gespreid betalen",
+      "payment plan",
+      "payment arrangement"
+    ],
+    "keywords": ["instalments", "installments", "cannot pay", "delay"],
+    "explanation": "A 'betalingsregeling' is a payment arrangement: if you cannot pay the full amount at once, you can ask to pay in smaller instalments over a longer period."
+  },
+  "kwijtschelding": {
+    "category": "payment",
+    "sender_hint": "municipality",
+    "aliases": [
+      "kwijtschelding belastingen",
+      "tax remission",
+      "tax waiver",
+      "exemption"
+    ],
+    "keywords": ["low income", "remission", "waiver"],
+    "explanation": "'Kwijtschelding' means tax remission or waiver: if you have a low income and little savings, you can apply to have local taxes (like waste and sewage tax) partially or fully cancelled."
+  },
+  "vervaldatum": {
+    "category": "payment",
+    "sender_hint": null,
+    "aliases": [
+      "uiterste betaaldatum",
+      "betaaltermijn",
+      "due date",
+      "payment deadline"
+    ],
+    "keywords": ["deadline", "pay before", "due"],
+    "explanation": "The 'vervaldatum' (or 'uiterste betaaldatum') is the final deadline by which your payment must reach the sender."
+  },
+  "herinnering": {
+    "category": "payment",
+    "sender_hint": null,
+    "aliases": [
+      "betalingsherinnering",
+      "payment reminder"
+    ],
+    "keywords": ["late payment", "reminder", "overdue"],
+    "explanation": "A 'betalingsherinnering' is a first payment reminder letting you know an invoice or tax bill is past its due date. Paying quickly usually avoids extra penalty fees."
+  },
+  "aanmaning": {
+    "category": "payment",
+    "sender_hint": null,
+    "aliases": [
+      "formal reminder",
+      "final reminder",
+      "sommatie"
+    ],
+    "keywords": ["overdue", "penalty", "extra costs"],
+    "explanation": "An 'aanmaning' is a formal reminder that you have not paid on time. Extra administration costs are often added, so it is important to pay quickly or contact the sender to arrange a payment plan."
+  },
+  "dwangbevel": {
+    "category": "payment",
+    "sender_hint": null,
+    "aliases": [
+      "deurwaarder",
+      "incassobureau",
+      "writ of execution",
+      "bailiff",
+      "debt collector"
+    ],
+    "keywords": ["bailiff", "seizure", "enforcement"],
+    "explanation": "A 'dwangbevel' is an official enforcement order sent after unpaid reminders. A bailiff (deurwaarder) can be sent and extra costs will be charged, so contact the sender immediately if you receive one."
+  },
+  "bezwaar": {
+    "category": "legal_admin",
+    "sender_hint": null,
+    "aliases": [
+      "bezwaar maken",
+      "bezwaarschrift",
+      "objection",
+      "appeal"
+    ],
+    "keywords": ["disagree", "wrong amount", "6 weeks", "six weeks"],
+    "explanation": "'Bezwaar maken' means filing a formal objection: if you believe an official decision or tax bill is wrong, you can ask the organisation to review it. You usually have six weeks from the date of the letter to file a 'bezwaarschrift'."
+  },
+  "brp": {
+    "category": "registration",
+    "sender_hint": "municipality",
+    "aliases": [
+      "basisregistratie personen",
+      "basisregistratie",
+      "gemeentelijke basisadministratie",
+      "gba",
+      "personal records database"
+    ],
+    "keywords": ["register", "resident", "4 months", "four months", "municipality"],
+    "explanation": "The 'BRP' (Basisregistratie Personen) is the municipal personal records database for residents of the Netherlands. If you plan to stay in the Netherlands for more than 4 months, you must register in the BRP at your municipality."
+  },
+  "rni": {
+    "category": "registration",
+    "sender_hint": "municipality",
+    "aliases": [
+      "registratie niet-ingezetenen",
+      "registratie niet ingezetenen",
+      "non-residents records",
+      "non residents registration"
+    ],
+    "keywords": ["less than 4 months", "short stay", "bsn", "non-resident"],
+    "explanation": "The 'RNI' (Registratie Niet-Ingezetenen) is the register for people staying in the Netherlands for 4 months or less (for example for seasonal work or a short study). You still receive a BSN after registering at an RNI municipality."
+  },
+  "burgerservicenummer": {
+    "category": "registration",
+    "sender_hint": "municipality",
+    "aliases": [
+      "bsn",
+      "burger service nummer",
+      "citizen service number",
+      "sofinummer",
+      "sofi nummer"
+    ],
+    "keywords": ["personal number", "social security", "bank", "work"],
+    "explanation": "A 'burgerservicenummer' (BSN) is your unique personal identification number in the Netherlands. You receive it when you register in the BRP or RNI, and you need it for work, opening a bank account, health insurance, and government services."
+  },
+  "bewijs van inschrijving": {
+    "category": "registration",
+    "sender_hint": "municipality",
+    "aliases": [
+      "inschrijvingsbewijs",
+      "bewijs van inschrijving brp",
+      "bewijs van inschrijving rni",
+      "registration certificate",
+      "proof of registration"
+    ],
+    "keywords": ["registered", "confirmation", "brp", "rni"],
+    "explanation": "'Bewijs van inschrijving' is your official proof of registration from the municipality after registering in the BRP or RNI. You often need it for employers, banks, or healthcare."
+  },
+  "uittreksel brp": {
+    "category": "registration",
+    "sender_hint": "municipality",
+    "aliases": [
+      "uittreksel basisregistratie personen",
+      "uittreksel gba",
+      "brp uittreksel",
+      "uittreksel",
+      "brp extract"
+    ],
+    "keywords": ["extract", "proof of address", "civil status"],
+    "explanation": "An 'uittreksel BRP' is an official extract from the municipal personal records database. You can request it from your municipality as proof of your address, registration history, or marital status."
+  },
+  "verhuizing doorgeven": {
+    "category": "registration",
+    "sender_hint": "municipality",
+    "aliases": [
+      "adreswijziging",
+      "verhuisbericht",
+      "report a move",
+      "change of address"
+    ],
+    "keywords": ["moving", "new address", "5 days"],
+    "explanation": "'Verhuizing doorgeven' (or 'adreswijziging') means reporting your change of address to your new municipality. You normally do this online with DigiD—within 4 weeks before or 5 days after moving—or in person at the city hall."
+  },
+  "briefadres": {
+    "category": "registration",
+    "sender_hint": "municipality",
+    "aliases": [
+      "postal address",
+      "correspondence address"
+    ],
+    "keywords": ["no fixed address", "mail address"],
+    "explanation": "A 'briefadres' is a temporary postal address registered with the municipality when you do not have a permanent residential address where you can register. It requires permission from the person living at that address and approval from the municipality."
+  },
+  "digid": {
+    "category": "general_admin",
+    "sender_hint": null,
+    "aliases": [
+      "digi-d",
+      "digital identity",
+      "digid code",
+      "digid app"
+    ],
+    "keywords": ["login", "government account", "online", "mijnoverheid"],
+    "explanation": "'DigiD' is your personal digital login for Dutch government websites, healthcare portals, and municipalities. Never share your DigiD username, password, or SMS/app codes with anyone."
+  },
+  "mijnoverheid": {
+    "category": "general_admin",
+    "sender_hint": null,
+    "aliases": [
+      "berichtenbox",
+      "mijn overheid",
+      "message box"
+    ],
+    "keywords": ["digital mail", "inbox", "government letters"],
+    "explanation": "'MijnOverheid' is the official Dutch government portal where you can view your personal details, and the 'Berichtenbox' is your digital inbox for official letters from the Belastingdienst, municipality, and other authorities."
+  },
+  "belastingdienst": {
+    "category": "general_admin",
+    "sender_hint": "belastingdienst",
+    "aliases": [
+      "tax office",
+      "tax authority",
+      "tax authorities",
+      "dutch tax administration",
+      "toeslagen"
+    ],
+    "keywords": ["income tax", "blue envelope", "allowances", "benefits"],
+    "explanation": "The 'Belastingdienst' is the national Dutch Tax and Customs Administration (famous for sending blue envelopes). It handles income tax, VAT, and allowances ('toeslagen') like rent or healthcare benefits."
+  },
+  "ind": {
+    "category": "immigration",
+    "sender_hint": "ind",
+    "aliases": [
+      "immigratie- en naturalisatiedienst",
+      "immigratie en naturalisatiedienst",
+      "immigration and naturalisation service",
+      "immigration service"
+    ],
+    "keywords": ["visa", "residence permit", "asylum", "naturalisation"],
+    "explanation": "The 'IND' (Immigratie- en Naturalisatiedienst) is the Dutch immigration authority. It handles visas, residence permits, and Dutch citizenship applications."
+  },
+  "verblijfsvergunning": {
+    "category": "immigration",
+    "sender_hint": "ind",
+    "aliases": [
+      "verblijfsdocument",
+      "verblijfstitel",
+      "residence permit",
+      "mvv",
+      "machtiging tot voorlopig verblijf"
+    ],
+    "keywords": ["permit", "visa", "non-eu", "live in netherlands"],
+    "explanation": "A 'verblijfsvergunning' is a residence permit giving you the right to live (and often work or study) in the Netherlands. An 'MVV' (Machtiging tot Voorlopig Verblijf) is a provisional entry visa some non-EU citizens need before travelling to the Netherlands."
+  },
+  "inburgering": {
+    "category": "immigration",
+    "sender_hint": "municipality",
+    "aliases": [
+      "inburgeren",
+      "inburgeringsexamen",
+      "civic integration",
+      "integration"
+    ],
+    "keywords": ["dutch language", "integration course", "duo"],
+    "explanation": "'Inburgering' is the civic integration process in which certain newcomers learn the Dutch language and knowledge of Dutch society. Your municipality and DUO guide you if integration is required for you."
+  },
+  "geboorteakte": {
+    "category": "immigration",
+    "sender_hint": null,
+    "aliases": [
+      "birth certificate",
+      "akte van geboorte"
+    ],
+    "keywords": ["birth", "document", "brp registration"],
+    "explanation": "A 'geboorteakte' is your official birth certificate. Municipalities often ask for a legalised (and if needed, sworn-translated) copy when you first register in the BRP."
+  },
+  "huwelijksakte": {
+    "category": "immigration",
+    "sender_hint": null,
+    "aliases": [
+      "marriage certificate",
+      "akte van huwelijk"
+    ],
+    "keywords": ["marriage", "spouse", "document"],
+    "explanation": "A 'huwelijksakte' is your marriage certificate. If you are married, the municipality may ask for a legalised and translated copy when you register."
+  },
+  "echtscheidingsakte": {
+    "category": "immigration",
+    "sender_hint": null,
+    "aliases": [
+      "divorce certificate",
+      "akte van echtscheiding"
+    ],
+    "keywords": ["divorce", "document"],
+    "explanation": "An 'echtscheidingsakte' is your divorce certificate. Foreign divorce certificates often need legalisation and translation before a Dutch municipality accepts them."
+  },
+  "legalisatie": {
+    "category": "immigration",
+    "sender_hint": null,
+    "aliases": [
+      "legaliseren",
+      "apostille",
+      "legalisation",
+      "legalization"
+    ],
+    "keywords": ["stamp", "foreign document", "nederlandwereldwijd"],
+    "explanation": "'Legalisatie' makes a foreign official document valid for use in the Netherlands—often via an 'apostille' stamp from the country where the document was issued. Rules per country are listed on NederlandWereldwijd.nl."
+  },
+  "beedigd vertaler": {
+    "category": "immigration",
+    "sender_hint": null,
+    "aliases": [
+      "beëdigd vertaler",
+      "beedigde vertaler",
+      "beëdigde vertaler",
+      "sworn translator",
+      "gecertificeerde vertaler"
+    ],
+    "keywords": ["translation", "official document", "certified"],
+    "explanation": "A 'beëdigd vertaler' (sworn translator) is a court-registered translator whose translations are officially accepted by Dutch municipalities and the IND."
+  },
+  "huurcontract": {
+    "category": "housing",
+    "sender_hint": null,
+    "aliases": [
+      "huurovereenkomst",
+      "lease contract",
+      "rental contract",
+      "tenancy agreement"
+    ],
+    "keywords": ["rent", "landlord", "tenant", "proof of address"],
+    "explanation": "A 'huurcontract' (or 'huurovereenkomst') is your rental agreement with a landlord. You can normally use it as proof of address when registering with the municipality."
+  },
+  "koopcontract": {
+    "category": "housing",
+    "sender_hint": null,
+    "aliases": [
+      "koopovereenkomst",
+      "purchase contract",
+      "sales contract"
+    ],
+    "keywords": ["buy home", "house purchase"],
+    "explanation": "A 'koopcontract' (or 'koopovereenkomst') is a property purchase contract, which also counts as proof of address when registering with the municipality."
+  },
+  "verklaring van inwoning": {
+    "category": "housing",
+    "sender_hint": "municipality",
+    "aliases": [
+      "inwoningsverklaring",
+      "verklaring inwoning",
+      "declaration of cohabitation"
+    ],
+    "keywords": ["living with someone", "staying with", "registration"],
+    "explanation": "A 'verklaring van inwoning' is a written declaration that you live at someone else's address. The municipality usually requires it together with permission (toestemmingsverklaring) from the main resident."
+  },
+  "toestemmingsverklaring hoofdbewoner": {
+    "category": "housing",
+    "sender_hint": "municipality",
+    "aliases": [
+      "toestemmingsverklaring",
+      "verklaring hoofdbewoner",
+      "consent main resident"
+    ],
+    "keywords": ["permission", "main occupant", "register address"],
+    "explanation": "A 'toestemmingsverklaring hoofdbewoner' is a signed form in which the main resident of a home gives you permission to register at their address."
+  },
+  "servicekosten": {
+    "category": "housing",
+    "sender_hint": null,
+    "aliases": [
+      "service costs",
+      "nutsvoorzieningen",
+      "voorschot servicekosten",
+      "afrekening servicekosten"
+    ],
+    "keywords": ["utilities", "cleaning", "landlord", "rent breakdown"],
+    "explanation": "'Servicekosten' are extra monthly charges on top of basic rent (kale huur) for shared utilities, cleaning, or furniture. Your landlord must provide an annual overview of actual costs (afrekening servicekosten)."
+  },
+  "borg": {
+    "category": "housing",
+    "sender_hint": null,
+    "aliases": [
+      "waarborgsom",
+      "security deposit",
+      "deposit"
+    ],
+    "keywords": ["rent deposit", "landlord", "move out"],
+    "explanation": "'Borg' (or 'waarborgsom') is the rental security deposit you pay when moving in. Under Dutch law (Wet goed verhuurderschap), it may normally not exceed two months of basic rent and must be returned promptly after moving out if there is no damage."
+  },
+  "huurcommissie": {
+    "category": "housing",
+    "sender_hint": null,
+    "aliases": [
+      "rent tribunal",
+      "puntensysteem",
+      "woningwaarderingsstelsel"
+    ],
+    "keywords": ["overcharged rent", "rent dispute", "servicekosten dispute"],
+    "explanation": "The 'Huurcommissie' (Rent Tribunal) is an independent organisation that settles disputes between tenants and landlords about rent prices, rent increases, maintenance defects, and service costs."
+  },
+  "goed verhuurderschap": {
+    "category": "housing",
+    "sender_hint": "municipality",
+    "aliases": [
+      "wet goed verhuurderschap",
+      "meldpunt goed verhuurderschap",
+      "good landlordship",
+      "employer housing"
+    ],
+    "keywords": ["landlord abuse", "overcrowding", "intimidation", "housing complaint"],
+    "explanation": "Under the 'Wet goed verhuurderschap' (Good Landlordship Act), landlords and employment agencies must follow strict rules on fair rent, deposits, written contracts, and safe housing. Every municipality has a reporting desk (Meldpunt) where you can report violations."
+  },
+  "huurtoeslag": {
+    "category": "benefits",
+    "sender_hint": "belastingdienst",
+    "aliases": [
+      "rent allowance",
+      "rent benefit",
+      "housing allowance"
+    ],
+    "keywords": ["toeslagen", "low income", "rent subsidy"],
+    "explanation": "'Huurtoeslag' is a government rent allowance from the Belastingdienst (Toeslagen) for people with lower incomes who rent an independent home below a set rent limit."
+  },
+  "zorgtoeslag": {
+    "category": "benefits",
+    "sender_hint": "belastingdienst",
+    "aliases": [
+      "healthcare allowance",
+      "healthcare benefit"
+    ],
+    "keywords": ["health insurance", "toeslagen", "subsidy"],
+    "explanation": "'Zorgtoeslag' is a monthly contribution from the Belastingdienst to help pay for mandatory Dutch health insurance if your income is below a certain threshold."
+  },
+  "zorgverzekering": {
+    "category": "healthcare",
+    "sender_hint": null,
+    "aliases": [
+      "basisverzekering",
+      "health insurance",
+      "basic health insurance"
+    ],
+    "keywords": ["doctor", "hospital", "mandatory insurance"],
+    "explanation": "'Zorgverzekering' (or 'basisverzekering') is mandatory Dutch basic health insurance. If you live or work in the Netherlands (under BRP/employment rules), you generally must take out a Dutch policy within 4 months."
+  },
+  "eigen risico": {
+    "category": "healthcare",
+    "sender_hint": null,
+    "aliases": [
+      "verplicht eigen risico",
+      "deductible",
+      "excess"
+    ],
+    "keywords": ["health insurance", "385", "medical bill"],
+    "explanation": "'Eigen risico' is your annual health insurance deductible: the first part of covered medical costs (standard €385 per year) that you pay yourself before the insurer pays the rest. Visits to your GP (huisarts) are exempt."
+  },
+  "huisarts": {
+    "category": "healthcare",
+    "sender_hint": null,
+    "aliases": [
+      "general practitioner",
+      "gp",
+      "family doctor"
+    ],
+    "keywords": ["doctor", "referral", "medical"],
+    "explanation": "A 'huisarts' is your general practitioner (family doctor) in the Netherlands. You normally register with a local huisarts near your home and need a referral from them before seeing a hospital specialist."
+  },
+  "uwv": {
+    "category": "benefits",
+    "sender_hint": "uwv",
+    "aliases": [
+      "uitvoeringsinstituut werknemersverzekeringen",
+      "ww-uitkering",
+      "unemployment benefit"
+    ],
+    "keywords": ["unemployment", "sick leave", "work benefits"],
+    "explanation": "The 'UWV' is the Dutch Employee Insurance Agency. It handles unemployment benefits (WW), disability benefits, and work-related permits/support."
+  },
+  "svb": {
+    "category": "benefits",
+    "sender_hint": "svb",
+    "aliases": [
+      "sociale verzekeringsbank",
+      "kinderbijslag",
+      "aow"
+    ],
+    "keywords": ["child benefit", "pension", "social insurance"],
+    "explanation": "The 'SVB' (Sociale Verzekeringsbank) administers national social insurance schemes such as child benefit (kinderbijslag) and the state pension (AOW)."
+  },
+  "duo": {
+    "category": "general_admin",
+    "sender_hint": "duo",
+    "aliases": [
+      "dienst uitvoering onderwijs",
+      "studiefinanciering"
+    ],
+    "keywords": ["student finance", "inburgering", "education"],
+    "explanation": "'DUO' (Dienst Uitvoering Onderwijs) is the government agency that manages student finance, diplomas, and civic integration (inburgering) exams and loans."
+  }
+}

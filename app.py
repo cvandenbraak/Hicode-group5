@@ -1,10 +1,14 @@
 import json
-import os
-import requests
 import logging
+import os
+import uuid
+from dotenv import load_dotenv
 from flask import Flask, send_from_directory, request, jsonify
 from flask_cors import CORS
-from requests.exceptions import RequestException, Timeout, ConnectionError
+import requests
+from requests.exceptions import RequestException
+
+load_dotenv()
 
 # Setup logging
 logging.basicConfig(level=logging.INFO,
@@ -19,6 +23,20 @@ CORS(app, resources={r"/*": {"origins": "*"}})
 # Default Rasa server URL
 DEFAULT_RASA_URL = 'http://localhost:5005/webhooks/rest/webhook'
 
+
+def _get_rasa_base_url():
+    return os.environ.get('RASA_BASE_URL', 'http://localhost:5005').rstrip('/')
+
+
+def _resolve_sender_id(data, context):
+    sender_id = (
+        (data or {}).get('sender_id')
+        or (context or {}).get('session_id')
+        or str(uuid.uuid4())
+    )
+    return str(sender_id)
+
+
 # Serve frontend files
 @app.route('/', defaults={'path': ''})
 @app.route('/<path:path>')
@@ -27,9 +45,10 @@ def serve_static(path):
         return send_from_directory(app.static_folder, path)
     return send_from_directory(app.static_folder, 'index.html')
 
+
 @app.route('/api/check_rasa', methods=['GET'])
 def check_rasa():
-    rasa_url = os.environ.get('RASA_URL', 'http://localhost:5005')
+    rasa_url = os.environ.get('RASA_URL_BASE', _get_rasa_base_url())
     try:
         # Try to connect to the server's health endpoint
         response = requests.get(f"{rasa_url}/version", timeout=3)
@@ -45,30 +64,54 @@ def check_rasa():
 # Handle Rasa messages
 @app.route('/api/send_message', methods=['POST'])
 def send_message():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     message = data.get('message')
-    context = data.get('context', {})
+    context = data.get('context') or {}
+    sender_id = _resolve_sender_id(data, context)
 
     rasa_url = os.environ.get('RASA_URL', DEFAULT_RASA_URL)
     payload = {
-        "sender": "user",
+        "sender": sender_id,
         "message": message,
-        "metadata": context
+        "metadata": {"session_id": sender_id}
     }
 
     try:
         response = requests.post(rasa_url, json=payload, timeout=30)
         response.raise_for_status()
-        data = response.json()
-        return jsonify(process_rasa_response(data, context))
+        rasa_data = response.json()
+        result = process_rasa_response(rasa_data, {"session_id": sender_id})
+        result["sender_id"] = sender_id
+        return jsonify(result)
     except RequestException as e:
         error_message = f"Error communicating with Rasa server: {str(e)}"
         logger.error(error_message)
         return jsonify({
             "error": error_message,
-            "context": context,
+            "sender_id": sender_id,
+            "context": {"session_id": sender_id},
             "messages": [{"text": "I'm sorry, I encountered an error processing your request. Please try again later."}]
         }), 500
+
+
+@app.route('/api/reset_session', methods=['POST'])
+def reset_session():
+    data = request.get_json(silent=True) or {}
+    old_sender_id = data.get('sender_id')
+    new_sender_id = str(uuid.uuid4())
+
+    if old_sender_id:
+        rasa_url = os.environ.get('RASA_URL', DEFAULT_RASA_URL)
+        try:
+            requests.post(
+                rasa_url,
+                json={"sender": str(old_sender_id), "message": "/restart"},
+                timeout=5,
+            )
+        except RequestException as e:
+            logger.warning(f"Could not send /restart for session {old_sender_id}: {e}")
+
+    return jsonify({"sender_id": new_sender_id})
 
 
 def process_rasa_response(response, original_context):

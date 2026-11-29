@@ -1,49 +1,76 @@
 #!/bin/bash
+set -e
+
+# Load environment variables from .env if present (e.g. RASA_LICENSE, PORT)
+if [ -f ".env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    source .env
+    set +a
+fi
+
+PORT="${PORT:-3000}"
 
 # Function to stop background processes on exit
 cleanup() {
     echo "Stopping servers..."
-    kill $FLASK_PID $RASA_PID 2>/dev/null
-    exit
+    kill "${FLASK_PID:-}" "${RASA_PID:-}" 2>/dev/null || true
+    exit 0
 }
 
-# Set up trap to catch Ctrl+C
-trap cleanup INT
+trap cleanup INT TERM
 
-# Check if Python is installed
-if ! command -v python &> /dev/null; then
-    echo "Python is not installed. Please install Python 3.8 or higher."
-    exit 1
-fi
-
-# Activate virtual environment if it exists
-if [ -d "venv" ]; then
-    echo "Activating virtual environment..."
+# Activate virtual environment if it exists (.venv preferred, fallback to venv)
+if [ -d ".venv" ]; then
+    echo "Activating .venv..."
+    # shellcheck disable=SC1091
+    source .venv/bin/activate
+elif [ -d "venv" ]; then
+    echo "Activating venv..."
+    # shellcheck disable=SC1091
     source venv/bin/activate
 fi
 
-# Check if Rasa is installed
 if ! command -v rasa &> /dev/null; then
-    echo "Rasa is not installed. Please install Rasa."
+    echo "Rasa is not installed. Run: uv pip install --extra-index-url https://europe-west3-python.pkg.dev/rasa-releases/rasa-pro-python/simple rasa-pro"
     exit 1
 fi
 
+if [ -z "${RASA_LICENSE:-}" ]; then
+    echo "Error: RASA_LICENSE is not set. Add RASA_LICENSE=<your-key> to .env or export it."
+    exit 1
+fi
+
+if [ ! -d "models" ] || [ -z "$(ls -A models 2>/dev/null)" ]; then
+    echo "No trained model found in models/. Running 'rasa train' first..."
+    rasa train
+fi
+
 # Start Rasa server in background with explicit CORS settings
-echo "Starting Rasa server with CORS enabled..."
+echo "Starting Rasa server with CORS enabled on port 5005..."
 rasa run --enable-api --cors "*" &
 RASA_PID=$!
 
-# Wait a moment to ensure Rasa server has started
-sleep 10
+# Wait for Rasa server to become ready (up to 60s)
+echo "Waiting for Rasa server..."
+for _ in $(seq 1 30); do
+    if ! kill -0 "$RASA_PID" 2>/dev/null; then
+        echo "Rasa server exited unexpectedly."
+        exit 1
+    fi
+    if curl -sf http://localhost:5005/version >/dev/null 2>&1; then
+        break
+    fi
+    sleep 2
+done
 
-# Start Flask server in background
-echo "Starting Flask server..."
-flask run &
+# Start Flask frontend server (default port 3000 avoids macOS AirPlay on port 5000)
+echo "Starting Flask server on port $PORT..."
+python app.py &
 FLASK_PID=$!
 
 echo "Chatbot servers are running!"
-echo "Access the application at http://localhost:5000"
-echo "Press Ctrl+C to stop the servers."
+echo "Access the application at http://localhost:$PORT"
+echo "Press Ctrl+C to stop both servers."
 
-# Wait for user to press Ctrl+C
 wait

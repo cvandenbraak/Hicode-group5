@@ -14,8 +14,10 @@ models/
 .config/
 .keras/
 prompts/
-tests/
 qdrant_storage/
+*.db
+evaluations/pilot/
+evaluations/unrecognised_terms.jsonl
 
 # Environments
 *.env

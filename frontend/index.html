@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chatbot</title>
+    <title>SettleNL — Newcomer Assistant</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@300;400;500;700&display=swap" rel="stylesheet">
@@ -20,10 +20,17 @@
             <div class="chat-header">
                 <div class="chat-title">
                     <i class="fa-solid fa-robot"></i>
-                    <h2>Chatbot</h2>
+                    <div>
+                        <h2>SettleNL</h2>
+                        <span class="chat-subtitle">Dutch letters, local taxes, registration, DigiD &amp; housing</span>
+                    </div>
+                    <span class="connection-badge" id="connectionBadge">Checking backend...</span>
                 </div>
                 <div class="chat-actions">
-                    <button class="btn btn-clear">
+                    <button class="btn btn-export" title="Export session transcript (JSON)">
+                        <i class="fa-solid fa-download"></i>
+                    </button>
+                    <button class="btn btn-clear" title="Clear chat">
                         <i class="fa-solid fa-broom"></i>
                     </button>
                 </div>
@@ -32,18 +39,25 @@
                 <div class="chat-messages">
                 </div>
                 <div class="chat-input-container">
+                    <div class="chat-suggestions" aria-label="Example prompts">
+                        <button type="button" class="suggestion-chip" data-prompt="What does 'aanslag gemeentelijke belastingen' mean?">Explain 'aanslag gemeentelijke belastingen'</button>
+                        <button type="button" class="suggestion-chip" data-prompt="Is waste tax the same for everyone?">Is waste tax the same?</button>
+                        <button type="button" class="suggestion-chip" data-prompt="Moving to the NL, do I need a permit?">Permit &amp; registration</button>
+                        <button type="button" class="suggestion-chip" data-prompt="I'm moving to Nijmegen. Do I need DigiD to report it?">Reporting a move / DigiD</button>
+                        <button type="button" class="suggestion-chip" data-prompt="Where can I report an employer housing or landlord issue?">Housing issue</button>
+                    </div>
                     <div class="chat-input">
                         <textarea placeholder="Type a message..." rows="1"></textarea>
                         <button class="mic-button" title="Speak your message">
                             <i class="fa-solid fa-microphone"></i>
                         </button>
-                        <button class="send-button">
+                        <button class="send-button" title="Send message">
                             <i class="fa-solid fa-paper-plane"></i>
                         </button>
                     </div>
                     <div class="voice-controls">
                         <label class="voice-toggle">
-                            <input type="checkbox" id="autoReadResponses" checked>
+                            <input type="checkbox" id="autoReadResponses">
                             <span>Auto-read responses</span>
                         </label>
                         <div class="voice-indicator">Listening...</div>

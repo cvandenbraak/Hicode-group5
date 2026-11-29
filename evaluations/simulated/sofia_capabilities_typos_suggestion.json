@@ -1,0 +1,54 @@
+{
+  "source": "simulated_persona",
+  "session_id": "sim_sofia_capabilities_typos_suggestion",
+  "messages": [
+    {
+      "sender": "user",
+      "text": "Hi!"
+    },
+    {
+      "sender": "bot",
+      "text": "Hi! I'm SettleNL. I help newcomers to the Netherlands understand official Dutch letters and terms, local taxes, permits and municipal registration, DigiD and reporting a move, and where to report housing issues. What can I help you with today?"
+    },
+    {
+      "sender": "user",
+      "text": "What can you do?"
+    },
+    {
+      "sender": "bot",
+      "text": "Here is what I can help you with: 1. **Official letters & Dutch terms**: explain terms like 'aanslag gemeentelijke belastingen', 'BRP', or 'kwijtschelding', or read a letter you paste here. 2. **Local taxes**: answer questions about waste tax, sewage tax, property tax (OZB), water board tax, payment plans, and tax remission. 3. **Moving to the Netherlands**: check whether you likely need a residence permit and whether to register in the BRP or RNI. 4. **Reporting a move & DigiD**: check when you need DigiD to report a move and guide you through the steps (without ever asking for your login details). 5. **Housing & landlord issues**: point you to the right municipal reporting desk instead of the police for issues like overcrowding or employer deductions.\nWhich of these would you like help with?"
+    },
+    {
+      "sender": "user",
+      "text": "What does 'aanslag gemeentlike belastingen' mean?"
+    },
+    {
+      "sender": "bot",
+      "text": "The term 'aanslag gemeentelijke belastingen' is the official municipal tax bill. It usually covers local charges such as waste collection (afvalstoffenheffing), sewage (rioolheffing), and—if you own a home—property tax (OZB). If you want, you can paste the rest of your letter so I can explain what it says, ask a follow-up question, or let me know if that's everything."
+    },
+    {
+      "sender": "user",
+      "text": "What is an underground container card?"
+    },
+    {
+      "sender": "bot",
+      "text": "I'm not completely sure—did you mean 'afvalpas'?"
+    },
+    {
+      "sender": "user",
+      "text": "Yes, that one!"
+    },
+    {
+      "sender": "bot",
+      "text": "An 'afvalpas' (or 'milieupas') is the waste pass linked to your address. You use it to open underground waste containers and to enter the municipal recycling centre. If you want, you can paste the rest of your letter so I can explain what it says, ask a follow-up question, or let me know if that's everything."
+    },
+    {
+      "sender": "user",
+      "text": "What is waste tax?"
+    },
+    {
+      "sender": "bot",
+      "text": "Waste tax (afvalstoffenheffing) is a local municipal charge that pays for collecting and processing household waste. The amount depends on your municipality and usually on the number of people registered at your address.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+    }
+  ]
+}

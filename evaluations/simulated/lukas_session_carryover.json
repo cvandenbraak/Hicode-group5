@@ -1,0 +1,106 @@
+{
+  "source": "simulated_persona",
+  "session_id": "sim_lukas_session_carryover",
+  "messages": [
+    {
+      "sender": "user",
+      "text": "Moving to Amsterdam from Sweden for 2 years, do I need a permit?"
+    },
+    {
+      "sender": "bot",
+      "text": "Are you a citizen of an EU/EEA country or Switzerland?"
+    },
+    {
+      "sender": "user",
+      "text": "Yes"
+    },
+    {
+      "sender": "bot",
+      "text": "Could you tell me which country you are from?"
+    },
+    {
+      "sender": "user",
+      "text": "Sweden"
+    },
+    {
+      "sender": "bot",
+      "text": "Are you planning to stay in the Netherlands for longer than 4 months, or 4 months or less?"
+    },
+    {
+      "sender": "user",
+      "text": "2 years"
+    },
+    {
+      "sender": "bot",
+      "text": "As a citizen of Sweden, since you are an EU/EEA/Swiss citizen staying longer than 4 months, you do not need a residence permit. However, you must register in the municipal personal records database (BRP) within 5 days of arrival to get your BSN.\n\nFor Amsterdam, you can check registration steps and book an appointment at https://www.amsterdam.nl/en/civil-affairs/moving-amsterdam/ (or call 14 020)."
+    },
+    {
+      "sender": "bot",
+      "text": "Would you like a step-by-step checklist of what to bring for your registration in Amsterdam?"
+    },
+    {
+      "sender": "user",
+      "text": "Yes, show me registration steps"
+    },
+    {
+      "sender": "bot",
+      "text": "To register in Amsterdam: 1. Book a registration appointment via https://www.amsterdam.nl/en/civil-affairs/moving-amsterdam/ (or call 14 020). 2. Bring a valid passport or ID card, proof of address (rental contract, purchase contract, or signed permission from the main resident), and—if applicable—your residence permit and legalised birth/marriage certificate. 3. After the appointment, you will receive your BSN and proof of registration (bewijs van inschrijving)."
+    },
+    {
+      "sender": "bot",
+      "text": "Is there anything else I can help you with today?"
+    },
+    {
+      "sender": "user",
+      "text": "Yes"
+    },
+    {
+      "sender": "bot",
+      "text": "Sure! What else would you like to ask about (for example a letter term, local taxes, registration, DigiD, or housing)?"
+    },
+    {
+      "sender": "user",
+      "text": "What is property tax?"
+    },
+    {
+      "sender": "bot",
+      "text": "Property tax (onroerendezaakbelasting / OZB) is a yearly municipal tax for property owners. It is calculated as a percentage of your home's official WOZ value (WOZ-waarde). Since you are in Amsterdam, you can check exact local rates on your municipality's website.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+    },
+    {
+      "sender": "user",
+      "text": "Got it"
+    },
+    {
+      "sender": "bot",
+      "text": "Glad that helped!"
+    },
+    {
+      "sender": "bot",
+      "text": "Is there anything else I can help you with today?"
+    },
+    {
+      "sender": "user",
+      "text": "Yes"
+    },
+    {
+      "sender": "bot",
+      "text": "Sure! What else would you like to ask about (for example a letter term, local taxes, registration, DigiD, or housing)?"
+    },
+    {
+      "sender": "user",
+      "text": "My employer housing room is overcrowded"
+    },
+    {
+      "sender": "bot",
+      "text": "Which Dutch city or municipality do you live in (or are moving to)?"
+    },
+    {
+      "sender": "user",
+      "text": "Do I need DigiD to report a move to Delft?"
+    },
+    {
+      "sender": "bot",
+      "text": "Are you planning to stay in the Netherlands for longer than 4 months, or 4 months or less?"
+    }
+  ]
+}
