@@ -26,6 +26,8 @@ RASA_LICENSE=<the Rasa license key you received when creating your developer acc
    rasa train
    ```
 
+   > **Note:** When switching between `main` and `improve-typo-and-out-of-scope-handling` for testing, remember to run `rasa train` after switching branches so `models/` matches the checked-out branch.
+
 ---
 
 ## Running the Application
