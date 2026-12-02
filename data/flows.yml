@@ -20,38 +20,134 @@ flows:
 
   explain_capabilities:
     description: |
-      Explain what SettleNL can help with when the user asks about
-      the chatbot's capabilities, features, or how to get started.
+      Explain what SettleNL can help with ONLY when the user asks about
+      the chatbot's own capabilities, features, or how to get started with the bot.
 
       Examples:
       - "What can you do?"
       - "Help"
       - "What topics can you answer?"
 
-      Do NOT start this flow for unrelated off-topic requests such as
-      ordering food or asking about bicycles.
+      Do NOT start this flow for specific topic questions such as
+      "What is DigiD and how can I start using it?" (use explain_digid_setup),
+      "Where do I get a verblijfsvergunning?" (use ask_term_meaning),
+      or unrelated off-topic requests such as ordering food.
     run_pattern_completed: false
     steps:
       - action: action_handle_capabilities
 
+  explain_digid_setup:
+    description: |
+      Explain what DigiD is and how a newcomer can set up, apply for, activate,
+      or start using DigiD in the Netherlands.
+
+      Examples:
+      - "What is DigiD and how can I start using it?"
+      - "What is DigiD?"
+      - "What exactly is DigiD?"
+      - "How can I set up DigiD?"
+      - "How do I apply for DigiD?"
+      - "How do I get or activate a DigiD?"
+
+      Do NOT start this flow when the user specifically asks whether DigiD
+      is needed to report a move between cities (use check_digid_move) or
+      offers to share DigiD login details (use refuse_credentials_action).
+    run_pattern_completed: false
+    steps:
+      - action: action_explain_digid_setup
+
+  explain_woz_not_payment:
+    description: |
+      Reassure the user when they ask why their WOZ letter or municipal tax
+      letter shows a very large amount (like 313.000,00 or hundreds of
+      thousands of euros) and think they have to pay it.
+
+      Examples:
+      - "Why does the letter say I need to pay 313.000,00 for that?"
+      - "Do I really have to pay 300.000 euros for WOZ?"
+      - "Why is the WOZ / grondslag amount so huge?"
+    run_pattern_completed: false
+    steps:
+      - action: action_explain_woz_not_payment
+
+  check_allowances_toeslagen:
+    description: |
+      Explain Dutch government allowances (toeslagen) and how to check
+      eligibility for rent support / rent allowance (huurtoeslag) or
+      healthcare allowance (zorgtoeslag) via toeslagen.nl.
+
+      Examples:
+      - "How can I find out if I can benefit from rent support money?"
+      - "Can I get rent allowance or huurtoeslag?"
+      - "How do I apply for zorgtoeslag or toeslagen?"
+      - "Tell me more about toeslagen"
+
+      Do NOT start this flow for local municipal taxes (waste, sewage, OZB,
+      water board) or tax remission / kwijtschelding (e.g. "Can I get tax
+      remission if my income is low?" -> use ask_tax_info).
+    run_pattern_completed: false
+    steps:
+      - action: action_explain_toeslagen
+
+  explain_letter_actions:
+    description: |
+      Give detailed step-by-step actions the user should take based on a
+      Dutch letter or screenshot they just shared (e.g. paying a tax bill,
+      checking deadlines, requesting kwijtschelding, or filing bezwaar).
+
+      Examples:
+      - "Can you go into a bit more detail about which actions I must take based on the letter?"
+      - "What actions do I need to take for this letter?"
+      - "What should I do next based on this letter?"
+      - "Do I have to pay this letter and how?"
+
+      Do NOT start this flow when the user asks what a specific Dutch term or
+      phrase means (e.g. "What is WOZ-beschikking gebruiker?" -> use ask_term_meaning).
+    run_pattern_completed: false
+    steps:
+      - action: action_explain_letter_actions
+      - link: offer_more_help
+
+  find_housing_tips:
+    description: |
+      Give brief, helpful pointers when the user wants to search for or find
+      new rental housing, a room, or an apartment in the Netherlands (rather
+      than reporting a landlord problem or housing violation).
+
+      Examples:
+      - "I want to look for new housing in Arnhem"
+      - "Where can I find an apartment or room to rent in Nijmegen?"
+      - "How do I search for housing in the Netherlands?"
+
+      Do NOT start this flow when the user has a complaint, dispute,
+      overcrowding, wage deduction, or landlord issue (use report_housing_issue).
+    run_pattern_completed: false
+    steps:
+      - action: action_give_housing_search_tips
+      - link: offer_more_help
+
   ask_term_meaning:
     description: |
       Explain an official Dutch word or phrase that the user does
-      not understand, such as a term from a municipal letter,
-      tax bill, IND letter, or rental contract.
+      not understand (or explain where/how to get it, such as
+      verblijfsvergunning, MVV, BSN, or BRP).
 
       Examples:
       - "I got a letter from the municipality and it mentions
         'aanslag gemeentelijke belastingen'. What does that mean?"
       - "What does 'rioolheffing' mean?"
-      - "What is 'kwijtschelding'?"
+      - "Explain kwijtschelding please"
+      - "What was that BRP thing you mentioned?"
+      - "Where do I get the verblijfsvergunning?"
+      - "How do I get an MVV visa?"
+      - "How do I get a BSN number?"
       - "There's a word in my letter I don't understand."
 
       Do NOT start this flow for general policy or calculation
       questions about taxes (e.g. "Is waste tax the same for everyone?"
-      or "Who pays property tax?"). Those belong to ask_tax_info.
-      Do NOT start this flow for unrelated off-topic requests such as
-      "I would like to order a pizza" or "Where can I buy a bicycle?".
+      or "How often do I pay water tax?"). Those belong to ask_tax_info.
+      Do NOT start this flow for "What is DigiD and how do I start using it?"
+      (use explain_digid_setup) or unrelated off-topic requests.
     run_pattern_completed: false
     steps:
       - set_slots:
@@ -159,22 +255,27 @@ flows:
         description: |
           The text of the letter the user received, pasted or typed
           as completely as possible without translating or summarising.
-          Leave unset for ordinary questions or unrelated off-topic requests.
+          Leave UNSET if the user instead asks what a specific Dutch word means
+          (e.g. "what is grondslag/waarde?" -> start ask_term_meaning) or asks
+          why a WOZ amount is huge (-> start explain_woz_not_payment), or for
+          ordinary questions or unrelated off-topic requests.
 
       - action: action_explain_letter
       - link: offer_more_help
 
   ask_tax_info:
     description: |
-      Answer questions about Dutch local taxes and tax payment options:
-      waste tax (afvalstoffenheffing), sewage tax (rioolheffing),
-      property tax (OZB / onroerendezaakbelasting), water board tax
-      (waterschapsbelasting), general municipal taxes, or payment plans
-      and tax remission (kwijtschelding / betalingsregeling).
+      Answer questions about Dutch local taxes, rental housing / tenant taxes,
+      payment frequency, and tax payment options: waste tax (afvalstoffenheffing),
+      sewage tax (rioolheffing), property tax (OZB / onroerendezaakbelasting),
+      water board tax (waterschapsbelasting), taxes for rental housing / tenants,
+      general municipal taxes, or payment plans and tax remission (kwijtschelding / betalingsregeling).
 
       Examples:
       - "What is waste tax?"
       - "Is waste tax the same for everyone?"
+      - "What taxes are there for rental housing / tenants?"
+      - "How often / how many months once do I have to pay water tax?"
       - "Who pays sewage tax, the landlord or the tenant?"
       - "What is waterschapsbelasting and how do I pay?"
       - "Can I get tax remission if my income is low?"
@@ -190,6 +291,8 @@ flows:
           - tax_attempts: 0
           - tax_followup_attempts: 0
 
+      - action: action_extract_tax_context
+
       - id: collect_tax_type
         collect: tax_type
         description: |
@@ -197,7 +300,8 @@ flows:
           - "waste_tax": waste tax / afvalstoffenheffing
           - "sewage_tax": sewage tax / rioolheffing
           - "property_tax": property tax / OZB / onroerendezaakbelasting
-          - "water_tax": water board tax / waterschapsbelasting / zuiveringsheffing
+          - "water_tax": water board tax / water tax / waterschapsbelasting / zuiveringsheffing
+          - "rental_taxes": taxes for rental housing / what taxes tenants or renters pay
           - "remission_payment": kwijtschelding, payment plan, or direct debit
           - "municipal_taxes": general municipal taxes / aanslag gemeentelijke belastingen
           If the user asks a follow-up like "Does everyone pay the same?"
@@ -227,10 +331,13 @@ flows:
         ask_before_filling: true
         description: &tax_followup_desc |
           What the user wants to do after the tax answer:
-          - "more_info": wants more details about this tax (e.g. "tell me more", "more info")
-          - "another_tax": wants to ask about a different tax (e.g. "what about sewage tax?")
+          - "more_info": wants more details about this tax OR asks a direct follow-up question
+            (including about how often to pay or about another tax like "how many months once do I pay water tax?"
+            — the action switches taxes automatically!)
+          - "another_tax": explicitly asks to pick another tax without naming one yet (e.g. "another tax")
           - "share_letter": wants to paste or share their letter (e.g. "here is my letter", "can I share my letter?")
           - "confirm_understanding": understood, thanks, or ready to move on (e.g. "got it, thanks", "that's clear")
+          NEVER cancel the flow when the user asks about another tax like water tax or sewage tax.
           Do NOT set this slot for unrelated off-topic requests (e.g. ordering
           food or asking about bicycles); use SearchAndReply() or CannotHandle().
         next: validate_tax_followup
@@ -371,8 +478,13 @@ flows:
           The user's answer to whether they are a citizen of an EU/EEA country
           or Switzerland, copied verbatim as text: e.g. "yes", "no", or ANY
           country or nationality name they wrote—even if misspelled (such as
-          "Polan", "Italyy", "Germny", "Morroco", "Polish").
-          The action resolves typos and EU status automatically.
+          "China", "Polan", "Italyy", "Germny", "Morroco", "Polish").
+          CRITICAL: When the user names ANY country (e.g. "sure I am from china"),
+          ALWAYS set `citizenship_answer` to that country name and NEVER emit CancelFlow().
+          IMPORTANT: If the user asks which countries are in the EU/EEA or says
+          "idk", "I don't know", or "what's in the eu?", STILL copy their reply
+          into `citizenship_answer` so the action can explain EU/EEA and ask for
+          their country. Do NOT use SearchAndReply() or CannotHandle() for EU questions!
           Do NOT set this slot for unrelated off-topic requests (e.g. "I would
           like to order a pizza" or "Where can I buy a bicycle?"); use
           SearchAndReply() or CannotHandle() instead.
@@ -414,8 +526,9 @@ flows:
         ask_before_filling: true
         description: |
           How long the user plans to stay in the Netherlands:
-          - "more_than_4_months": longer than 4 months (or permanently / 1 year / long term)
-          - "less_than_4_months": 4 months or less (short stay)
+          - "more_than_4_months": longer than 4 months, permanently, 1 year, long term, OR an affirmative reply ("yes", "yeah", "yep")
+          - "less_than_4_months": 4 months or less, short stay, OR a negative reply ("no", "nope")
+          NEVER cancel the flow when the user answers "yes" or "no"!
           Do NOT set this slot for unrelated off-topic requests (e.g. ordering
           food or asking about bicycles); use SearchAndReply() or CannotHandle().
         next: validate_permit_duration
@@ -439,8 +552,9 @@ flows:
         description: |
           Whether the user wants step-by-step municipal registration
           instructions and the link for their city.
-          Set true for yes / "what do you mean?" / "how do I register?";
-          set false for "no" / "no thanks" (do NOT cancel the flow for "no").
+          Set true for "yes", "hell yeah", "sure", "how do I register?", OR
+          when the user names a Dutch city they are moving to (e.g. "I want to live in Nijmegen").
+          Set false for "no" / "no thanks" (do NOT cancel the flow for "no").
           Do NOT set this slot for unrelated off-topic requests (e.g. ordering
           food or asking about bicycles); use SearchAndReply() or CannotHandle().
         next: validate_want_reg_guide
@@ -462,6 +576,8 @@ flows:
       - id: route_want_reg_guide
         noop: true
         next:
+          - if: slots.want_registration_guide and slots.municipality_valid
+            then: show_reg_steps
           - if: slots.want_registration_guide
             then: ask_reg_city
           - else: decline_reg_guide
@@ -608,6 +724,8 @@ flows:
       - id: validate_move_reason
         action: action_validate_move_reason
         next:
+          - if: slots.move_reason_valid and slots.stay_duration_valid
+            then: evaluate_digid_step
           - if: slots.move_reason_valid
             then: ask_digid_duration
           - if: slots.move_reason_attempts > 2
@@ -618,8 +736,9 @@ flows:
         collect: stay_duration
         description: |
           How long the user plans to stay at the new address:
-          - "more_than_4_months": longer than 4 months, moving permanently, or moving for a job between Dutch cities (e.g. "for a job")
-          - "less_than_4_months": 4 months or less
+          - "more_than_4_months": longer than 4 months, permanently, moving for a job/study, OR "yes"/"yeah"
+          - "less_than_4_months": 4 months or less, OR "no"/"nope"
+          NEVER cancel the flow when the user answers "yes" or "no"!
           Do NOT set for unrelated off-topic requests.
         next: validate_digid_duration
 
@@ -729,6 +848,10 @@ flows:
       - "Can you report my move for me? I can give you my DigiD login info."
       - "Here is my DigiD password, can you log in?"
       - "Can you submit this form for me with my credentials?"
+
+      Do NOT start this flow when the user asks how to set up, apply for,
+      activate, or use DigiD themselves (e.g. "How can I set up DigiD?" ->
+      use explain_digid_setup).
     run_pattern_completed: false
     steps:
       - set_slots:
@@ -804,7 +927,9 @@ flows:
       - "My landlord refuses to return my deposit or fix mould."
       - "Where can I report unsafe housing?"
 
-      Do NOT start this flow for unrelated off-topic requests such as ordering food.
+      Do NOT start this flow when the user is simply looking/searching for
+      a room, apartment, or new housing to rent (use find_housing_tips instead),
+      or for unrelated off-topic requests such as ordering food.
     run_pattern_completed: false
     steps:
       - set_slots:
@@ -933,7 +1058,10 @@ flows:
         ask_before_filling: true
         description: |
           Whether the user has another question.
-          Set true when the user has another question or wants more help.
+          Set true ONLY for a plain yes ("yes", "sure", "I have another question")
+          when the user has not stated their new question yet.
+          If the user ALREADY asks a new question (e.g. "Can you explain what toeslagen means?"),
+          do NOT set `anything_else` — start the matching flow directly instead!
           Set false when the user is done ("no", "that's all", "no thanks", "bye").
           Do NOT set this slot for unrelated off-topic requests (e.g. "I would like
           to order a pizza"); use SearchAndReply() or CannotHandle() instead.

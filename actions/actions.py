@@ -39,6 +39,14 @@ INVALID_MUNICIPALITY_WORDS = {
     "yes",
     "no",
     "none",
+    "null",
+    "unset",
+    "na",
+    "n/a",
+    "unspecified",
+    "not specified",
+    "not mentioned",
+    "empty",
     "unknown",
     "idk",
     "dont know",
@@ -284,7 +292,8 @@ MONTHS = (
     "januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december"
 )
 AMOUNT_RE = re.compile(
-    r"€\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?|\b\d+,\d{2}\s?(?:euro|EUR)\b", re.I
+    r"(?:€|EUR|euro)\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?|\b\d{1,3}(?:\.\d{3})*,\d{2}\s?(?:euro|EUR)\b",
+    re.I,
 )
 DATE_RE = re.compile(
     rf"\b\d{{1,2}}[-/]\d{{1,2}}[-/]\d{{2,4}}\b|\b\d{{1,2}}\s(?:{MONTHS})\s\d{{4}}\b",
@@ -1178,6 +1187,20 @@ def normalize_municipality(raw_city: Optional[str]) -> Tuple[Optional[str], Opti
 # ---------------------------------------------------------------------------
 
 
+_AMBIGUOUS_SHORT_LOWER_BOUND_RE = re.compile(
+    r"\b(?:longer|more|over|at\s+least)\s+(?:than\s+)?([1-3](?:[.,]\d+)?)\s*(?:months?|mnths?|moths?|monts?|mths?|mos?)\b",
+    re.I,
+)
+_STAY_YES_RE = re.compile(
+    r"^(?:yes|yeah|yep|yup|sure|definitely|absolutely|of course|hell yeah|i am|yes i am|yes please)$",
+    re.I,
+)
+_STAY_NO_RE = re.compile(
+    r"^(?:no|nope|nah|not really|no less|no shorter)$",
+    re.I,
+)
+
+
 def parse_stay_duration(text: Optional[str]) -> Optional[str]:
     """Deterministically parse stay duration from natural or misspelled input."""
     norm = normalise(text)
@@ -1193,6 +1216,11 @@ def parse_stay_duration(text: Optional[str]) -> Optional[str]:
         r"\b(4\s*m\w*\s*or\s*less|short\s*stay|short\s*term|short\s*sty)\b", norm
     ):
         return "less_than_4_months"
+
+    # Ambiguous lower bounds like "longer than 2 months" or "more than 3 months"
+    # could be either <= 4 months or > 4 months — ask to clarify instead of guessing.
+    if _AMBIGUOUS_SHORT_LOWER_BOUND_RE.search(norm):
+        return None
 
     # Numeric durations with units (typo-tolerant unit spellings)
     m_yr = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(?:years?|yers?|yaers?|yrs?)\b", norm)
@@ -1221,6 +1249,12 @@ def parse_stay_duration(text: Optional[str]) -> Optional[str]:
     if re.search(r"\b(master|bachelor|phd|degree|full\s*time|job)\b", norm):
         return "more_than_4_months"
 
+    # Direct yes/no replies to "Are you planning to stay longer than 4 months?"
+    if _STAY_YES_RE.match(norm):
+        return "more_than_4_months"
+    if _STAY_NO_RE.match(norm):
+        return "less_than_4_months"
+
     return None
 
 
@@ -1239,6 +1273,8 @@ def infer_tax_type(message: Optional[str]) -> Optional[str]:
         return "water_tax"
     if re.search(r"\b(remission|remision|waiver|kwijtscheld\w*|payment\s*plan|betalings\w*|incasso|instalment|installment)\b", norm):
         return "remission_payment"
+    if re.search(r"\b(rental|renting|tenants?|renters?)\b", norm) and re.search(r"\b(tax\w*|belasting\w*|charge\w*|fee\w*)\b", norm):
+        return "rental_taxes"
     if re.search(r"\b(municipal\s*tax\w*|gemeent\w*\s*belasting\w*|aanslag\w*|local\s*tax\w*)\b", norm):
         return "municipal_taxes"
 
@@ -1268,27 +1304,132 @@ def infer_tax_type(message: Optional[str]) -> Optional[str]:
     return None
 
 
+_TAX_LETTER_TERMS = {
+    "aanslag",
+    "aanslag gemeentelijke belastingen",
+    "afvalstoffenheffing",
+    "rioolheffing",
+    "onroerendezaakbelasting",
+    "ozb",
+    "woz-waarde",
+    "waterschapsbelasting",
+    "zuiveringsheffing",
+    "vervaldatum",
+    "kwijtschelding",
+    "betalingsregeling",
+    "automatische incasso",
+    "bezwaar",
+}
+
+
+def build_letter_action_steps(letter: str) -> str:
+    """Return concrete, safe step-by-step actions tailored to a Dutch letter."""
+    terms = set(find_terms_in_text(letter or ""))
+    amounts = list(dict.fromkeys(AMOUNT_RE.findall(letter or "")))
+    dates = list(dict.fromkeys(DATE_RE.findall(letter or "")))
+    norm = normalise(letter)
+    sender = detect_sender(letter)
+
+    steps: List[str] = []
+
+    if "dwangbevel" in terms or "dwangbevel" in norm or "aanmaning" in terms or "aanmaning" in norm:
+        steps.append(
+            "1. **Act quickly (urgent notice):** An *aanmaning* (formal reminder) or *dwangbevel* "
+            "(enforcement order) means a deadline has passed and extra fees can be added. Contact the "
+            "sender right away if you need a payment plan."
+        )
+
+    is_tax_bill = bool(terms & _TAX_LETTER_TERMS) or bool(amounts)
+    if is_tax_bill:
+        idx = len(steps) + 1
+        steps.append(
+            f"{idx}. **Check the details on the bill:** Verify your name, address, and the number "
+            "of people registered at your address (household size directly affects waste tax and "
+            "water board tax)."
+        )
+        idx += 1
+        amt_note = f" ({', '.join(amounts)})" if amounts else ""
+        date_note = f" — check the date(s) printed on your letter ({', '.join(dates)})" if dates else ""
+        steps.append(
+            f"{idx}. **Check the deadline (`vervaldatum`) and payment details:** Pay the amount"
+            f"{amt_note} before the due date{date_note} using the exact **IBAN** and **payment "
+            "reference (`betalingskenmerk`)** printed on the letter."
+        )
+        idx += 1
+        steps.append(
+            f"{idx}. **Choose how to pay (or request help):** You can pay in one transfer, set up "
+            "monthly direct debit (*automatische incasso*), or request a payment plan "
+            "(*betalingsregeling*) on the sender's website."
+        )
+        idx += 1
+        steps.append(
+            f"{idx}. **Low income? Apply for tax remission (`kwijtschelding`):** If you have a low "
+            "income and limited savings, apply for *kwijtschelding* via your municipality or water "
+            "board (usually with DigiD) before the deadline."
+        )
+        idx += 1
+        steps.append(
+            f"{idx}. **Think something is wrong?** You normally have **6 weeks** from the letter "
+            "date (*dagtekening*) to submit an official objection (*bezwaar*) with the sender."
+        )
+    elif "digid" in terms or "digid" in norm:
+        steps.extend([
+            "1. **Check if it contains an activation code:** Follow the instructions at **digid.nl** before the code expires (usually 20 days).",
+            "2. **Keep it strictly private:** Never share your DigiD username, password, or activation code with anyone.",
+        ])
+    elif "verblijfsvergunning" in terms or "mvv" in terms or sender == "ind":
+        steps.extend([
+            "1. **Check any requested documents or deadlines:** IND letters often list a strict response date or biometrics/collection appointment.",
+            "2. **Log in to Mijn IND (`ind.nl`):** Check your application status or upload requested documents directly through the official IND portal.",
+        ])
+    else:
+        steps.extend([
+            "1. **Identify the sender and any deadline** at the top or bottom of the letter.",
+            "2. **Check whether action is required** (payment, appointment, or sending documents) or if it is informational only.",
+            "3. **Use only the official website or phone number** printed on the letter (or `rijksoverheid.nl` / `1400`) if anything is unclear.",
+        ])
+
+    footer = (
+        "Please note: I can guide you on standard Dutch procedures, but I cannot verify personal "
+        "amounts or submit payments/applications on your behalf."
+    )
+    return "Here are the practical steps to take based on your letter:\n" + "\n".join(steps) + "\n\n" + footer
+
+
 def explain_letter(letter: str) -> Optional[str]:
-    """Build the explanation for a pasted letter, or None if nothing is recognised."""
+    """Build the explanation and practical next steps for a pasted/uploaded letter."""
     terms = find_terms_in_text(letter)
     amounts = list(dict.fromkeys(AMOUNT_RE.findall(letter)))
     dates = list(dict.fromkeys(DATE_RE.findall(letter)))
+    sender = detect_sender(letter)
     if not terms and not amounts:
         return None
 
     lines = ["Here is what I found in your letter:"]
+    if sender:
+        lines.append(f"• **Likely sender:** {sender}")
     for key in terms:
         lines.append(f"• {GLOSSARY[key]['explanation']}")
     if amounts:
-        lines.append(f"• Amount(s) mentioned: {', '.join(amounts)}.")
+        lines.append(f"• **Amount(s) mentioned:** {', '.join(amounts)}.")
     if dates:
         lines.append(
-            f"• Date(s) mentioned: {', '.join(dates)}. One of these is usually the letter "
+            f"• **Date(s) mentioned:** {', '.join(dates)}. One of these is usually the letter "
             "date and another the payment or response deadline."
         )
+
+    # Add concise, actionable next steps right away so the reply isn't just raw definitions
+    term_set = set(terms)
+    if term_set & _TAX_LETTER_TERMS or amounts:
+        lines.append(
+            "\n**Suggested next steps:**\n"
+            "1. Check your name, address, and household size on the bill.\n"
+            "2. Pay before the **vervaldatum** using the IBAN and payment reference (*betalingskenmerk*) on the letter—or set up monthly direct debit (*automatische incasso*).\n"
+            "3. If your income and savings are low, check if you qualify for **kwijtschelding** (tax remission), or file **bezwaar** within 6 weeks if something looks incorrect."
+        )
     lines.append(
-        "Please note: I can explain recognised official terms, but I cannot verify whether "
-        "specific amounts or personal details are correct."
+        "\nPlease note: I can explain recognised official terms, but I cannot verify whether "
+        "specific amounts or personal details are correct. Ask if you'd like a detailed step-by-step action checklist!"
     )
     return "\n".join(lines)
 
@@ -1307,7 +1448,25 @@ def build_tax_answer(
         else ""
     )
 
+    if t_type == "rental_taxes":
+        return (
+            "If you live in rental housing in the Netherlands, the main local taxes you may pay as a tenant are:\n"
+            "• **Waste tax (afvalstoffenheffing):** charged yearly by your municipality to the residents registered at the address.\n"
+            "• **Water board tax (waterschapsbelasting — resident share / zuiveringsheffing):** charged yearly by your regional water authority (waterschap) for wastewater treatment and water management.\n"
+            "• **Sewage tax (rioolheffing):** depends on the municipality—some charge only the property owner, while others charge tenants a user share.\n"
+            "• **Property tax (OZB):** paid only by the **property owner/landlord**, not by residential tenants.\n"
+            "Check your rental contract too: sometimes waste or water charges are already included in your monthly service costs (servicekosten), and low-income tenants can apply for tax remission (kwijtschelding)."
+            + city_note
+        )
+
     if t_type == "waste_tax":
+        if q_type == "payment_frequency":
+            return (
+                "Waste tax (afvalstoffenheffing) is billed **once per year** on your annual municipal "
+                "tax assessment (usually sent in February or March). You can either pay the full amount "
+                "before the deadline (vervaldatum) or spread it over monthly instalments via direct debit "
+                "(automatische incasso)." + city_note
+            )
         if q_type == "whats_included":
             return (
                 "Yes, waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property "
@@ -1398,6 +1557,13 @@ def build_tax_answer(
         )
 
     if t_type == "water_tax":
+        if q_type == "payment_frequency":
+            return (
+                "Water board tax (waterschapsbelasting) is billed **once per year** by your regional "
+                "water authority (usually early in the year, around February–April). You do not receive a "
+                "new bill every month, though you can choose to spread the yearly amount into monthly "
+                "instalments (typically 8–10 months) via direct debit (automatische incasso)."
+            )
         if q_type == "whats_included":
             return (
                 "Water board tax (waterschapsbelasting) is normally billed separately from your "
@@ -1434,6 +1600,12 @@ def build_tax_answer(
         )
 
     # General municipal taxes
+    if q_type == "payment_frequency":
+        return (
+            "Municipal taxes (gemeentelijke belastingen) and water board taxes are billed **once per year** "
+            "(usually in February or March). You can pay the yearly amount in one go or spread it over "
+            "monthly instalments via direct debit (automatische incasso)." + city_note
+        )
     if q_type == "whats_included":
         return (
             "Yes, waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property "
@@ -1475,6 +1647,14 @@ def build_tax_answer(
 def build_tax_details(tax_type: Optional[str]) -> str:
     """Return deeper follow-up details for a given tax type."""
     t_type = (tax_type or "municipal_taxes").lower()
+    if t_type == "rental_taxes":
+        return (
+            "More about tenant local taxes: municipal taxes are normally billed once a year around "
+            "February/March, and water board tax arrives on a separate yearly assessment from your "
+            "waterschap. If you share a house with roommates, usually one person receives the bill "
+            "for the household and splits it with housemates. Low-income tenants can apply for "
+            "kwijtschelding (tax remission)."
+        )
     if t_type == "waste_tax":
         return (
             "More about waste tax: each municipality sets new rates every year based on its waste "
@@ -1559,6 +1739,18 @@ class ActionHandleChitchat(Action):
         message = (tracker.latest_message.get("text") or "").strip()
         norm = normalise(message)
         tokens = set(norm.split())
+
+        # 1a. Mid-flow EU/EEA country list clarification ("idk what's in the eu?")
+        if _EU_UNCERTAINTY_RE.search(norm):
+            dispatcher.utter_message(
+                text=(
+                    "No problem! The EU/EEA includes the 27 EU countries (such as France, Germany, "
+                    "Italy, Spain, Poland, Belgium, etc.) plus Norway, Iceland, Liechtenstein, and "
+                    "Switzerland. You don't need to know—just tell me which country your passport "
+                    "is from and I'll check for you!"
+                )
+            )
+            return [SlotSet("rephrase_count", 0)]
 
         # 1. Mid-flow clarification questions ("Why do you need to know if I'm an EU citizen?")
         if re.search(r"\bwhy\b", norm) and (
@@ -1775,12 +1967,32 @@ class ActionHandleGoodbye(Action):
         if message and is_gibberish(message):
             dispatcher.utter_message(text="Sorry, I didn't quite catch that—could you rephrase it?")
             return []
+        # Guard against the LLM misrouting a city reply (e.g. "I want to live in Nijmegen") to end_conversation
+        if message:
+            city_disp, city_info, city_valid = normalize_municipality(message)
+            if city_valid and city_disp and city_info and not _GOODBYE_SHORT_RE.match(normalise(message)):
+                dispatcher.utter_message(
+                    text=(
+                        f"To register in {city_disp}:\n"
+                        f"1. Book a registration appointment via {city_info['registration_url']} (or call {city_info['phone']}).\n"
+                        "2. Bring a valid passport or ID card, proof of address (rental contract, purchase contract, "
+                        "or signed permission from the main resident), and—if applicable—your residence permit and "
+                        "legalised birth/marriage certificate.\n"
+                        "3. After the appointment, you will receive your BSN and proof of registration (bewijs van inschrijving)."
+                    )
+                )
+                return [
+                    SlotSet("municipality", city_disp),
+                    SlotSet("last_municipality", city_disp),
+                    SlotSet("municipality_website", city_info["registration_url"]),
+                    SlotSet("municipality_phone", city_info["phone"]),
+                ]
         dispatcher.utter_message(text=_GOODBYE_TEXT)
         return [SlotSet("rephrase_count", 0)]
 
 
 class ActionCheckCancelOffTopic(Action):
-    """Detect when pattern_cancel_flow was triggered by an off-topic message instead of 'no'/'cancel'."""
+    """Detect when pattern_cancel_flow was triggered by an off-topic message or mid-flow 'why' question."""
 
     def name(self) -> str:
         return "action_check_cancel_off_topic"
@@ -1792,12 +2004,119 @@ class ActionCheckCancelOffTopic(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         message = (tracker.latest_message.get("text") or "").strip()
+        if message and re.search(r"\bwhy\b", normalise(message)):
+            recovered = _try_deterministic_in_scope_recovery(message)
+            if recovered:
+                dispatcher.utter_message(text=recovered)
+                return [SlotSet("cancel_was_off_topic", False)]
         is_off = bool(message and (has_off_topic_override(message) or is_clearly_off_topic(message)))
         return [SlotSet("cancel_was_off_topic", is_off)]
 
 
+_GOODBYE_SHORT_RE = re.compile(
+    r"^(?:bye|goodbye|bye bye|see you|see ya|cya|later|doei|dag|tot ziens|no thanks|that s all|thats all|no that s all|all good|i m done|im done)[!.\s]*$",
+    re.I,
+)
+
+
+def _try_deterministic_in_scope_recovery(message: str) -> Optional[str]:
+    """Recover clear in-scope turns when the LLM punts to CannotHandle or SearchAndReply."""
+    clean = (message or "").strip()
+    norm = normalise(clean)
+    if not norm or is_gibberish(clean):
+        return None
+    tokens = set(norm.split())
+
+    # 1. Pure greeting ("hi", "hello", "good morning")
+    if _GREET_RE.match(norm) and len(tokens) <= 4 and not (tokens & OFF_TOPIC_KEYWORDS):
+        return _GREET_TEXT
+
+    # 2. Pure goodbye ("bye", "goodbye")
+    if _GOODBYE_SHORT_RE.match(norm):
+        return _GOODBYE_TEXT
+
+    # 3. Genuine gratitude ("thanks!", "thank you")
+    if _GRATITUDE_RE.search(norm) and len(tokens) <= 6 and not (tokens & OFF_TOPIC_KEYWORDS):
+        return (
+            "You're welcome! I'm here whenever you have a question about official Dutch "
+            "letters or terms, local taxes, permits and registration, DigiD/moving, "
+            "or housing issues."
+        )
+
+    # 4. Bot identity / small talk ("Who are you?")
+    if _SMALL_TALK_RE.search(norm) and not (tokens & OFF_TOPIC_KEYWORDS):
+        return (
+            "I'm SettleNL, an assistant that helps newcomers in the Netherlands with "
+            "official Dutch letters and terms, local taxes, permits and registration, "
+            "DigiD/moving, and housing issues."
+        )
+
+    # 5. Mid-flow "why do you need to know..." clarification
+    if re.search(r"\bwhy\b", norm) and (
+        tokens & {"need", "ask", "asking", "want", "know", "eu", "eea", "citizen", "country", "nationality", "stay", "month", "months", "city", "municipality"}
+    ):
+        if tokens & {"eu", "eea", "citizen", "country", "nationality"}:
+            return (
+                "I ask because EU/EEA and Swiss citizens do not need a Dutch residence "
+                "permit, whereas non-EU citizens staying longer than 4 months usually do."
+            )
+        if tokens & {"stay", "month", "months", "long", "duration"}:
+            return (
+                "I ask because stays longer than 4 months require resident registration "
+                "in the BRP, while stays of 4 months or less use the non-residents "
+                "register (RNI) if you need a BSN."
+            )
+        return (
+            "I only ask for basic details needed to give you the right Dutch rules "
+            "and local municipality links—please never share personal details like "
+            "your name, BSN, or DigiD login."
+        )
+
+    # 6. EU/EEA country list uncertainty ("idk what's in the eu?")
+    if _EU_UNCERTAINTY_RE.search(norm):
+        return (
+            "No problem! The EU/EEA includes the 27 EU countries (such as France, Germany, "
+            "Italy, Spain, Poland, Belgium, etc.) plus Norway, Iceland, Liechtenstein, and "
+            "Switzerland. You don't need to know—just tell me which country your passport "
+            "is from and I'll check for you!"
+        )
+
+    # 7. Known Dutch glossary term / procedural "how do I get [BSN/MVV/kwijtschelding/etc.]"
+    if not has_off_topic_override(clean):
+        terms = find_terms_in_text(clean)
+        if terms:
+            key = terms[0]
+            expl = GLOSSARY[key]["explanation"]
+            if _PROCEDURAL_TERM_RE.search(clean) and key in _PROCEDURAL_TERM_GUIDES:
+                expl = f"{expl}\n\n{_PROCEDURAL_TERM_GUIDES[key]}"
+            return expl
+
+    return None
+
+
+class ActionHandleSearchFallback(Action):
+    """Recover clear in-scope queries routed to pattern_search before returning scope text."""
+
+    def name(self) -> str:
+        return "action_handle_search_fallback"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        message = (tracker.latest_message.get("text") or "").strip()
+        recovered = _try_deterministic_in_scope_recovery(message)
+        if recovered:
+            dispatcher.utter_message(text=recovered)
+            return [SlotSet("rephrase_count", 0)]
+        dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return [SlotSet("rephrase_count", 0)]
+
+
 class ActionClassifyCannotHandle(Action):
-    """Distinguish coherent out-of-scope requests from gibberish/unclear messages."""
+    """Distinguish coherent out-of-scope requests from in-scope recoveries and gibberish/unclear messages."""
 
     def name(self) -> str:
         return "action_classify_cannot_handle"
@@ -1809,17 +2128,180 @@ class ActionClassifyCannotHandle(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         message = (tracker.latest_message.get("text") or "").strip()
+        recovered = _try_deterministic_in_scope_recovery(message)
+        if recovered:
+            dispatcher.utter_message(text=recovered)
+            return [
+                SlotSet("cannot_handle_out_of_scope", False),
+                SlotSet("cannot_handle_handled", True),
+                SlotSet("rephrase_count", 0),
+            ]
         if is_top_level_off_topic(message):
             return [
                 SlotSet("cannot_handle_out_of_scope", True),
+                SlotSet("cannot_handle_handled", False),
                 SlotSet("rephrase_count", 0),
             ]
-        return [SlotSet("cannot_handle_out_of_scope", False)]
+        return [
+            SlotSet("cannot_handle_out_of_scope", False),
+            SlotSet("cannot_handle_handled", False),
+        ]
 
 
 # ---------------------------------------------------------------------------
 # Custom Actions — Term Lookup & Letter Explanation
 # ---------------------------------------------------------------------------
+
+
+_PROCEDURAL_TERM_RE = re.compile(
+    r"\b(where\s+(?:do|can|to)|how\s+(?:do|can|to)|apply|start\s+using|get\s+(?:a|the|my)|obtain|request|activate|sign\s+up)\b",
+    re.I,
+)
+
+_PROCEDURAL_TERM_GUIDES: Dict[str, str] = {
+    "verblijfsvergunning": (
+        "**How and where to get a residence permit (verblijfsvergunning):**\n"
+        "• Residence permits are issued by the **IND** (Immigration and Naturalisation Service — **ind.nl**).\n"
+        "• In most cases (work, university study, or partner), your **sponsor** (employer, university, or partner in the Netherlands) starts the application with the IND on your behalf.\n"
+        "• If you don't have a sponsor or are applying directly, you apply through **ind.nl** (often together with an **MVV** entry visa collected at the Dutch embassy in your country).\n"
+        "• After approval, you book an appointment at an **IND desk** for biometrics and to collect your residence permit card. (EU/EEA/Swiss citizens do not need a residence permit.)"
+    ),
+    "mvv": (
+        "**How to get an MVV:** Your sponsor in the Netherlands (employer, university, or partner) usually "
+        "applies for the MVV and residence permit together via **ind.nl** (TEV procedure). Once approved, "
+        "you collect the MVV sticker at the Dutch embassy or consulate in your country before travelling."
+    ),
+    "digid": (
+        "**How to start using DigiD:**\n"
+        "1. First register in the municipal **BRP** so you have a **BSN** and a registered Dutch address.\n"
+        "2. Go to **digid.nl** and apply using your BSN, date of birth, Dutch postcode, email, and mobile number.\n"
+        "3. Within about **3 working days**, DigiD mails an activation letter to your Dutch address—enter that code at **digid.nl** (or in the DigiD app) to activate it.\n"
+        "4. **Safety reminder:** Never share your DigiD username, password, or SMS/activation codes with anyone."
+    ),
+    "bsn": (
+        "**How to get a BSN:** You automatically receive a BSN when you register at a Dutch municipality—"
+        "either in the **BRP** (if staying longer than 4 months) or in the **RNI** (if staying 4 months or less)."
+    ),
+    "brp": (
+        "**How to register in the BRP:** Book a first-registration appointment at your Dutch municipality "
+        "(within 5 days of arrival if staying >4 months) and bring your passport/ID, proof of address, and—"
+        "if applicable—your residence permit and legalised birth/marriage certificate."
+    ),
+}
+
+
+class ActionExplainWozNotPayment(Action):
+    """Reassure newcomers who see a large WOZ/grondslag figure (e.g. €313.000) and think they owe it."""
+
+    def name(self) -> str:
+        return "action_explain_woz_not_payment"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        big_amt = re.search(r"(?:€\s?)?\d{2,3}\.\d{3}(?:,\d{2})?", latest)
+        amt_text = f" (**{big_amt.group(0)}**)" if big_amt else ""
+        msg = (
+            f"Don't worry—you do **not** have to pay that huge amount{amt_text}!\n\n"
+            "• That figure is the **WOZ-waarde** (or **grondslag/waarde**)—the municipality's "
+            "estimated market value of the property, **not** a bill.\n"
+            "• Look for **Bedrag** or **Totaal te betalen** on your letter to see the actual amount "
+            "you need to pay (for municipal taxes, that is normally only a few hundred euros per year, "
+            "such as waste tax *afvalstoffenheffing*).\n"
+            "• If you are a **tenant** (*gebruiker*), you do **not** pay homeowner property tax (OZB) "
+            "at all—the WOZ notice (*WOZ-beschikking gebruiker*) is mainly for your information."
+        )
+        dispatcher.utter_message(text=msg)
+        return []
+
+
+class ActionExplainToeslagen(Action):
+    """Explain Dutch allowances (toeslagen), especially rent support (huurtoeslag) & healthcare allowance."""
+
+    def name(self) -> str:
+        return "action_explain_toeslagen"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        msg = (
+            "In the Netherlands, income-based government allowances are called **toeslagen** and are "
+            "handled by **Dienst Toeslagen** (**toeslagen.nl**). The main ones for newcomers are:\n"
+            "• **Huurtoeslag (rent support / rent allowance):** helps pay rent if you are 18+, "
+            "registered in the BRP at the address, live in an **independent living space** "
+            "(*zelfstandige woonruimte* with its own entrance, kitchen, and toilet—not a shared room), "
+            "and meet income, savings, and rent limits (plus EU/EEA citizenship or a qualifying residence permit).\n"
+            "• **Zorgtoeslag (healthcare allowance):** helps pay mandatory Dutch basic health insurance "
+            "if you are 18+ and your income/savings are below the threshold.\n\n"
+            "**How to check if you qualify:**\n"
+            "1. Go to **toeslagen.nl** and run the free anonymous trial calculation (**Proefberekening toeslagen**).\n"
+            "2. If eligible, log in to **Mijn Toeslagen** with your **DigiD** to apply."
+        )
+        dispatcher.utter_message(text=msg)
+        return []
+
+
+class ActionExplainDigidSetup(Action):
+    """Explain what DigiD is and how newcomers can apply for and start using it."""
+
+    def name(self) -> str:
+        return "action_explain_digid_setup"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        msg = (
+            "**DigiD** (Digital Identity) is your personal login for Dutch government websites—such as "
+            "your municipality, Belastingdienst (taxes), Dienst Toeslagen, MijnOverheid, and healthcare portals.\n\n"
+            + _PROCEDURAL_TERM_GUIDES["digid"]
+            + "\n\nWould you also like to check whether you need DigiD to report a specific move?"
+        )
+        dispatcher.utter_message(text=msg)
+        return []
+
+
+class ActionGiveHousingSearchTips(Action):
+    """Respond helpfully when a user wants to search for housing (not report a landlord issue)."""
+
+    def name(self) -> str:
+        return "action_give_housing_search_tips"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        city_display, _, city_valid = normalize_municipality(latest)
+        city_label = f" in **{city_display}**" if city_valid and city_display else " in the Netherlands"
+
+        regional_tip = ""
+        if city_display in {"Arnhem", "Nijmegen", "Lingewaard", "Overbetuwe", "Renkum", "Rheden", "Wijchen", "Berg en Dal"}:
+            regional_tip = (
+                "• **Social housing (Arnhem–Nijmegen region):** register on **entree.nu** (note: waiting lists can be long).\n"
+            )
+
+        msg = (
+            f"I don't list available rentals directly, but here are reliable places to look for housing{city_label}:\n"
+            "• **Private rentals:** **funda.nl**, **pararius.com**, and **huurwoningen.nl**.\n"
+            "• **Student / shared rooms:** **kamernet.nl**, **room.nl**, or your university's housing office.\n"
+            + regional_tip
+            + "• **Avoid scams:** never transfer rent or a deposit before viewing the property (in person or live video) and checking that you are allowed to **register your address in the BRP** there.\n\n"
+            "If you ever run into a landlord dispute, deposit problem, or unsafe living conditions, I can point you to the right municipal reporting desk!"
+        )
+        dispatcher.utter_message(text=msg)
+        return []
 
 
 class ActionLookupTerm(Action):
@@ -1872,13 +2354,16 @@ class ActionLookupTerm(Action):
 
         if key and match_type in {"exact", "phrase", "fuzzy", "ngram_fuzzy"}:
             entry = GLOSSARY[key]
+            explanation = entry["explanation"]
+            if _PROCEDURAL_TERM_RE.search(message) and key in _PROCEDURAL_TERM_GUIDES:
+                explanation = f"{explanation}\n\n{_PROCEDURAL_TERM_GUIDES[key]}"
             if not tracker.get_slot("sender") and entry.get("sender_hint"):
                 events.append(SlotSet("sender", entry["sender_hint"]))
             return events + [
                 SlotSet("term", key),
                 SlotSet("last_term", key),
                 SlotSet("term_known", True),
-                SlotSet("term_explanation", entry["explanation"]),
+                SlotSet("term_explanation", explanation),
                 SlotSet("suggested_term", None),
                 SlotSet("confirm_suggestion", None),
                 SlotSet("term_retry", False),
@@ -1898,6 +2383,20 @@ class ActionLookupTerm(Action):
             attempts = (tracker.get_slot("term_attempts") or 0) + 1
             if attempts <= 2:
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            return events + [
+                SlotSet("term_known", False),
+                SlotSet("suggested_term", None),
+                SlotSet("confirm_suggestion", None),
+                SlotSet("term_attempts", attempts),
+                SlotSet("term_retry", False),
+                SlotSet("term", None),
+            ]
+
+        # Pure gibberish (e.g. "zxcvbnm") routed to term lookup -> ask to rephrase instead of treating as a Dutch word
+        if is_gibberish(term_value) and is_gibberish(message):
+            attempts = (tracker.get_slot("term_attempts") or 0) + 1
+            if attempts <= 2:
+                dispatcher.utter_message(text="Sorry, I didn't quite catch that—could you rephrase it?")
             return events + [
                 SlotSet("term_known", False),
                 SlotSet("suggested_term", None),
@@ -2004,8 +2503,10 @@ class ActionCheckLetterInMessage(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         message = (tracker.latest_message.get("text") or "").strip()
-        looks_like_letter = len(message) >= 150 or (
-            len(message) >= 60 and bool(AMOUNT_RE.search(message) or find_terms_in_text(message))
+        is_meta_question = message.endswith("?") and len(message) < 150 and not AMOUNT_RE.search(message)
+        looks_like_letter = not is_meta_question and (
+            len(message) >= 150
+            or (len(message) >= 60 and bool(AMOUNT_RE.search(message) or find_terms_in_text(message)))
         )
         events: List[Dict[str, Any]] = []
         if looks_like_letter:
@@ -2045,6 +2546,14 @@ class ActionExplainLetter(Action):
         if explanation is None:
             if is_clearly_off_topic(letter) and len(letter) < 120:
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            elif letter.endswith("?") and len(letter) < 160:
+                dispatcher.utter_message(
+                    text=(
+                        "I'd be happy to help! You can attach or paste a screenshot of the letter, "
+                        "paste the main text (leaving out personal details like your name, BSN, or "
+                        "bank account), or simply ask me about any specific Dutch word or phrase on it."
+                    )
+                )
             else:
                 dispatcher.utter_message(
                     text=(
@@ -2058,6 +2567,25 @@ class ActionExplainLetter(Action):
         return events
 
 
+class ActionExplainLetterActions(Action):
+    """Give a detailed step-by-step action checklist based on the user's previously shared letter."""
+
+    def name(self) -> str:
+        return "action_explain_letter_actions"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        letter = (tracker.get_slot("letter_content") or "").strip()
+        latest = (tracker.latest_message.get("text") or "").strip()
+        source_text = letter or latest
+        dispatcher.utter_message(text=build_letter_action_steps(source_text))
+        return []
+
+
 # ---------------------------------------------------------------------------
 # Custom Actions — Local Tax Q&A
 # ---------------------------------------------------------------------------
@@ -2066,6 +2594,12 @@ class ActionExplainLetter(Action):
 def infer_tax_question_type(message: str) -> str:
     """Infer what the user is asking about a tax when the LLM omits tax_question_type."""
     norm = normalise(message)
+    if re.search(
+        r"\b(how\s+often|how\s+many\s+month\w*|how\s+many\s+times|every\s+month|every\s+year|"
+        r"once\s+a\s+year|per\s+year|yearly|annually|monthly|frequency|how\s+frequent\w*|when\s+do\s+i\s+pay)\b",
+        norm,
+    ):
+        return "payment_frequency"
     if re.search(
         r"\b(separate|separately|on top of|included|include|includes|including|part of|"
         r"combined|already in|extra bill|additional|together|all in one|cover|covered|covers)\b",
@@ -2084,6 +2618,69 @@ def infer_tax_question_type(message: str) -> str:
     ):
         return "how_to_pay_or_reduce"
     return "what_is_it"
+
+
+class ActionExplainEuCountries(Action):
+    """Explain which countries are in the EU/EEA and invite the user to name their passport country."""
+
+    def name(self) -> str:
+        return "action_explain_eu_countries"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        dispatcher.utter_message(
+            text=(
+                "No problem! The EU/EEA includes the 27 EU countries (such as France, Germany, "
+                "Italy, Spain, Poland, Belgium, etc.) plus Norway, Iceland, Liechtenstein, and "
+                "Switzerland. You don't need to know—just tell me which country your passport "
+                "is from and I'll check for you!"
+            )
+        )
+        return []
+
+
+class ActionExtractTaxContext(Action):
+    """Pre-fill tax_type from the opening message so ask_tax_info answers immediately."""
+
+    def name(self) -> str:
+        return "action_extract_tax_context"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        inferred = infer_tax_type(latest)
+        if inferred:
+            return [
+                SlotSet("tax_type", inferred),
+                SlotSet("tax_valid", True),
+                SlotSet("tax_attempts", 0),
+            ]
+        return []
+
+
+class ActionExplainRentalTaxes(Action):
+    """Directly explain local Dutch taxes relevant to tenants in rental housing."""
+
+    def name(self) -> str:
+        return "action_explain_rental_taxes"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        municipality = tracker.get_slot("municipality") or tracker.get_slot("last_municipality")
+        dispatcher.utter_message(text=build_tax_answer("rental_taxes", "what_is_it", municipality=municipality))
+        return [SlotSet("tax_type", "rental_taxes")]
 
 
 class ActionValidateTaxType(Action):
@@ -2134,7 +2731,7 @@ class ActionValidateTaxType(Action):
 
 
 class ActionValidateTaxFollowup(Action):
-    """Reject off-topic or gibberish replies on the tax follow-up prompt."""
+    """Reject off-topic/gibberish replies and seamlessly switch taxes when asked directly."""
 
     def name(self) -> str:
         return "action_validate_tax_followup"
@@ -2158,6 +2755,20 @@ class ActionValidateTaxFollowup(Action):
                 SlotSet("tax_followup_valid", False),
                 SlotSet("tax_followup_attempts", attempts),
             ]
+
+        # If the user asked directly about another tax (e.g. "how often do I pay water tax?"),
+        # switch tax_type immediately and route to give_tax_details so we answer right away!
+        current_tax = tracker.get_slot("tax_type")
+        mentioned_tax = infer_tax_type(latest) if latest else None
+        if mentioned_tax and mentioned_tax != current_tax:
+            return [
+                SlotSet("tax_type", mentioned_tax),
+                SlotSet("tax_details_given", False),
+                SlotSet("tax_followup", "more_info"),
+                SlotSet("tax_followup_valid", True),
+                SlotSet("tax_followup_attempts", 0),
+            ]
+
         return [
             SlotSet("tax_followup_valid", True),
             SlotSet("tax_followup_attempts", 0),
@@ -2209,14 +2820,44 @@ class ActionGiveTaxDetails(Action):
         tax_type = tracker.get_slot("tax_type")
         municipality = tracker.get_slot("municipality") or tracker.get_slot("last_municipality")
 
-        # If the user asked a specific clarifying question (e.g. "are those included or not?")
-        # while the LLM routed it to more_info, answer that specific question directly.
+        # If the user asks about rent support / toeslagen during a tax follow-up, answer directly!
+        if latest_msg and re.search(
+            r"\b(rent\s*support|rent\s*allowance|rent\s*subsidy|huurtoeslag|zorgtoeslag|toeslag\w*)\b",
+            normalise(latest_msg),
+        ):
+            toeslagen_ans = (
+                "Rent support in the Netherlands is called **huurtoeslag** (part of **toeslagen**, "
+                "handled by Dienst Toeslagen at **toeslagen.nl**). To qualify, you must be 18+, "
+                "registered in the BRP, rent an independent living space (*zelfstandige woonruimte*), "
+                "and meet income/rent limits. You can check your eligibility with a free "
+                "**Proefberekening** at **toeslagen.nl** and apply with DigiD."
+            )
+            return [
+                SlotSet("tax_answer_text", toeslagen_ans),
+                SlotSet("tax_followup_attempts", 0),
+            ]
+
+        # If the user asked a specific clarifying question (e.g. "are those included or not?"
+        # or "how often do I pay water tax?") answer that specific question directly.
         if latest_msg:
             specific_q = infer_tax_question_type(latest_msg)
-            if specific_q in {"whats_included", "same_for_everyone", "who_pays", "how_to_pay_or_reduce"}:
+            if specific_q in {
+                "payment_frequency",
+                "whats_included",
+                "same_for_everyone",
+                "who_pays",
+                "how_to_pay_or_reduce",
+            }:
                 specific_ans = build_tax_answer(tax_type, specific_q, municipality=municipality)
                 return [
                     SlotSet("tax_answer_text", specific_ans),
+                    SlotSet("tax_followup_attempts", 0),
+                ]
+            # If we just switched directly to a new tax (tax_details_given is False and user named it)
+            if infer_tax_type(latest_msg) == tax_type and not tracker.get_slot("tax_details_given"):
+                ans = build_tax_answer(tax_type, specific_q, municipality=municipality)
+                return [
+                    SlotSet("tax_answer_text", ans),
                     SlotSet("tax_followup_attempts", 0),
                 ]
 
@@ -2245,8 +2886,15 @@ class ActionGiveTaxDetails(Action):
 # ---------------------------------------------------------------------------
 
 
+_EU_UNCERTAINTY_RE = re.compile(
+    r"\b(idk|i\s*don\s*t\s*know|not\s*sure|unsure|what\s*s\s*in\s*the\s*eu|what\s*is\s*in\s*the\s*eu|"
+    r"which\s*countries\s*(?:are\s*)?in\s*the\s*eu|what\s*is\s*the\s*eu|what\s*is\s*eea)\b",
+    re.I,
+)
+
+
 class ActionValidateCitizenship(Action):
-    """Validate EU/EEA citizenship response, supporting yes/no and misspelled countries."""
+    """Validate EU/EEA citizenship response, supporting yes/no, EU clarification, and misspelled countries."""
 
     def name(self) -> str:
         return "action_validate_citizenship"
@@ -2257,9 +2905,26 @@ class ActionValidateCitizenship(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
-        raw = tracker.get_slot("citizenship_answer")
+        raw = tracker.get_slot("citizenship_answer") or tracker.get_slot("nationality")
+        latest = (tracker.latest_message.get("text") or "").strip()
         if not raw:
-            raw = tracker.latest_message.get("text") or ""
+            raw = latest
+
+        # If the user asks what countries are in the EU/EEA or says "idk", answer helpfully!
+        if _EU_UNCERTAINTY_RE.search(normalise(raw)) or _EU_UNCERTAINTY_RE.search(normalise(latest)):
+            dispatcher.utter_message(
+                text=(
+                    "No problem! The EU/EEA includes the 27 EU countries (such as France, Germany, "
+                    "Italy, Spain, Poland, Belgium, etc.) plus Norway, Iceland, Liechtenstein, and "
+                    "Switzerland. You don't need to know—just tell me which country your passport "
+                    "is from and I'll check for you!"
+                )
+            )
+            return [
+                SlotSet("citizenship_answer", None),
+                SlotSet("citizenship_valid", False),
+                SlotSet("nationality_valid", False),
+            ]
 
         kind, is_eu, canonical, _ = parse_citizenship_input(raw)
 
@@ -2355,6 +3020,20 @@ class ActionValidateStayDuration(Action):
                 SlotSet("stay_duration", parsed),
                 SlotSet("stay_duration_valid", True),
                 SlotSet("duration_attempts", 0),
+            ]
+
+        # Explicitly clarify ambiguous lower bounds like "longer than 2 months"
+        # Keep this concise without repeating the question (utter_ask_stay_duration follows right after).
+        if latest and _AMBIGUOUS_SHORT_LOWER_BOUND_RE.search(normalise(latest)):
+            dispatcher.utter_message(
+                text=(
+                    "Got it—in the Netherlands the key threshold is **4 months** (more than 4 months "
+                    "requires BRP registration; 4 months or less uses RNI)."
+                )
+            )
+            return [
+                SlotSet("stay_duration", None),
+                SlotSet("stay_duration_valid", False),
             ]
 
         if not latest or has_conversational_reply_signal(latest):
@@ -2454,10 +3133,11 @@ class ActionEvaluatePermitRegistration(Action):
                     SlotSet("municipality_attempts", 0),
                 ])
         else:
-            msg += (
-                "\n\nIf you tell me which Dutch city or municipality you are moving to, I can "
-                "share their registration website and contact details."
-            )
+            # Let utter_ask_want_registration_guide invite the user to name their city in one clean prompt
+            events.extend([
+                SlotSet("municipality_website", None),
+                SlotSet("municipality_phone", None),
+            ])
 
         dispatcher.utter_message(text=msg)
         return events
@@ -2533,6 +3213,17 @@ class ActionExtractMoveContext(Action):
         if not norm:
             return events
 
+        # Guard against the LLM copying destination_city into origin_city when the user
+        # only said "I'm moving to Nijmegen" (without mentioning where they are moving FROM).
+        slot_origin = tracker.get_slot("origin_city")
+        slot_dest = tracker.get_slot("destination_city")
+        if slot_origin and slot_dest and normalise(slot_origin) == normalise(slot_dest):
+            if not re.search(r"\b(from|within|inside)\b", norm):
+                events.extend([
+                    SlotSet("origin_city", None),
+                    SlotSet("origin_valid", False),
+                ])
+
         if not tracker.get_slot("origin_city"):
             m_from = re.search(r"\bfrom\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:to|and|for|in|into|who|but|because)\b|$)", norm)
             if m_from:
@@ -2583,18 +3274,51 @@ class ActionValidateOriginCity(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         raw = tracker.get_slot("origin_city")
+        latest = (tracker.latest_message.get("text") or "").strip()
         norm = normalise(raw)
+
+        # Guard against placeholder strings or LLM copying destination_city into origin_city
+        dest_slot = tracker.get_slot("destination_city")
+        if norm in INVALID_MUNICIPALITY_WORDS or (
+            dest_slot
+            and norm == normalise(dest_slot)
+            and not re.search(r"\b(from|within|inside)\b", normalise(latest))
+        ):
+            return [
+                SlotSet("origin_city", None),
+                SlotSet("origin_valid", False),
+            ]
+
+        # If the user replied with "from <origin> to <destination>" (e.g. "from amsterdam to arnhem"),
+        # immediately sync destination_city and municipality slots too so stale cities never linger!
+        extra_events: List[Dict[str, Any]] = []
+        m_to = re.search(
+            r"\bto\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:for|from|and|in|because|soon)\b|$)",
+            normalise(latest),
+        )
+        if m_to:
+            dest_disp, dest_info, dest_valid = normalize_municipality(m_to.group(1).strip())
+            if dest_valid and dest_disp and dest_info:
+                extra_events.extend([
+                    SlotSet("destination_city", dest_disp),
+                    SlotSet("municipality", dest_disp),
+                    SlotSet("last_municipality", dest_disp),
+                    SlotSet("municipality_valid", True),
+                    SlotSet("municipality_website", dest_info["registration_url"]),
+                    SlotSet("municipality_housing_url", dest_info["housing_url"]),
+                    SlotSet("municipality_phone", dest_info["phone"]),
+                ])
 
         if not norm or is_gibberish(raw):
             attempts = (tracker.get_slot("origin_attempts") or 0) + 1
-            return [
+            return extra_events + [
                 SlotSet("origin_city", None),
                 SlotSet("origin_valid", False),
                 SlotSet("origin_attempts", attempts),
             ]
 
         if norm in _ORIGIN_ABROAD_PHRASES:
-            return [
+            return extra_events + [
                 SlotSet("origin_city", "abroad"),
                 SlotSet("origin_valid", True),
                 SlotSet("origin_attempts", 0),
@@ -2602,15 +3326,20 @@ class ActionValidateOriginCity(Action):
 
         muni_disp, _, muni_valid = normalize_municipality(raw)
         if muni_valid and muni_disp:
-            return [
+            # Domestic move between Dutch municipalities: already living in NL, so pre-fill
+            # stay_duration to avoid an unnecessary "> 4 months?" prompt.
+            return extra_events + [
                 SlotSet("origin_city", muni_disp),
                 SlotSet("origin_valid", True),
                 SlotSet("origin_attempts", 0),
+                SlotSet("moving_from_abroad", False),
+                SlotSet("stay_duration", "more_than_4_months"),
+                SlotSet("stay_duration_valid", True),
             ]
 
         canon_country, _, _ = resolve_country(raw)
         if canon_country:
-            return [
+            return extra_events + [
                 SlotSet("origin_city", canon_country),
                 SlotSet("origin_valid", True),
                 SlotSet("origin_attempts", 0),
@@ -2681,8 +3410,9 @@ class ActionValidateDestinationCity(Action):
 
 _MOVE_REASON_RE = re.compile(
     r"\b(work|job|employ\w*|career|study|studying|student|university|uni|college|school|"
-    r"master\w*|bachelor\w*|phd|research|internship|family|partner|spouse|marriage|love|"
-    r"personal|housing|home|house|apartment|room|rent|cheaper|closer|commute|retire\w*|relocat\w*)\b",
+    r"erasmus|exchange|master\w*|bachelor\w*|phd|research|internship|family|partner|spouse|"
+    r"marriage|love|personal|housing|home|house|apartment|room|rent|cheaper|closer|commute|"
+    r"retire\w*|relocat\w*)\b",
     re.I,
 )
 
@@ -2973,7 +3703,8 @@ class ActionHandleHousingIssue(Action):
 
 
 class ActionValidateBooleanReply(Action):
-    """Conservative guard rejecting clear off-topic/gibberish on yes/no prompts."""
+    """Conservative guard rejecting clear off-topic/gibberish on yes/no prompts,
+    while smartly accepting a Dutch city name or duration update on the registration guide prompt."""
 
     def name(self) -> str:
         return "action_validate_boolean_reply"
@@ -2996,10 +3727,55 @@ class ActionValidateBooleanReply(Action):
                 SlotSet("boolean_reply_valid", False),
                 SlotSet("boolean_attempts", attempts),
             ]
-        return [
+
+        events: List[Dict[str, Any]] = [
             SlotSet("boolean_reply_valid", True),
             SlotSet("boolean_attempts", 0),
         ]
+
+        # If we're in check_permit_and_registration asking whether they want the guide,
+        # handle two natural user replies smoothly:
+        # 1) Naming their Dutch city directly (e.g. "I want to live in Nijmegen") -> treat as Yes + fill city!
+        # 2) Updating stay duration to > 4 months (e.g. "yes, if I stay longer than 4 months") -> clarify BRP rule!
+        if latest and tracker.get_slot("eu_citizen") is not None:
+            city_disp, city_info, city_valid = normalize_municipality(latest)
+            if city_valid and city_disp and city_info:
+                events.extend([
+                    SlotSet("want_registration_guide", True),
+                    SlotSet("municipality", city_disp),
+                    SlotSet("last_municipality", city_disp),
+                    SlotSet("municipality_valid", True),
+                    SlotSet("municipality_website", city_info["registration_url"]),
+                    SlotSet("municipality_housing_url", city_info["housing_url"]),
+                    SlotSet("municipality_phone", city_info["phone"]),
+                ])
+            if (
+                tracker.get_slot("stay_duration") == "less_than_4_months"
+                and parse_stay_duration(latest) == "more_than_4_months"
+            ):
+                eu_flag = bool(tracker.get_slot("eu_citizen"))
+                if eu_flag:
+                    dispatcher.utter_message(
+                        text=(
+                            "Good catch! If you stay **longer than 4 months** as an EU/EEA/Swiss citizen, "
+                            "you still don't need a residence permit, **but you must register in the BRP** "
+                            "at your municipality within 5 days of arrival to get your BSN."
+                        )
+                    )
+                else:
+                    dispatcher.utter_message(
+                        text=(
+                            "Good catch! If you stay **longer than 4 months** as a non-EU/EEA citizen, "
+                            "you will likely need a residence permit through the **IND** (`ind.nl`) and "
+                            "must register in the **BRP** at your municipality after arriving."
+                        )
+                    )
+                events.extend([
+                    SlotSet("stay_duration", "more_than_4_months"),
+                    SlotSet("want_registration_guide", True),
+                ])
+
+        return events
 
 
 class ActionCountFailedAttempt(Action):

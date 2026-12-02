@@ -99,19 +99,34 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // DOM Elements
+    const chatContainer = document.getElementById('chatContainer');
     const chatMessages = document.querySelector('.chat-messages');
     const chatInput = document.querySelector('.chat-input textarea');
     const sendButton = document.querySelector('.send-button');
     const micButton = document.querySelector('.mic-button');
+    const attachButton = document.getElementById('attachButton');
+    const imageFileInput = document.getElementById('imageFileInput');
+    const attachmentPreview = document.getElementById('attachmentPreview');
+    const attachmentThumb = document.getElementById('attachmentThumb');
+    const attachmentName = document.getElementById('attachmentName');
+    const attachmentRemove = document.getElementById('attachmentRemove');
+    const dropOverlay = document.getElementById('dropOverlay');
+    const imageLightbox = document.getElementById('imageLightbox');
+    const lightboxImage = document.getElementById('lightboxImage');
+    const lightboxClose = document.getElementById('lightboxClose');
     const voiceIndicator = document.querySelector('.voice-indicator');
     const voiceControls = document.querySelector('.voice-controls');
     const clearButton = document.querySelector('.btn-clear');
     const exportButton = document.querySelector('.btn-export');
     const connectionBadge = document.getElementById('connectionBadge');
+    const multimodalBadge = document.getElementById('multimodalBadge');
     const suggestionChips = document.querySelectorAll('.suggestion-chip');
 
     // State
     let isTyping = false;
+    let pendingImageFile = null;
+    let pendingImageDataUrl = null;
+    let dragDepth = 0;
     const SESSION_STORAGE_KEY = 'settlenl_session_id';
 
     function generateSessionId() {
@@ -145,6 +160,156 @@ document.addEventListener('DOMContentLoaded', () => {
     clearButton.addEventListener('click', clearChat);
     if (exportButton) {
         exportButton.addEventListener('click', exportTranscript);
+    }
+
+    // Screenshot upload, clipboard paste, drag-and-drop & lightbox
+    if (attachButton && imageFileInput) {
+        attachButton.addEventListener('click', () => imageFileInput.click());
+        imageFileInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (file) {
+                stageImageFile(file);
+            }
+            imageFileInput.value = '';
+        });
+    }
+    if (attachmentRemove) {
+        attachmentRemove.addEventListener('click', clearPendingImage);
+    }
+    document.addEventListener('paste', (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+            if (item.type && item.type.startsWith('image/')) {
+                const file = item.getAsFile();
+                if (file) {
+                    e.preventDefault();
+                    stageImageFile(file, 'pasted-screenshot.png');
+                    chatInput.focus();
+                    break;
+                }
+            }
+        }
+    });
+    if (chatContainer && dropOverlay) {
+        chatContainer.addEventListener('dragenter', (e) => {
+            if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+                e.preventDefault();
+                dragDepth++;
+                dropOverlay.classList.add('active');
+            }
+        });
+        chatContainer.addEventListener('dragover', (e) => {
+            if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+                e.preventDefault();
+            }
+        });
+        chatContainer.addEventListener('dragleave', () => {
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0) {
+                dropOverlay.classList.remove('active');
+            }
+        });
+        chatContainer.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dragDepth = 0;
+            dropOverlay.classList.remove('active');
+            const files = e.dataTransfer && e.dataTransfer.files;
+            if (files && files.length > 0) {
+                const imageFile = Array.from(files).find(f => f.type && f.type.startsWith('image/'));
+                if (imageFile) {
+                    stageImageFile(imageFile);
+                    chatInput.focus();
+                } else {
+                    alert('Please drop an image file (PNG, JPG, WEBP, etc.).');
+                }
+            }
+        });
+    }
+    if (imageLightbox && lightboxClose) {
+        lightboxClose.addEventListener('click', closeLightbox);
+        imageLightbox.addEventListener('click', (e) => {
+            if (e.target === imageLightbox) closeLightbox();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && imageLightbox.style.display !== 'none') {
+                closeLightbox();
+            }
+        });
+    }
+
+    function openLightbox(src) {
+        if (!imageLightbox || !lightboxImage || !src) return;
+        lightboxImage.src = src;
+        imageLightbox.style.display = 'flex';
+    }
+
+    function closeLightbox() {
+        if (!imageLightbox || !lightboxImage) return;
+        imageLightbox.style.display = 'none';
+        lightboxImage.src = '';
+    }
+
+    function createThumbnailDataUrl(file, maxDim = 720) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                    const w = Math.max(1, Math.round(img.width * scale));
+                    const h = Math.max(1, Math.round(img.height * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', 0.82));
+                };
+                img.onerror = () => resolve(reader.result);
+                img.src = reader.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    }
+
+    async function stageImageFile(file, fallbackName) {
+        if (!file.type || !file.type.startsWith('image/')) {
+            alert('Please choose an image file (PNG, JPG, WEBP, GIF).');
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            alert('Image is larger than 10 MB. Please upload a smaller screenshot.');
+            return;
+        }
+        pendingImageFile = file;
+        try {
+            pendingImageDataUrl = await createThumbnailDataUrl(file);
+        } catch (err) {
+            console.error('Failed to preview image:', err);
+            pendingImageDataUrl = null;
+        }
+
+        if (attachmentPreview && attachmentThumb && attachmentName) {
+            attachmentThumb.src = pendingImageDataUrl || '';
+            const kb = Math.max(1, Math.round(file.size / 1024));
+            const displayName = file.name || fallbackName || 'screenshot.png';
+            attachmentName.textContent = `${displayName} (${kb} KB)`;
+            attachmentPreview.style.display = 'flex';
+        }
+        if (attachButton) {
+            attachButton.classList.add('has-attachment');
+        }
+    }
+
+    function clearPendingImage() {
+        pendingImageFile = null;
+        pendingImageDataUrl = null;
+        if (attachmentPreview) attachmentPreview.style.display = 'none';
+        if (attachmentThumb) attachmentThumb.src = '';
+        if (attachmentName) attachmentName.textContent = '';
+        if (attachButton) attachButton.classList.remove('has-attachment');
     }
     suggestionChips.forEach(chip => {
         chip.addEventListener('click', () => {
@@ -245,7 +410,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const conversations = await loadRecentConversations();
             if (conversations && conversations.length > 0) {
                 conversations.forEach((conversation) => {
-                    addMessageToChat(conversation.sender, conversation.message, Date.parse(conversation.timestamp), false);
+                    addMessageToChat(
+                        conversation.sender,
+                        conversation.message,
+                        Date.parse(conversation.timestamp),
+                        false,
+                        {
+                            imageDataUrl: conversation.imageDataUrl,
+                            multimodal: conversation.multimodal
+                        }
+                    );
                 });
             } else {
                 showWelcomeMessage();
@@ -260,8 +434,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function showWelcomeMessage() {
         addMessageToChat(
             'bot',
-            "Hi! I'm **SettleNL**. Ask me in your own words (or click a starter topic below) about:\n" +
-            "• **Dutch letters & official terms** (you can also paste part of a letter)\n" +
+            "Hi! I'm **SettleNL**. Ask me in your own words, **upload or paste (`Cmd+V`) a screenshot**, or click a starter topic below about:\n" +
+            "• **Dutch letters & official terms** (paste text or attach a photo/screenshot of a letter)\n" +
             "• **Local taxes** (waste, sewage, property, water board, remission)\n" +
             "• **Moving to the Netherlands** (permits & BRP/RNI registration)\n" +
             "• **Reporting a move & DigiD** (without ever sharing your login info)\n" +
@@ -277,6 +451,18 @@ document.addEventListener('DOMContentLoaded', () => {
         connectionBadge.textContent = ok ? 'Rasa online' : 'Rasa offline';
         connectionBadge.classList.toggle('online', ok);
         connectionBadge.classList.toggle('offline', !ok);
+
+        if (multimodalBadge) {
+            const mm = window.rasaAPI.multimodalStatus;
+            if (mm && mm.available && mm.label) {
+                multimodalBadge.textContent = mm.label;
+                multimodalBadge.style.display = 'inline-block';
+                multimodalBadge.classList.toggle('vision-llm', mm.mode === 'vision_llm');
+                multimodalBadge.classList.toggle('local-ocr', mm.mode === 'local_ocr');
+            } else {
+                multimodalBadge.style.display = 'none';
+            }
+        }
     }
 
     async function exportTranscript() {
@@ -340,54 +526,73 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /**
-     * Send user message and get bot response
+     * Send user message (and optional attached screenshot) and get bot response
      */
     function sendMessage() {
         const message = chatInput.value.trim();
-        if (!message) return;
+        const imageFile = pendingImageFile;
+        const imageDataUrl = pendingImageDataUrl;
+        if (!message && !imageFile) return;
 
         // Current timestamp
         const timestamp = new Date();
+        const displayMessage = message || (imageFile ? 'Explain this screenshot' : '');
 
-        // Add user message to chat
-        addMessageToChat('user', message, timestamp);
+        // Add user message to chat (with image thumbnail if attached)
+        addMessageToChat('user', displayMessage, timestamp, true, { imageDataUrl });
 
         // Save user message to database
         window.DB.saveConversation({
             sender: 'user',
-            message: message,
+            message: displayMessage,
+            imageDataUrl: imageDataUrl || undefined,
             context: conversationContext,
-            timestamp: timestamp.toISOString() // Explicit timestamp
+            timestamp: timestamp.toISOString()
         });
 
-        // Clear input
+        // Clear input and staged screenshot
         chatInput.value = '';
         chatInput.style.height = 'auto';
+        clearPendingImage();
 
         // Show typing indicator
         showTypingIndicator();
 
-        // Send message via RasaAPI helper (timeout/connection tracking)
-        const requestPromise = window.rasaAPI
-            ? window.rasaAPI.sendMessage(message, conversationContext, { senderId: sessionId })
-            : fetch('/api/send_message', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    sender_id: sessionId,
-                    message: message,
-                    context: conversationContext
-                })
-            }).then(response => {
-                if (!response.ok) {
-                    throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
-                }
-                return response.json();
-            });
+        // Route to multimodal endpoint if a screenshot is attached, otherwise standard Rasa text endpoint
+        let requestPromise;
+        if (imageFile) {
+            requestPromise = window.rasaAPI
+                ? window.rasaAPI.sendMultimodal(imageFile, message, conversationContext, { senderId: sessionId })
+                : (() => {
+                    const formData = new FormData();
+                    formData.append('image', imageFile, imageFile.name || 'screenshot.png');
+                    formData.append('message', message);
+                    formData.append('sender_id', sessionId);
+                    formData.append('context', JSON.stringify(conversationContext));
+                    return fetch('/api/send_multimodal', { method: 'POST', body: formData }).then(r => r.json());
+                })();
+        } else {
+            requestPromise = window.rasaAPI
+                ? window.rasaAPI.sendMessage(message, conversationContext, { senderId: sessionId })
+                : fetch('/api/send_message', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        sender_id: sessionId,
+                        message: message,
+                        context: conversationContext
+                    })
+                }).then(response => {
+                    if (!response.ok) {
+                        throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
+                    }
+                    return response.json();
+                });
+        }
 
         requestPromise
             .then(data => {
-                console.log("Response from Rasa:", data);
+                console.log("Response from backend:", data);
                 const responseTimestamp = new Date();
                 hideTypingIndicator();
 
@@ -400,7 +605,7 @@ document.addEventListener('DOMContentLoaded', () => {
             })
             .catch(error => {
                 const errorTimestamp = new Date();
-                console.error('Error getting response from Rasa:', error);
+                console.error('Error getting response:', error);
                 hideTypingIndicator();
                 addMessageToChat('bot', 'Sorry, I encountered a network error. Please try again later.', errorTimestamp);
             });
@@ -434,14 +639,16 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Handle messages
         if (response.messages && response.messages.length > 0) {
-            response.messages.forEach(message => {
+            response.messages.forEach((message, idx) => {
                 if (message.text) {
-                    addMessageToChat('bot', message.text, timestamp);
+                    const extras = idx === 0 && response.multimodal ? { multimodal: response.multimodal } : {};
+                    addMessageToChat('bot', message.text, timestamp, true, extras);
 
                     // Save bot response to database
                     window.DB.saveConversation({
                         sender: 'bot',
                         message: message.text,
+                        multimodal: extras.multimodal || undefined,
                         context: response.context || conversationContext,
                         timestamp: timestamp.toISOString()
                     });
@@ -514,7 +721,7 @@ document.addEventListener('DOMContentLoaded', () => {
     /**
      * Add a message to the chat
      */
-    function addMessageToChat(sender, text, timestamp = new Date(), newMessage = true) {
+    function addMessageToChat(sender, text, timestamp = new Date(), newMessage = true, extras = {}) {
         const messageDiv = document.createElement('div');
         messageDiv.classList.add('message');
         messageDiv.classList.add(sender === 'user' ? 'user-message' : 'bot-message');
@@ -535,6 +742,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const textDiv = document.createElement('div');
         textDiv.classList.add('message-text');
 
+        if (extras && extras.imageDataUrl) {
+            const imgWrap = document.createElement('div');
+            imgWrap.classList.add('message-image-wrap');
+            const img = document.createElement('img');
+            img.src = extras.imageDataUrl;
+            img.alt = 'Uploaded screenshot';
+            img.classList.add('message-image');
+            img.title = 'Click to view full size';
+            img.addEventListener('click', () => openLightbox(extras.imageDataUrl));
+            imgWrap.appendChild(img);
+            textDiv.appendChild(imgWrap);
+        }
+
         // Escape HTML first to prevent XSS and preserve pasted <...> text, then apply markdown
         const escaped = String(text || '')
             .replace(/&/g, '&amp;')
@@ -547,7 +767,40 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/\*(.*?)\*/g, '<em>$1</em>')
             .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
             .replace(/`(.*?)`/g, '<code>$1</code>');
-        textDiv.innerHTML = formattedText;
+
+        if (formattedText) {
+            const bodySpan = document.createElement('div');
+            bodySpan.classList.add('message-body-text');
+            bodySpan.innerHTML = formattedText;
+            textDiv.appendChild(bodySpan);
+        }
+
+        if (sender === 'bot' && extras && extras.multimodal) {
+            const mm = extras.multimodal;
+            const metaDiv = document.createElement('div');
+            metaDiv.classList.add('multimodal-meta');
+
+            if (mm.label) {
+                const pill = document.createElement('span');
+                pill.classList.add('multimodal-pill');
+                pill.textContent = `Analyzed via ${mm.label}`;
+                metaDiv.appendChild(pill);
+            }
+
+            if (mm.extracted_text) {
+                const details = document.createElement('details');
+                details.classList.add('ocr-details');
+                const summary = document.createElement('summary');
+                summary.textContent = 'View text read from screenshot';
+                const pre = document.createElement('pre');
+                pre.textContent = mm.extracted_text;
+                details.appendChild(summary);
+                details.appendChild(pre);
+                metaDiv.appendChild(details);
+            }
+
+            textDiv.appendChild(metaDiv);
+        }
 
         const timeDiv = document.createElement('div');
         timeDiv.classList.add('message-time');

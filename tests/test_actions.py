@@ -562,7 +562,7 @@ class TestConfigConsistency(unittest.TestCase):
 
         # Every custom action referenced in flows/patterns should exist in domain.yml and actions.py
         action_refs = set(re.findall(r"action:\s+(action_[a-z0-9_]+)", combined_flows))
-        built_in = {"action_cancel_flow"}
+        built_in = {"action_cancel_flow", "action_cancel_interrupted_flows"}
         registered_actions = set(re.findall(r"^\s*-\s+(action_[a-z0-9_]+)\s*$", domain_text, re.M))
         for ref in action_refs - built_in:
             self.assertIn(ref, registered_actions, f"Missing {ref} in domain.yml actions")

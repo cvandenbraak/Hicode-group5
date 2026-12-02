@@ -25,6 +25,7 @@
                         <span class="chat-subtitle">Dutch letters, local taxes, registration, DigiD &amp; housing</span>
                     </div>
                     <span class="connection-badge" id="connectionBadge">Checking backend...</span>
+                    <span class="multimodal-badge" id="multimodalBadge" title="Active screenshot analysis mode" style="display: none;"></span>
                 </div>
                 <div class="chat-actions">
                     <button class="btn btn-export" title="Export session transcript (JSON)">
@@ -35,7 +36,13 @@
                     </button>
                 </div>
             </div>
-            <div class="chat-container">
+            <div class="chat-container" id="chatContainer">
+                <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+                    <div class="drop-overlay-content">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Drop a screenshot or photo of your Dutch letter</span>
+                    </div>
+                </div>
                 <div class="chat-messages">
                 </div>
                 <div class="chat-input-container">
@@ -46,8 +53,22 @@
                         <button type="button" class="suggestion-chip" data-prompt="I'm moving to Nijmegen. Do I need DigiD to report it?">Reporting a move / DigiD</button>
                         <button type="button" class="suggestion-chip" data-prompt="Where can I report an employer housing or landlord issue?">Housing issue</button>
                     </div>
+                    <div class="attachment-preview" id="attachmentPreview" style="display: none;">
+                        <img id="attachmentThumb" src="" alt="Screenshot preview">
+                        <div class="attachment-info">
+                            <div class="attachment-name" id="attachmentName"></div>
+                            <div class="attachment-hint">Tip: crop out sensitive info like full BSN or DigiD logins. Add a question below or press Send.</div>
+                        </div>
+                        <button type="button" class="attachment-remove" id="attachmentRemove" title="Remove screenshot">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
                     <div class="chat-input">
-                        <textarea placeholder="Type a message..." rows="1"></textarea>
+                        <input type="file" id="imageFileInput" accept="image/*" hidden>
+                        <button type="button" class="attach-button" id="attachButton" title="Upload screenshot or photo (or paste with Cmd+V)">
+                            <i class="fa-solid fa-image"></i>
+                        </button>
+                        <textarea placeholder="Type a message, or paste/attach a screenshot..." rows="1"></textarea>
                         <button class="mic-button" title="Speak your message">
                             <i class="fa-solid fa-microphone"></i>
                         </button>
@@ -65,6 +86,13 @@
                 </div>
             </div>
         </div>
+    </div>
+
+    <div class="image-lightbox" id="imageLightbox" style="display: none;" role="dialog" aria-modal="true">
+        <button type="button" class="lightbox-close" id="lightboxClose" title="Close">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <img id="lightboxImage" src="" alt="Full screenshot">
     </div>
 
     <!-- Load scripts in correct order to ensure dependencies are available -->

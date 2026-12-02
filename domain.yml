@@ -69,6 +69,7 @@ slots:
       - sewage_tax
       - property_tax
       - water_tax
+      - rental_taxes
       - municipal_taxes
       - remission_payment
     mappings:
@@ -94,6 +95,7 @@ slots:
       - same_for_everyone
       - who_pays
       - how_to_pay_or_reduce
+      - payment_frequency
       - general
     mappings:
       - type: from_llm
@@ -347,6 +349,12 @@ slots:
     mappings:
       - type: controlled
 
+  cannot_handle_handled:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
   cancel_was_off_topic:
     type: bool
     initial_value: false
@@ -391,7 +399,8 @@ responses:
   utter_explain_term:
     - text: >
         {term_explanation}
-        If you want, you can paste the rest of your {document} so I can explain what it says, ask a follow-up question, or let me know if that's everything.
+
+        Let me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot.
 
   utter_term_referral:
     - condition: 'slots.sender == "municipality"'
@@ -469,8 +478,8 @@ responses:
     - condition: "slots.duration_attempts > 0"
       text: >
         Sorry, I didn't catch how long you plan to stay. Will you be in the Netherlands
-        for longer than 4 months, or 4 months or less?
-    - text: "Are you planning to stay in the Netherlands for longer than 4 months, or 4 months or less?"
+        for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)
+    - text: "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
 
   utter_permit_referral:
     - text: >
@@ -487,7 +496,7 @@ responses:
   utter_ask_want_registration_guide:
     - condition: "slots.municipality_website"
       text: "Would you like a step-by-step checklist of what to bring for your registration in {municipality}?"
-    - text: "Would you like me to explain the municipal registration steps and share the link for your city?"
+    - text: "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
 
   utter_ask_municipality:
     - condition: "slots.municipality_attempts > 0"
@@ -620,11 +629,20 @@ actions:
   - action_handle_goodbye
   - action_check_cancel_off_topic
   - action_handle_chitchat
+  - action_handle_search_fallback
   - action_classify_cannot_handle
   - action_lookup_term
   - action_confirm_suggested_term
   - action_check_letter_in_message
   - action_explain_letter
+  - action_explain_letter_actions
+  - action_explain_digid_setup
+  - action_explain_woz_not_payment
+  - action_explain_toeslagen
+  - action_give_housing_search_tips
+  - action_explain_eu_countries
+  - action_extract_tax_context
+  - action_explain_rental_taxes
   - action_validate_tax_type
   - action_validate_tax_followup
   - action_answer_tax_question

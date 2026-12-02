@@ -29,7 +29,14 @@ flows:
     name: pattern search
     run_pattern_completed: false
     steps:
-      - action: utter_settlenl_scope
+      - action: action_handle_search_fallback
+
+  pattern_continue_interrupted:
+    description: Cleanly drop superseded flows when the user switches to a new topic instead of interrupting later turns.
+    name: pattern continue interrupted
+    run_pattern_completed: false
+    steps:
+      - action: action_cancel_interrupted_flows
 
   pattern_cancel_flow:
     description: |
@@ -77,6 +84,11 @@ flows:
               - action: utter_settlenl_scope
               - set_slots:
                   - cannot_handle_out_of_scope: false
+                next: END
+          - if: slots.cannot_handle_handled
+            then:
+              - set_slots:
+                  - cannot_handle_handled: false
                 next: END
           - else:
               - action: action_count_failed_attempt
