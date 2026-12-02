@@ -85,7 +85,7 @@
       "water board tax",
       "water authority tax"
     ],
-    "keywords": ["water", "dykes", "dikes", "wastewater", "rivierenland"],
+    "keywords": ["water bill", "water authority", "dykes", "dikes", "wastewater", "rivierenland"],
     "explanation": "'Waterschapsbelasting' is the regional water authority tax (separate from your municipality). It pays for flood protection (dykes), clean surface water, and purifying wastewater (zuiveringsheffing). Both tenants and homeowners usually pay part of it."
   },
   "reinigingsrechten": {
@@ -120,7 +120,7 @@
       "parking tax",
       "parking fine"
     ],
-    "keywords": ["parking", "car", "ticket"],
+    "keywords": ["parking", "car parking", "parking ticket"],
     "explanation": "'Parkeerbelasting' is municipal parking tax. A 'naheffingsaanslag parkeerbelasting' is a fine you receive if you parked in a paid zone without a valid ticket or permit."
   },
   "hondenbelasting": {
@@ -129,7 +129,7 @@
     "aliases": [
       "dog tax"
     ],
-    "keywords": ["dog", "pet"],
+    "keywords": ["own a dog", "pet tax"],
     "explanation": "'Hondenbelasting' is a municipal tax for owning one or more dogs. Not every municipality charges it, so check your local municipality's rules."
   },
   "automatische incasso": {
@@ -141,7 +141,7 @@
       "sepa incasso",
       "direct debit"
     ],
-    "keywords": ["bank", "automatic payment", "instalments", "installments"],
+    "keywords": ["bank debit", "automatic payment", "instalments", "installments"],
     "explanation": "'Automatische incasso' means direct debit: you give an organisation permission (machtiging) to collect payments from your bank account automatically, often in monthly instalments."
   },
   "betalingsregeling": {
@@ -177,7 +177,7 @@
       "due date",
       "payment deadline"
     ],
-    "keywords": ["deadline", "pay before", "due"],
+    "keywords": ["deadline", "pay before", "due date"],
     "explanation": "The 'vervaldatum' (or 'uiterste betaaldatum') is the final deadline by which your payment must reach the sender."
   },
   "herinnering": {
@@ -261,7 +261,7 @@
       "sofinummer",
       "sofi nummer"
     ],
-    "keywords": ["personal number", "social security", "bank", "work"],
+    "keywords": ["personal number", "social security", "bank account", "work bsn"],
     "explanation": "A 'burgerservicenummer' (BSN) is your unique personal identification number in the Netherlands. You receive it when you register in the BRP or RNI, and you need it for work, opening a bank account, health insurance, and government services."
   },
   "bewijs van inschrijving": {
@@ -392,7 +392,7 @@
       "birth certificate",
       "akte van geboorte"
     ],
-    "keywords": ["birth", "document", "brp registration"],
+    "keywords": ["birth record", "official document", "brp registration"],
     "explanation": "A 'geboorteakte' is your official birth certificate. Municipalities often ask for a legalised (and if needed, sworn-translated) copy when you first register in the BRP."
   },
   "huwelijksakte": {
@@ -402,7 +402,7 @@
       "marriage certificate",
       "akte van huwelijk"
     ],
-    "keywords": ["marriage", "spouse", "document"],
+    "keywords": ["marriage record", "spouse", "official document"],
     "explanation": "A 'huwelijksakte' is your marriage certificate. If you are married, the municipality may ask for a legalised and translated copy when you register."
   },
   "echtscheidingsakte": {
@@ -412,7 +412,7 @@
       "divorce certificate",
       "akte van echtscheiding"
     ],
-    "keywords": ["divorce", "document"],
+    "keywords": ["divorce record", "official document"],
     "explanation": "An 'echtscheidingsakte' is your divorce certificate. Foreign divorce certificates often need legalisation and translation before a Dutch municipality accepts them."
   },
   "legalisatie": {
@@ -424,7 +424,7 @@
       "legalisation",
       "legalization"
     ],
-    "keywords": ["stamp", "foreign document", "nederlandwereldwijd"],
+    "keywords": ["apostille stamp", "foreign document", "nederlandwereldwijd"],
     "explanation": "'Legalisatie' makes a foreign official document valid for use in the Netherlands—often via an 'apostille' stamp from the country where the document was issued. Rules per country are listed on NederlandWereldwijd.nl."
   },
   "beedigd vertaler": {
@@ -449,7 +449,7 @@
       "rental contract",
       "tenancy agreement"
     ],
-    "keywords": ["rent", "landlord", "tenant", "proof of address"],
+    "keywords": ["rental agreement", "landlord", "tenant", "proof of address"],
     "explanation": "A 'huurcontract' (or 'huurovereenkomst') is your rental agreement with a landlord. You can normally use it as proof of address when registering with the municipality."
   },
   "koopcontract": {
@@ -560,7 +560,7 @@
       "health insurance",
       "basic health insurance"
     ],
-    "keywords": ["doctor", "hospital", "mandatory insurance"],
+    "keywords": ["family doctor", "hospital", "mandatory insurance"],
     "explanation": "'Zorgverzekering' (or 'basisverzekering') is mandatory Dutch basic health insurance. If you live or work in the Netherlands (under BRP/employment rules), you generally must take out a Dutch policy within 4 months."
   },
   "eigen risico": {
@@ -582,7 +582,7 @@
       "gp",
       "family doctor"
     ],
-    "keywords": ["doctor", "referral", "medical"],
+    "keywords": ["family doctor", "referral", "medical"],
     "explanation": "A 'huisarts' is your general practitioner (family doctor) in the Netherlands. You normally register with a local huisarts near your home and need a referral from them before seeing a hospital specialist."
   },
   "uwv": {

@@ -1,9 +1,9 @@
 """Custom actions for SettleNL.
 
-Knowledge data (such as the official Dutch-English glossary) is stored in
-external data files (data/glossary.json) so it can be expanded without editing
-Python code. Session state is stored in structured Rasa slots rather than
-searching raw chat logs.
+Knowledge data (such as the official Dutch-English glossary, world countries,
+and Dutch municipalities) is stored in external data files under data/ so it
+can be expanded without editing Python code. Session state is stored in
+structured Rasa slots rather than searching raw chat logs.
 """
 
 from __future__ import annotations
@@ -22,97 +22,18 @@ from rasa_sdk.executor import CollectingDispatcher
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 GLOSSARY_PATH = DATA_DIR / "glossary.json"
+COUNTRIES_PATH = DATA_DIR / "countries.json"
+MUNICIPALITIES_PATH = DATA_DIR / "municipalities.json"
 UNRECOGNISED_LOG_PATH = Path(__file__).resolve().parent.parent / "evaluations" / "unrecognised_terms.jsonl"
 
-
-def load_glossary(path: Path = GLOSSARY_PATH) -> Dict[str, Dict[str, Any]]:
-    """Load the Dutch-English glossary from JSON."""
-    with path.open("r", encoding="utf-8") as fh:
-        return json.load(fh)
-
-
-GLOSSARY: Dict[str, Dict[str, Any]] = load_glossary()
-
-MUNICIPALITIES: Dict[str, Dict[str, Any]] = {
-    "nijmegen": {
-        "display": "Nijmegen",
-        "website": "https://www.nijmegen.nl",
-        "registration_url": "https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/",
-        "housing_url": "https://www.nijmegen.nl/diensten/wonen-en-bouwen/meldpunt-goed-verhuurderschap/",
-        "phone": "14 024",
-    },
-    "delft": {
-        "display": "Delft",
-        "website": "https://www.delft.nl",
-        "registration_url": "https://www.delft.nl/verhuizen",
-        "housing_url": "https://www.delft.nl/wonen/meldpunt-goed-verhuurderschap",
-        "phone": "14 015",
-    },
-    "arnhem": {
-        "display": "Arnhem",
-        "website": "https://www.arnhem.nl",
-        "registration_url": "https://www.arnhem.nl/Inwoners/verhuizen",
-        "housing_url": "https://www.arnhem.nl/Inwoners/wonen_en_bouwen/Meldpunt_goed_verhuurderschap",
-        "phone": "14 026",
-    },
-    "huissen": {
-        "display": "Huissen (Municipality of Lingewaard)",
-        "website": "https://www.lingewaard.nl",
-        "registration_url": "https://www.lingewaard.nl/verhuizen-en-inschrijven",
-        "housing_url": "https://www.lingewaard.nl/meldpunt-goed-verhuurderschap",
-        "phone": "(026) 326 01 11",
-    },
-    "lingewaard": {
-        "display": "Lingewaard (including Huissen)",
-        "website": "https://www.lingewaard.nl",
-        "registration_url": "https://www.lingewaard.nl/verhuizen-en-inschrijven",
-        "housing_url": "https://www.lingewaard.nl/meldpunt-goed-verhuurderschap",
-        "phone": "(026) 326 01 11",
-    },
-    "amsterdam": {
-        "display": "Amsterdam",
-        "website": "https://www.amsterdam.nl",
-        "registration_url": "https://www.amsterdam.nl/en/civil-affairs/moving-amsterdam/",
-        "housing_url": "https://www.amsterdam.nl/en/housing/reporting-unwanted-rental-practices/",
-        "phone": "14 020",
-    },
-    "rotterdam": {
-        "display": "Rotterdam",
-        "website": "https://www.rotterdam.nl",
-        "registration_url": "https://www.rotterdam.nl/verhuizing-doorgeven",
-        "housing_url": "https://www.rotterdam.nl/meldpunt-goed-verhuurderschap",
-        "phone": "14 010",
-    },
-    "utrecht": {
-        "display": "Utrecht",
-        "website": "https://www.utrecht.nl",
-        "registration_url": "https://www.utrecht.nl/wonen-en-leven/verhuizen/",
-        "housing_url": "https://www.utrecht.nl/wonen-en-leven/wonen/meldpunt-goed-verhuurderschap/",
-        "phone": "14 030",
-    },
-    "eindhoven": {
-        "display": "Eindhoven",
-        "website": "https://www.eindhoven.nl",
-        "registration_url": "https://www.eindhoven.nl/stad-en-wonen/wonen/verhuizen",
-        "housing_url": "https://www.eindhoven.nl/stad-en-wonen/wonen/meldpunt-goed-verhuurderschap",
-        "phone": "14 040",
-    },
-    "den haag": {
-        "display": "The Hague (Den Haag)",
-        "website": "https://www.denhaag.nl",
-        "registration_url": "https://www.denhaag.nl/en/moving-and-immigration/",
-        "housing_url": "https://www.denhaag.nl/en/housing/reporting-unwanted-landlord-behaviour/",
-        "phone": "14 070",
-    },
-}
-
-MUNICIPALITY_ALIASES: Dict[str, str] = {
-    "the hague": "den haag",
-    "s gravenhage": "den haag",
-    "s-gravenhage": "den haag",
-    "bemmel": "lingewaard",
-    "gendt": "lingewaard",
-}
+SETTLENL_SCOPE_TEXT = (
+    "Sorry, I can't help with that specific request. Right now I can help you with:\n"
+    "• Explaining terms from official Dutch letters and summarising pasted letters\n"
+    "• Questions about local taxes (waste, sewage, property, water board, remission)\n"
+    "• Residence permit and BRP/RNI registration requirements when moving to the Netherlands\n"
+    "• DigiD requirements and steps for reporting a move\n"
+    "• Where to report landlord or employer-housing issues"
+)
 
 INVALID_MUNICIPALITY_WORDS = {
     "yes",
@@ -124,13 +45,240 @@ INVALID_MUNICIPALITY_WORDS = {
     "don't know",
     "not sure",
     "netherlands",
+    "the netherlands",
+    "nederland",
     "nl",
     "holland",
+    "noord-holland",
+    "noord holland",
+    "zuid-holland",
+    "zuid holland",
+    "gelderland",
+    "limburg",
+    "brabant",
+    "noord-brabant",
+    "zeeland",
+    "drenthe",
+    "friesland",
+    "flevoland",
+    "overijssel",
     "city",
     "municipality",
+    "gemeente",
     "blabla",
     "asdf",
+    "pizza",
+    "banana",
+    "bicycle",
+    "order",
+    "weather",
 }
+
+COUNTRY_STOPLIST = {
+    "yes",
+    "no",
+    "yeah",
+    "yep",
+    "nope",
+    "nah",
+    "none",
+    "nothing",
+    "unknown",
+    "idk",
+    "maybe",
+    "pain",
+    "plan",
+    "gain",
+    "rain",
+    "main",
+    "train",
+    "brain",
+    "chain",
+    "plain",
+    "stain",
+    "child",
+    "chill",
+    "chat",
+    "mail",
+    "many",
+    "some",
+    "more",
+    "less",
+    "stay",
+    "work",
+    "move",
+    "help",
+    "good",
+    "fine",
+    "sure",
+    "okay",
+    "what",
+    "when",
+    "where",
+    "pizza",
+    "pasta",
+    "burger",
+    "food",
+    "beer",
+    "coffee",
+    "water",
+    "house",
+    "home",
+    "rent",
+    "bank",
+    "card",
+    "city",
+    "town",
+    "year",
+    "month",
+    "week",
+    "days",
+    "order",
+    "bike",
+    "bicycle",
+    "weather",
+    "joke",
+    "music",
+    "song",
+    "movie",
+    "game",
+    "blabla",
+    "asdf",
+    "eu",
+    "eea",
+    "non eu",
+    "europe",
+    "european",
+    "abroad",
+}
+
+OFF_TOPIC_KEYWORDS = {
+    "pizza",
+    "burger",
+    "pasta",
+    "sushi",
+    "sandwich",
+    "fries",
+    "taco",
+    "kebab",
+    "coffee",
+    "beer",
+    "wine",
+    "order",
+    "ordering",
+    "deliver",
+    "delivery",
+    "bicycle",
+    "bike",
+    "weather",
+    "forecast",
+    "temperature",
+    "joke",
+    "riddle",
+    "song",
+    "music",
+    "playlist",
+    "poem",
+    "movie",
+    "recipe",
+    "cook",
+    "cooking",
+    "flight",
+    "hotel",
+    "restaurant",
+    "vacation",
+    "football",
+    "soccer",
+    "homework",
+    "bitcoin",
+    "crypto",
+    "hungry",
+    "thirsty",
+}
+
+ORIGIN_CITY_REJECT_VERBS = {
+    "would",
+    "like",
+    "want",
+    "order",
+    "buy",
+    "buying",
+    "please",
+    "could",
+    "should",
+    "tell",
+    "sing",
+    "play",
+    "book",
+    "hello",
+    "thanks",
+}
+
+GIBBERISH_TOKENS = {
+    "asdf",
+    "asdfg",
+    "asdfgh",
+    "qwer",
+    "qwert",
+    "qwerty",
+    "qwertyuiop",
+    "zxcv",
+    "zxcvb",
+    "zxcvbn",
+    "zxcvbnm",
+    "mnbvcxz",
+    "qzxwvut",
+    "qqqwww",
+    "blabla",
+    "blah",
+    "blahblah",
+    "blablabla",
+    "zzz",
+    "zzzz",
+    "hm",
+    "hmm",
+    "hmmm",
+    "uh",
+    "uhh",
+    "um",
+    "umm",
+    "idk",
+    "wtf",
+    "lol",
+    "lmao",
+    "xyz",
+    "abc",
+    "abcd",
+    "asdfghjkl",
+}
+
+QWERTY_RUNS = (
+    "qwer",
+    "wert",
+    "erty",
+    "rtyu",
+    "tyui",
+    "yuio",
+    "uiop",
+    "asdf",
+    "sdfg",
+    "dfgh",
+    "fghj",
+    "ghjk",
+    "hjkl",
+    "zxcv",
+    "xcvb",
+    "cvbn",
+    "vbnm",
+    "mnbv",
+    "nbvc",
+    "bvcx",
+    "vcxz",
+    "poiu",
+    "oiuy",
+    "lkjh",
+    "kjhg",
+)
 
 MONTHS = (
     "januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december"
@@ -159,6 +307,123 @@ def compact(text: Optional[str]) -> str:
     return re.sub(r"[\s-]+", "", normalise(text))
 
 
+def damerau_levenshtein(a: str, b: str) -> int:
+    """Optimal string alignment distance (treats adjacent transpositions as cost 1)."""
+    la, lb = len(a), len(b)
+    if la == 0:
+        return lb
+    if lb == 0:
+        return la
+    d = [[0] * (lb + 1) for _ in range(la + 1)]
+    for i in range(la + 1):
+        d[i][0] = i
+    for j in range(lb + 1):
+        d[0][j] = j
+    for i in range(1, la + 1):
+        for j in range(1, lb + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            best = min(
+                d[i - 1][j] + 1,      # deletion
+                d[i][j - 1] + 1,      # insertion
+                d[i - 1][j - 1] + cost,  # substitution
+            )
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                best = min(best, d[i - 2][j - 2] + 1)  # transposition
+            d[i][j] = best
+    return d[la][lb]
+
+
+def _similarity(a: str, b: str) -> float:
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+def _fuzzy_score(a: str, b: str) -> float:
+    """Combined similarity using SequenceMatcher and normalized Damerau-Levenshtein."""
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    seq = _similarity(a, b)
+    max_len = max(len(a), len(b))
+    dl_sim = 1.0 - (damerau_levenshtein(a, b) / max_len)
+    return max(seq, dl_sim)
+
+
+# ---------------------------------------------------------------------------
+# External Knowledge Loaders (glossary, countries, Dutch municipalities)
+# ---------------------------------------------------------------------------
+
+
+def load_glossary(path: Path = GLOSSARY_PATH) -> Dict[str, Dict[str, Any]]:
+    """Load the Dutch-English glossary from JSON."""
+    with path.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_countries(path: Path = COUNTRIES_PATH) -> Dict[str, Dict[str, Any]]:
+    """Load world countries with EU/EEA status and aliases from JSON."""
+    with path.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_municipalities(path: Path = MUNICIPALITIES_PATH) -> Dict[str, Any]:
+    """Load Dutch municipalities, aliases, and detailed contact info from JSON."""
+    with path.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+GLOSSARY: Dict[str, Dict[str, Any]] = load_glossary()
+COUNTRIES: Dict[str, Dict[str, Any]] = load_countries()
+_MUNI_DATA: Dict[str, Any] = load_municipalities()
+
+MUNICIPALITIES: Dict[str, Dict[str, Any]] = dict(_MUNI_DATA.get("detailed", {}))
+MUNICIPALITY_ALIASES: Dict[str, str] = {
+    normalise(k): normalise(v) for k, v in _MUNI_DATA.get("aliases", {}).items() if v
+}
+ALL_DUTCH_MUNICIPALITIES: Dict[str, str] = {}
+for _m_name in _MUNI_DATA.get("municipalities", []):
+    _m_norm = normalise(_m_name)
+    if _m_norm:
+        ALL_DUTCH_MUNICIPALITIES[_m_norm] = _m_name
+for _det_key, _det_val in MUNICIPALITIES.items():
+    _det_norm = normalise(_det_key)
+    ALL_DUTCH_MUNICIPALITIES.setdefault(_det_norm, _det_val["display"])
+
+EU_EEA_COUNTRIES = {
+    normalise(name)
+    for name, info in COUNTRIES.items()
+    if info.get("eu_eea")
+}
+# Also include Czech Republic alias for backwards-compatible membership checks
+EU_EEA_COUNTRIES.add("czech republic")
+
+
+def _build_country_index() -> Tuple[Dict[str, Tuple[str, bool, str]], List[Tuple[str, str, bool]]]:
+    """Build exact lookup map and candidate list for country matching."""
+    exact_map: Dict[str, Tuple[str, bool, str]] = {}
+    candidates: List[Tuple[str, str, bool]] = []
+    seen = set()
+    for canonical, info in COUNTRIES.items():
+        is_eu = bool(info.get("eu_eea", False))
+        norm_canon = normalise(canonical)
+        if norm_canon:
+            exact_map[norm_canon] = (canonical, is_eu, "exact")
+            if (norm_canon, canonical) not in seen:
+                seen.add((norm_canon, canonical))
+                candidates.append((norm_canon, canonical, is_eu))
+        for alias in info.get("aliases", []):
+            norm_alias = normalise(alias)
+            if norm_alias and norm_alias not in exact_map:
+                exact_map[norm_alias] = (canonical, is_eu, "alias")
+            if norm_alias and (norm_alias, canonical) not in seen:
+                seen.add((norm_alias, canonical))
+                candidates.append((norm_alias, canonical, is_eu))
+    return exact_map, candidates
+
+
+COUNTRY_EXACT_MAP, COUNTRY_CANDIDATES = _build_country_index()
+
+
 def _build_name_index() -> List[Tuple[str, str]]:
     """Return (normalised_name, glossary_key) pairs sorted longest-first."""
     pairs: List[Tuple[str, str]] = []
@@ -176,8 +441,465 @@ def _build_name_index() -> List[Tuple[str, str]]:
 NAME_INDEX: List[Tuple[str, str]] = _build_name_index()
 
 
-def _similarity(a: str, b: str) -> float:
-    return difflib.SequenceMatcher(None, a, b).ratio()
+# ---------------------------------------------------------------------------
+# Gibberish, Off-Topic, and Conversational Signal Classifiers
+# ---------------------------------------------------------------------------
+
+
+ALLOWED_ABBREVIATIONS = {
+    "mnth",
+    "mnths",
+    "mth",
+    "mths",
+    "wk",
+    "wks",
+    "yr",
+    "yrs",
+    "nl",
+    "bsn",
+    "brp",
+    "rni",
+    "ozb",
+    "woz",
+    "ind",
+    "uwv",
+    "svb",
+    "duo",
+    "mvv",
+    "thx",
+    "thnx",
+    "pls",
+    "plz",
+    "btw",
+    "msg",
+    "st",
+    "dr",
+    "mr",
+    "ms",
+    "eu",
+    "uk",
+    "usa",
+}
+
+
+def is_gibberish(text: Optional[str]) -> bool:
+    """Detect non-alphabetic, keyboard-mash, vowelless, or repeated-character gibberish."""
+    raw = (text or "").strip()
+    if not raw:
+        return True
+    norm = normalise(raw)
+    if not norm:
+        return True
+    alpha_only = re.sub(r"[^a-z]", "", norm)
+    if not alpha_only:
+        return True
+
+    tokens = [t for t in norm.split() if t]
+    if not tokens:
+        return True
+
+    gib_count = 0
+    for tok in tokens:
+        letters = re.sub(r"[^a-z]", "", tok)
+        if not letters:
+            # Pure numbers inside a multi-token phrase like "5 mnths" are not gibberish
+            if len(tokens) == 1:
+                gib_count += 1
+            continue
+        if letters in ALLOWED_ABBREVIATIONS:
+            continue
+        if letters in GIBBERISH_TOKENS:
+            gib_count += 1
+            continue
+        if re.search(r"(.)\1\1", letters):
+            gib_count += 1
+            continue
+        if any(run in letters for run in QWERTY_RUNS):
+            gib_count += 1
+            continue
+        if len(letters) >= 4 and not re.search(r"[aeiouy]", letters):
+            gib_count += 1
+            continue
+        if len(letters) >= 6 and re.fullmatch(r"(.{2})\1{2,}", letters):
+            gib_count += 1
+            continue
+
+    # Single gibberish token, or majority of tokens are gibberish
+    if len(tokens) == 1 and gib_count == 1:
+        return True
+    if gib_count >= max(1, (len(tokens) + 1) // 2) and gib_count == len(tokens):
+        return True
+    return False
+
+
+_DOMAIN_SIGNAL_RE = re.compile(
+    r"\b("
+    r"tax|taxes|belasting\w*|aanslag\w*|heffing\w*|afval\w*|riool\w*|woz\w*|ozb|"
+    r"kwijtscheld\w*|remission|waiver|incasso|betalings\w*|vervaldatum|herinnering|"
+    r"aanmaning|dwangbevel|bezwaar\w*|waterschap\w*|zuiverings\w*|reinigings\w*|"
+    r"pay|paying|paid|payment|amount|money|cost|costs|fee|fees|bill|bills|rate|rates|"
+    r"same|everyone|everybody|equal|fair|reduce|afford|instalment\w*|installment\w*|"
+    r"letter|letters|brief|envelope|document|term|terms|word|words|phrase|mean|means|meaning|explain|"
+    r"permit|permits|verblijfs\w*|visa|mvv|ind|immigration|naturalis\w*|"
+    r"brp|rni|bsn|burgerservice\w*|register\w*|inschrijv\w*|uittreksel|briefadres|"
+    r"digid|digi-d|mijnoverheid|berichtenbox|login|password|credentials|"
+    r"move|moving|moved|relocat\w*|verhui\w*|adres\w*|address|"
+    r"municipality|municipal|gemeente|city hall|town hall|"
+    r"landlord|tenant|renter|rent|rental|huur\w*|koop\w*|deposit|borg|waarborg\w*|"
+    r"housing|overcrowd\w*|employer|wage|deduct\w*|intimidation|mould|mold|police|"
+    r"meldpunt|verhuurderschap|arbeidsinspectie|juridisch|huurcommissie|servicekosten|"
+    r"toeslag\w*|zorgverzekering|eigen risico|huisarts|inburgering|uwv|svb|duo|"
+    r"geboorteakte|huwelijksakte|echtscheidingsakte|legalisatie|apostille|vertaler|"
+    r"dutch|netherlands|nederland|nl|citizen|citizenship|eu|eea|european|nationality|passport|"
+    r"settle\w*|help|capabilities|topics"
+    r")\b",
+    re.I,
+)
+
+_REPLY_SIGNAL_RE = re.compile(
+    r"\b("
+    r"yes|yess|ye|yea|yeah|yep|yup|ya|ja|si|oui|sure|ok|okay|alright|please|pls|"
+    r"got it|clear|understand|understood|thanks|thank|thx|thnx|ty|bedankt|"
+    r"no|noo|nope|nop|nah|nee|not|never|dont|don't|nothing|none|neither|"
+    r"done|all|thats all|that's all|thats it|that's it|fine|good|great|cool|set|"
+    r"bye|goodbye|later|skip|cancel|stop|nevermind|never mind|"
+    r"more|another|other|next|again|details|detail|info|information|guide|steps|step|"
+    r"checklist|link|website|myself|own|check|share|paste|"
+    r"what do you mean|how|why|correct|right|wrong|that one|this one|"
+    r"month|months|mnth|mnths|moth|moths|week|weeks|wk|wks|year|years|yr|yrs|day|days|"
+    r"longer|shorter|less|under|over|permanent\w*|permannt\w*|forever|indefinite\w*|"
+    r"short|long|temporary|temp|semester|exchange|degree|master\w*|bachelor\w*|phd|"
+    r"job|work|working|study|studying|university|uni|family|partner|spouse|personal|"
+    r"internship|research|abroad|overseas|outside"
+    r")\b",
+    re.I,
+)
+
+
+def has_domain_signal(text: Optional[str]) -> bool:
+    """Return True if text contains any SettleNL topic cue (excluding bare city names)."""
+    norm = normalise(text)
+    if not norm:
+        return False
+    if _DOMAIN_SIGNAL_RE.search(norm):
+        return True
+    # Also recognize fuzzy Dutch glossary terms in domain check (excluding suggestions)
+    key, score, match_type = lookup_term_match(norm)
+    if key and match_type in {"exact", "phrase", "fuzzy", "ngram_fuzzy"} and score >= 0.84:
+        return True
+    return False
+
+
+def has_conversational_reply_signal(text: Optional[str]) -> bool:
+    """Return True if text looks like a plausible answer to a SettleNL prompt."""
+    norm = normalise(text)
+    if not norm:
+        return False
+    if _REPLY_SIGNAL_RE.search(norm):
+        return True
+    if _DOMAIN_SIGNAL_RE.search(norm):
+        return True
+    # Pure numeric duration reply like "3" or "6"
+    if re.fullmatch(r"\d{1,3}", norm):
+        return True
+    country, _, _ = resolve_country(norm)
+    if country:
+        return True
+    _, _, muni_valid = normalize_municipality(norm)
+    if muni_valid:
+        return True
+    return False
+
+
+def _has_real_words(norm: str, min_words: int = 2) -> bool:
+    words = [re.sub(r"[^a-z]", "", tok) for tok in norm.split()]
+    valid_words = [w for w in words if len(w) >= 1 and (len(w) <= 2 or re.search(r"[aeiouy]", w))]
+    return len(valid_words) >= min_words
+
+
+def has_off_topic_override(text: Optional[str]) -> bool:
+    """Return True when text contains clear off-topic request cues without domain signal."""
+    norm = normalise(text)
+    if not norm:
+        return False
+    if has_domain_signal(norm):
+        return False
+    tokens = set(norm.split())
+    if tokens & OFF_TOPIC_KEYWORDS:
+        return True
+    if re.search(r"\b(buy|purchase)\s+(a|an|some|used)\b", norm):
+        return True
+    return False
+
+
+def is_clearly_off_topic(text: Optional[str]) -> bool:
+    """Return True for coherent non-gibberish sentences clearly outside SettleNL's scope."""
+    if not text or not text.strip():
+        return False
+    if is_gibberish(text):
+        return False
+    if has_off_topic_override(text):
+        return True
+    norm = normalise(text)
+    if not _has_real_words(norm, min_words=2):
+        return False
+    if has_conversational_reply_signal(norm):
+        return False
+    return True
+
+
+def is_top_level_off_topic(text: Optional[str]) -> bool:
+    """Classify top-level unhandled messages as out-of-scope vs gibberish/unclear."""
+    if not text or not text.strip():
+        return False
+    if is_gibberish(text):
+        return False
+    if has_off_topic_override(text):
+        return True
+    norm = normalise(text)
+    if not _has_real_words(norm, min_words=2):
+        return False
+    if has_domain_signal(norm):
+        return False
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Country / EU-EEA Citizenship Resolution
+# ---------------------------------------------------------------------------
+
+
+_CARRIER_PREFIX_RE = re.compile(
+    r"^(?:"
+    r"yes|yess|yeah|yep|yup|no|noo|nope|nah|"
+    r"actually|well|im|i am|i m|am|from|i come from|i am from|im from|i m from|"
+    r"come from|originally from|born in|live in|living in|moving from|"
+    r"citizen of|a citizen of|an|a|the|my country is|country is|nationality is|"
+    r"my nationality is|passport from|i have a|i hold a|holding"
+    r")\b[\s,:-]*",
+    re.I,
+)
+_CARRIER_SUFFIX_RE = re.compile(
+    r"[\s,:-]*(?:citizen|citizenship|nationality|national|passport|country)$",
+    re.I,
+)
+
+
+def _strip_country_carriers(norm: str) -> str:
+    cleaned = norm.strip()
+    for _ in range(5):
+        updated = _CARRIER_PREFIX_RE.sub("", cleaned).strip()
+        updated = _CARRIER_SUFFIX_RE.sub("", updated).strip()
+        if updated == cleaned:
+            break
+        cleaned = updated
+    return cleaned
+
+
+def _fuzzy_match_country_token(cand: str) -> Tuple[Optional[str], Optional[bool], str]:
+    """Fuzzy-match a single normalized country/nationality candidate string."""
+    if not cand or cand in COUNTRY_STOPLIST:
+        return None, None, "none"
+    if cand in COUNTRY_EXACT_MAP:
+        return COUNTRY_EXACT_MAP[cand]
+
+    # Do not fuzzy-match very short inputs (< 4 chars) to avoid collisions
+    if len(cand) < 4:
+        return None, None, "none"
+
+    best_canon: Optional[str] = None
+    best_eu: Optional[bool] = None
+    best_score = 0.0
+    best_dl = 99
+    best_target_len = 0
+
+    for target, canonical, is_eu in COUNTRY_CANDIDATES:
+        # 3-4 char countries (Oman, Iran, Mali, Cuba, Peru, Chad, Fiji, UK, USA) require exact match
+        if len(target) < 5:
+            continue
+        if abs(len(cand) - len(target)) > 3:
+            continue
+        dl = damerau_levenshtein(cand, target)
+        score = _fuzzy_score(cand, target)
+        if score > best_score or (score == best_score and dl < best_dl):
+            best_score = score
+            best_dl = dl
+            best_canon = canonical
+            best_eu = is_eu
+            best_target_len = len(target)
+
+    if best_canon is None:
+        return None, None, "none"
+
+    if best_score >= 0.80:
+        return best_canon, best_eu, "fuzzy"
+    if best_dl <= 1 and len(cand) >= 5 and best_target_len >= 5:
+        return best_canon, best_eu, "fuzzy"
+    if best_dl <= 2 and len(cand) >= 7 and best_score >= 0.78:
+        return best_canon, best_eu, "fuzzy"
+    return None, None, "none"
+
+
+def resolve_country(raw: Optional[str]) -> Tuple[Optional[str], Optional[bool], str]:
+    """Resolve a country or nationality string (including typos & demonyms).
+
+    Returns (canonical_name, is_eu_eea, match_type) where match_type is
+    'exact', 'alias', 'fuzzy', or 'none'.
+    """
+    norm = normalise(raw)
+    if not norm or is_gibberish(raw):
+        return None, None, "none"
+
+    raw_tokens = set(norm.split())
+    # Reject sentences with clear off-topic food/shopping/chat keywords (e.g. "order a chili", "I am hungry")
+    if len(raw_tokens) >= 2 and (raw_tokens & OFF_TOPIC_KEYWORDS):
+        return None, None, "none"
+
+    # Reject standalone "hungry" inside a sentence, while allowing standalone typo check only if not "hungry"
+    if norm in COUNTRY_STOPLIST or norm == "hungry":
+        return None, None, "none"
+
+    # Direct exact match before stripping carriers (handles "the netherlands", "the bahamas", etc.)
+    if norm in COUNTRY_EXACT_MAP:
+        return COUNTRY_EXACT_MAP[norm]
+
+    cleaned = _strip_country_carriers(norm)
+    if cleaned and cleaned not in COUNTRY_STOPLIST and cleaned != "hungry":
+        if cleaned in COUNTRY_EXACT_MAP:
+            return COUNTRY_EXACT_MAP[cleaned]
+
+        # If cleaned is short (<= 3 words), try fuzzy match on whole cleaned phrase
+        cleaned_tokens = cleaned.split()
+        if len(cleaned_tokens) <= 3:
+            canon, is_eu, mtype = _fuzzy_match_country_token(cleaned)
+            if canon:
+                return canon, is_eu, mtype
+
+    # Sliding 1-3 word n-gram scan for exact matches in slightly longer sentences
+    # (e.g. "actually I come from Poland in Europe")
+    tokens = norm.split()
+    if len(tokens) <= 10:
+        for win in range(min(3, len(tokens)), 0, -1):
+            for start in range(0, len(tokens) - win + 1):
+                chunk = " ".join(tokens[start : start + win])
+                if chunk in COUNTRY_STOPLIST or chunk == "hungry":
+                    continue
+                if chunk in COUNTRY_EXACT_MAP:
+                    return COUNTRY_EXACT_MAP[chunk]
+
+        # Fuzzy n-gram scan only when there are <= 6 tokens and no sentence noise
+        if len(tokens) <= 6:
+            for win in range(min(3, len(tokens)), 0, -1):
+                for start in range(0, len(tokens) - win + 1):
+                    chunk = " ".join(tokens[start : start + win])
+                    if chunk in COUNTRY_STOPLIST or chunk == "hungry" or len(chunk) < 5:
+                        continue
+                    canon, is_eu, mtype = _fuzzy_match_country_token(chunk)
+                    if canon:
+                        return canon, is_eu, mtype
+
+    return None, None, "none"
+
+
+_YES_EXACT = {
+    "yes",
+    "yess",
+    "ye",
+    "yea",
+    "yeah",
+    "yep",
+    "yup",
+    "ya",
+    "ja",
+    "si",
+    "oui",
+    "true",
+    "eu",
+    "eea",
+    "eu citizen",
+    "european union",
+    "i am",
+    "im",
+    "yes i am",
+    "yeah i am",
+    "yes im",
+    "i am eu",
+    "yes eu",
+    "from eu",
+    "from the eu",
+    "yes from eu",
+    "yes from the eu",
+    "yes an eu country",
+    "eu country",
+    "correct",
+    "indeed",
+    "affirmative",
+}
+
+_NO_EXACT = {
+    "no",
+    "noo",
+    "nope",
+    "nop",
+    "nah",
+    "nee",
+    "non",
+    "false",
+    "not eu",
+    "non eu",
+    "non-eu",
+    "no im not",
+    "no i am not",
+    "i am not",
+    "im not",
+    "not an eu citizen",
+    "not eu citizen",
+    "outside eu",
+    "outside the eu",
+    "not from eu",
+    "not from the eu",
+    "no not eu",
+    "no non eu",
+    "no thanks",
+}
+
+
+def parse_citizenship_input(raw: Optional[str]) -> Tuple[str, Optional[bool], Optional[str], str]:
+    """Parse user answer to 'Are you a citizen of an EU/EEA country or Switzerland?'.
+
+    Returns (kind, is_eu, canonical_country, match_type):
+    - ("country", is_eu, canonical_country, match_type) if a country was named
+    - ("bool", True|False, None, "exact") if yes/no was given without a country
+    - ("invalid", None, None, "none") otherwise
+    """
+    norm = normalise(raw)
+    if not norm or is_gibberish(raw):
+        return "invalid", None, None, "none"
+
+    # Always resolve country first so e.g. "No, Polan" or "Yes, Poland" gets the true EU status
+    canon, is_eu, mtype = resolve_country(norm)
+    if canon is not None and is_eu is not None:
+        return "country", is_eu, canon, mtype
+
+    if norm in _YES_EXACT:
+        return "bool", True, None, "exact"
+    if norm in _NO_EXACT:
+        return "bool", False, None, "exact"
+
+    # Handle phrasing like "yes I am an EU citizen" or "no I am not from the EU"
+    if re.search(r"^(?:yes|yeah|yep|yup)\b", norm) and not (set(norm.split()) & OFF_TOPIC_KEYWORDS):
+        if len(norm.split()) <= 6:
+            return "bool", True, None, "exact"
+    if re.search(r"^(?:no|nope|nah|not|non)\b", norm) and not (set(norm.split()) & OFF_TOPIC_KEYWORDS):
+        if len(norm.split()) <= 6:
+            return "bool", False, None, "exact"
+
+    return "invalid", None, None, "none"
+
+
+# ---------------------------------------------------------------------------
+# Glossary Matching & Letter Explanation
+# ---------------------------------------------------------------------------
 
 
 def lookup_term_match(term: Optional[str]) -> Tuple[Optional[str], float, str]:
@@ -196,24 +918,33 @@ def lookup_term_match(term: Optional[str]) -> Tuple[Optional[str], float, str]:
         return None, 0.0, "none"
 
     norm_compact = compact(norm)
-    compact_to_key: Dict[str, str] = {}
     for name, key in NAME_INDEX:
         c_name = compact(name)
-        compact_to_key.setdefault(c_name, key)
         if norm == name or (len(norm_compact) >= 3 and norm_compact == c_name):
             return key, 1.0, "exact"
 
-    # Whole-string fuzzy match (both spaced and compound-collapsed)
+    # Whole-string fuzzy match (both spaced and compound-collapsed, with Damerau-Levenshtein)
     best_key: Optional[str] = None
     best_score = 0.0
+    best_dl = 99
+    best_name_len = 0
     for name, key in NAME_INDEX:
-        score = max(_similarity(norm, name), _similarity(norm_compact, compact(name)))
-        if score > best_score:
+        if len(name) < 4:
+            continue
+        c_name = compact(name)
+        score = max(_fuzzy_score(norm, name), _fuzzy_score(norm_compact, c_name))
+        dl = min(damerau_levenshtein(norm, name), damerau_levenshtein(norm_compact, c_name))
+        if score > best_score or (score == best_score and dl < best_dl):
             best_score = score
+            best_dl = dl
             best_key = key
+            best_name_len = len(c_name)
 
-    if best_key and best_score >= 0.84:
-        return best_key, best_score, "fuzzy"
+    if best_key and (
+        best_score >= 0.84
+        or (best_dl <= 1 and len(norm_compact) >= 5 and best_name_len >= 5 and norm not in COUNTRY_STOPLIST)
+    ):
+        return best_key, max(best_score, 0.84), "fuzzy"
 
     # Collect both exact substring matches and sliding token n-gram fuzzy matches,
     # preferring longer/more-specific matches so "aanslag gemeentlike belastingen"
@@ -237,7 +968,7 @@ def lookup_term_match(term: Optional[str]) -> Tuple[Optional[str], float, str]:
             for name, key in NAME_INDEX:
                 if len(name) < 4:
                     continue
-                score = max(_similarity(chunk, name), _similarity(chunk_compact, compact(name)))
+                score = max(_fuzzy_score(chunk, name), _fuzzy_score(chunk_compact, compact(name)))
                 if score >= 0.82:
                     confident_matches.append((len(name), 0, score, key, "ngram_fuzzy"))
                 if score > ngram_best_score:
@@ -249,13 +980,11 @@ def lookup_term_match(term: Optional[str]) -> Tuple[Optional[str], float, str]:
         _, _, best_conf, matched_key, matched_type = confident_matches[0]
         return matched_key, best_conf, matched_type
 
-    # Choose the stronger candidate between full-string and n-gram for suggestion
-    cand_key, cand_score = (best_key, best_score)
-    if ngram_best_score > cand_score:
-        cand_key, cand_score = ngram_best_key, ngram_best_score
-
-    if cand_key and cand_score >= 0.68:
-        return cand_key, cand_score, "suggestion"
+    # Choose the stronger candidate between full-string (>= 0.68) and n-gram (>= 0.75) for suggestion
+    if best_key and best_score >= 0.68:
+        return best_key, best_score, "suggestion"
+    if ngram_best_key and ngram_best_score >= 0.75:
+        return ngram_best_key, ngram_best_score, "suggestion"
 
     # Keyword fallback for conceptual descriptions (e.g. "underground container card")
     for key, entry in GLOSSARY.items():
@@ -289,6 +1018,25 @@ def find_terms_in_text(text: str) -> List[str]:
                 continue
             taken.append(span)
             first_seen[key] = min(first_seen.get(key, span[0]), span[0])
+
+    # Fallback: if no exact terms found in a manually typed letter with typos,
+    # scan 1-4 word n-grams >= 6 chars for high-confidence fuzzy matches (>= 0.86).
+    if not first_seen and norm:
+        tokens = norm.split()
+        max_w = min(4, len(tokens))
+        for win in range(max_w, 0, -1):
+            for start in range(0, len(tokens) - win + 1):
+                chunk = " ".join(tokens[start : start + win])
+                if len(chunk) < 6:
+                    continue
+                chunk_compact = compact(chunk)
+                for name, key in NAME_INDEX:
+                    if len(name) < 6:
+                        continue
+                    score = max(_fuzzy_score(chunk, name), _fuzzy_score(chunk_compact, compact(name)))
+                    if score >= 0.86 and key not in first_seen:
+                        first_seen[key] = start
+
     # Specific phrase already covers generic 'aanslag'
     if "aanslag gemeentelijke belastingen" in first_seen:
         first_seen.pop("aanslag", None)
@@ -317,49 +1065,207 @@ def detect_sender(text: Optional[str]) -> Optional[str]:
     return None
 
 
+# ---------------------------------------------------------------------------
+# Dutch Municipality Normalization & Strict Validation
+# ---------------------------------------------------------------------------
+
+
+def _build_municipality_info(key: str) -> Tuple[str, Dict[str, Any]]:
+    """Build display name and info dict for a known Dutch municipality key."""
+    if key in MUNICIPALITIES:
+        info = MUNICIPALITIES[key]
+        return info["display"], info
+    display = ALL_DUTCH_MUNICIPALITIES[key]
+    slug = re.sub(r"[^a-z0-9]", "", compact(display))
+    info = {
+        "display": display,
+        "website": f"https://www.{slug}.nl",
+        "registration_url": f"https://www.{slug}.nl",
+        "housing_url": f"https://www.{slug}.nl",
+        "phone": "your municipality's general phone number (often 14 + area code)",
+    }
+    return display, info
+
+
+_MUNI_PREFIX_RE = re.compile(
+    r"^(?:municipality of|gemeente|city of|town of|moving to|move to|i live in|living in|live in|in|to|from)\s+",
+    re.I,
+)
+
+
+def _match_single_municipality(cand: str) -> Tuple[Optional[str], Optional[Dict[str, Any]], bool]:
+    if not cand or cand in INVALID_MUNICIPALITY_WORDS or len(cand) < 3 or cand.isdigit():
+        return None, None, False
+    if cand in OFF_TOPIC_KEYWORDS or cand in COUNTRY_STOPLIST:
+        return None, None, False
+
+    canonical = MUNICIPALITY_ALIASES.get(cand, cand)
+    if canonical in MUNICIPALITIES or canonical in ALL_DUTCH_MUNICIPALITIES:
+        display, info = _build_municipality_info(canonical)
+        return display, info, True
+
+    # Fuzzy match against all known Dutch municipalities and aliases
+    if len(cand) < 4:
+        return None, None, False
+
+    all_keys = list(ALL_DUTCH_MUNICIPALITIES.keys()) + list(MUNICIPALITY_ALIASES.keys())
+    best_match: Optional[str] = None
+    best_score = 0.0
+    best_dl = 99
+    for target in all_keys:
+        if len(target) < 4:
+            continue
+        if abs(len(cand) - len(target)) > 3:
+            continue
+        dl = damerau_levenshtein(cand, target)
+        score = _fuzzy_score(cand, target)
+        if score > best_score or (score == best_score and dl < best_dl):
+            best_score = score
+            best_dl = dl
+            best_match = target
+
+    if best_match and (best_score >= 0.80 or (best_dl <= 1 and len(cand) >= 5)):
+        resolved = MUNICIPALITY_ALIASES.get(best_match, best_match)
+        if resolved in MUNICIPALITIES or resolved in ALL_DUTCH_MUNICIPALITIES:
+            display, info = _build_municipality_info(resolved)
+            return display, info, True
+
+    return None, None, False
+
+
 def normalize_municipality(raw_city: Optional[str]) -> Tuple[Optional[str], Optional[Dict[str, Any]], bool]:
-    """Normalize and validate a Dutch municipality/city name.
+    """Normalize and strictly validate a Dutch municipality/city name.
 
     Returns (display_name, info_dict_or_none, is_valid).
     """
     norm = normalise(raw_city)
-    if not norm:
+    if not norm or is_gibberish(raw_city):
         return None, None, False
 
-    # Strip common prefixes like "municipality of ..." or "gemeente ..."
-    cleaned = re.sub(r"^(?:municipality of|gemeente|city of|in)\s+", "", norm).strip()
-    if not cleaned or cleaned in INVALID_MUNICIPALITY_WORDS or len(cleaned) < 2:
-        return None, None, False
-    if cleaned.isdigit():
+    raw_tokens = set(norm.split())
+    if len(raw_tokens) >= 2 and (raw_tokens & OFF_TOPIC_KEYWORDS):
         return None, None, False
 
-    canonical = MUNICIPALITY_ALIASES.get(cleaned, cleaned)
-    if canonical in MUNICIPALITIES:
-        info = MUNICIPALITIES[canonical]
-        return info["display"], info, True
+    cleaned = norm
+    for _ in range(3):
+        updated = _MUNI_PREFIX_RE.sub("", cleaned).strip()
+        if updated == cleaned:
+            break
+        cleaned = updated
 
-    # Fuzzy match known municipalities & aliases (e.g. "Nijmeegn" -> "Nijmegen")
-    known_names = list(MUNICIPALITIES.keys()) + list(MUNICIPALITY_ALIASES.keys())
-    close = difflib.get_close_matches(cleaned, known_names, n=1, cutoff=0.78)
-    if close:
-        resolved = MUNICIPALITY_ALIASES.get(close[0], close[0])
-        info = MUNICIPALITIES[resolved]
-        return info["display"], info, True
+    if not cleaned or cleaned in INVALID_MUNICIPALITY_WORDS or len(cleaned) < 2 or cleaned.isdigit():
+        return None, None, False
 
-    # Accept reasonable multi-letter city names not in our static dictionary
-    if re.fullmatch(r"[a-z][a-z\s-]{1,40}", cleaned):
-        display = " ".join(part.capitalize() for part in cleaned.split())
-        slug = cleaned.replace(" ", "")
-        generic_info = {
-            "display": display,
-            "website": f"https://www.{slug}.nl",
-            "registration_url": f"https://www.{slug}.nl",
-            "housing_url": f"https://www.{slug}.nl",
-            "phone": "your municipality's general phone number (often 14 + area code)",
-        }
-        return display, generic_info, True
+    display, info, valid = _match_single_municipality(cleaned)
+    if valid:
+        return display, info, True
+
+    # Scan 1-3 word n-grams inside short phrases (e.g. "I live in Nijmeegn", "I would like to move to Nijmegen")
+    tokens = cleaned.split()
+    if 2 <= len(tokens) <= 10:
+        for win in range(min(3, len(tokens)), 0, -1):
+            for start in range(0, len(tokens) - win + 1):
+                chunk = " ".join(tokens[start : start + win])
+                display, info, valid = _match_single_municipality(chunk)
+                if valid:
+                    return display, info, True
 
     return None, None, False
+
+
+# ---------------------------------------------------------------------------
+# Duration, Tax Type, and Letter Parsers
+# ---------------------------------------------------------------------------
+
+
+def parse_stay_duration(text: Optional[str]) -> Optional[str]:
+    """Deterministically parse stay duration from natural or misspelled input."""
+    norm = normalise(text)
+    if not norm or is_gibberish(text):
+        return None
+
+    # Explicit comparisons with 4 months
+    if re.search(r"\b(longer|more|over|above|exceed\w*)\b.*\b4\b", norm) or re.search(
+        r"\b(permanen\w*|permannt\w*|forever|indefinit\w*|long\s*term|longterm|settle|relocat\w*)\b", norm
+    ):
+        return "more_than_4_months"
+    if re.search(r"\b(less|under|below|up to|at most|shorter|max|maximum)\b.*\b4\b", norm) or re.search(
+        r"\b(4\s*m\w*\s*or\s*less|short\s*stay|short\s*term|short\s*sty)\b", norm
+    ):
+        return "less_than_4_months"
+
+    # Numeric durations with units (typo-tolerant unit spellings)
+    m_yr = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(?:years?|yers?|yaers?|yrs?)\b", norm)
+    if m_yr:
+        val = float(m_yr.group(1).replace(",", "."))
+        return "more_than_4_months" if val * 12.0 > 4.0 else "less_than_4_months"
+    if re.search(r"\b(?:a|one)\s+(?:year|yr|yer)\b", norm):
+        return "more_than_4_months"
+
+    m_mo = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(?:months?|mnths?|moths?|monts?|mths?|mos?)\b", norm)
+    if m_mo:
+        val = float(m_mo.group(1).replace(",", "."))
+        return "more_than_4_months" if val > 4.0 else "less_than_4_months"
+
+    m_wk = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(?:weeks?|weks?|wks?)\b", norm)
+    if m_wk:
+        val = float(m_wk.group(1).replace(",", "."))
+        return "more_than_4_months" if val > 17.5 else "less_than_4_months"
+
+    m_day = re.search(r"\b(\d+)\s*(?:days?|dys?)\b", norm)
+    if m_day:
+        val = int(m_day.group(1))
+        return "more_than_4_months" if val > 122 else "less_than_4_months"
+
+    # Degree / semester heuristics
+    if re.search(r"\b(master|bachelor|phd|degree|full\s*time|job)\b", norm):
+        return "more_than_4_months"
+
+    return None
+
+
+def infer_tax_type(message: Optional[str]) -> Optional[str]:
+    """Infer local tax type with typo tolerance for Dutch & English tax terms."""
+    norm = normalise(message)
+    if not norm:
+        return None
+    if re.search(r"\b(waste|wste|garbage|trash|afval\w*)\b", norm):
+        return "waste_tax"
+    if re.search(r"\b(sewage|sewge|sewer\w*|riool\w*)\b", norm):
+        return "sewage_tax"
+    if re.search(r"\b(property|proprty|ozb|woz|onroerende\w*)\b", norm):
+        return "property_tax"
+    if re.search(r"\b(water\s*board|water\s*tax|watr\s*tax|waterschap\w*|zuiverings\w*)\b", norm):
+        return "water_tax"
+    if re.search(r"\b(remission|remision|waiver|kwijtscheld\w*|payment\s*plan|betalings\w*|incasso|instalment|installment)\b", norm):
+        return "remission_payment"
+    if re.search(r"\b(municipal\s*tax\w*|gemeent\w*\s*belasting\w*|aanslag\w*|local\s*tax\w*)\b", norm):
+        return "municipal_taxes"
+
+    # Fuzzy check against key Dutch/English tax words
+    tax_lexicon = [
+        ("afvalstoffenheffing", "waste_tax"),
+        ("waste tax", "waste_tax"),
+        ("rioolheffing", "sewage_tax"),
+        ("sewage tax", "sewage_tax"),
+        ("onroerendezaakbelasting", "property_tax"),
+        ("property tax", "property_tax"),
+        ("waterschapsbelasting", "water_tax"),
+        ("water board tax", "water_tax"),
+        ("kwijtschelding", "remission_payment"),
+        ("tax remission", "remission_payment"),
+        ("gemeentelijke belastingen", "municipal_taxes"),
+    ]
+    tokens = norm.split()
+    for win in range(min(3, len(tokens)), 0, -1):
+        for start in range(0, len(tokens) - win + 1):
+            chunk = " ".join(tokens[start : start + win])
+            if len(chunk) < 5:
+                continue
+            for target, ttype in tax_lexicon:
+                if _fuzzy_score(chunk, target) >= 0.80:
+                    return ttype
+    return None
 
 
 def explain_letter(letter: str) -> Optional[str]:
@@ -402,6 +1308,15 @@ def build_tax_answer(
     )
 
     if t_type == "waste_tax":
+        if q_type == "whats_included":
+            return (
+                "Yes, waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property "
+                "tax (OZB) if you own a home—are normally combined into that single annual "
+                "'aanslag gemeentelijke belastingen' from your municipality, so you do not pay "
+                "them separately on top of it. The main local tax that arrives on a separate bill "
+                "is the regional water board tax (waterschapsbelasting), which is sent by your "
+                "water authority (waterschap) instead of the municipality." + city_note
+            )
         if q_type == "same_for_everyone":
             return (
                 "No, waste tax (afvalstoffenheffing) is not the same for everyone. Each "
@@ -430,6 +1345,15 @@ def build_tax_answer(
         )
 
     if t_type == "sewage_tax":
+        if q_type == "whats_included":
+            return (
+                "Yes, waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property "
+                "tax (OZB) if you own a home—are normally combined into that single annual "
+                "'aanslag gemeentelijke belastingen' from your municipality, so you do not pay "
+                "them separately on top of it. The main local tax that arrives on a separate bill "
+                "is the regional water board tax (waterschapsbelasting), which is sent by your "
+                "water authority (waterschap) instead of the municipality." + city_note
+            )
         if q_type == "same_for_everyone":
             return (
                 "No, sewage tax (rioolheffing) varies per municipality. Depending on the city, "
@@ -448,6 +1372,13 @@ def build_tax_answer(
         )
 
     if t_type == "property_tax":
+        if q_type == "whats_included":
+            return (
+                "If you own a home, property tax (OZB) is normally included on the same combined "
+                "annual municipal tax bill ('aanslag gemeentelijke belastingen') as waste tax and "
+                "sewage tax—you do not receive a separate municipal bill for it. Tenants do not "
+                "pay homeowner OZB." + city_note
+            )
         if q_type == "same_for_everyone":
             return (
                 "No, property tax (OZB) is not the same for everyone. Only property owners pay "
@@ -467,6 +1398,14 @@ def build_tax_answer(
         )
 
     if t_type == "water_tax":
+        if q_type == "whats_included":
+            return (
+                "Water board tax (waterschapsbelasting) is normally billed separately from your "
+                "municipal tax bill ('aanslag gemeentelijke belastingen') because it is charged "
+                "by your regional water authority (waterschap), not your municipality. It usually "
+                "combines flood/water management charges and wastewater purification "
+                "(zuiveringsheffing) on one water board assessment."
+            )
         if q_type == "same_for_everyone":
             return (
                 "No, water board tax (waterschapsbelasting) is not the same for everyone. The "
@@ -495,6 +1434,15 @@ def build_tax_answer(
         )
 
     # General municipal taxes
+    if q_type == "whats_included":
+        return (
+            "Yes, waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property "
+            "tax (OZB) if you own a home—are normally combined into that single annual "
+            "'aanslag gemeentelijke belastingen' from your municipality, so you do not pay "
+            "them separately on top of it. The main local tax that arrives on a separate bill "
+            "is the regional water board tax (waterschapsbelasting), which is sent by your "
+            "water authority (waterschap) instead of the municipality." + city_note
+        )
     if q_type == "same_for_everyone":
         return (
             "No, municipal taxes (aanslag gemeentelijke belastingen) are not the same for "
@@ -580,6 +1528,300 @@ def log_unrecognised_term(
         pass
 
 
+# ---------------------------------------------------------------------------
+# Custom Actions — Pattern Handlers (Chitchat & CannotHandle)
+# ---------------------------------------------------------------------------
+
+
+_GRATITUDE_RE = re.compile(
+    r"\b(thanks|thank you|thank|thx|thnx|ty|bedankt|dank je|dankjewel|appreciate|helpful|awesome|great|nice|cheers)\b",
+    re.I,
+)
+_SMALL_TALK_RE = re.compile(
+    r"\b(how are you|how s it going|whats up|what s up|who are you|what are you|your name|"
+    r"are you a bot|are you human|are you ai|funny bot|good bot|nice bot|smart bot|good job|well done)\b",
+    re.I,
+)
+
+
+class ActionHandleChitchat(Action):
+    """Distinguish genuine small talk / gratitude / mid-flow 'why' questions from off-topic & gibberish."""
+
+    def name(self) -> str:
+        return "action_handle_chitchat"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        message = (tracker.latest_message.get("text") or "").strip()
+        norm = normalise(message)
+        tokens = set(norm.split())
+
+        # 1. Mid-flow clarification questions ("Why do you need to know if I'm an EU citizen?")
+        if re.search(r"\bwhy\b", norm) and (
+            tokens
+            & {
+                "need",
+                "ask",
+                "asking",
+                "want",
+                "know",
+                "eu",
+                "eea",
+                "citizen",
+                "country",
+                "nationality",
+                "stay",
+                "month",
+                "months",
+                "city",
+                "municipality",
+                "location",
+                "reason",
+            }
+        ):
+            if tokens & {"eu", "eea", "citizen", "country", "nationality"}:
+                dispatcher.utter_message(
+                    text=(
+                        "I ask because EU/EEA and Swiss citizens do not need a Dutch residence "
+                        "permit, whereas non-EU citizens staying longer than 4 months usually do."
+                    )
+                )
+            elif tokens & {"stay", "month", "months", "long", "duration"}:
+                dispatcher.utter_message(
+                    text=(
+                        "I ask because stays longer than 4 months require resident registration "
+                        "in the BRP, while stays of 4 months or less use the non-residents "
+                        "register (RNI) if you need a BSN."
+                    )
+                )
+            elif tokens & {"city", "municipality", "location"}:
+                dispatcher.utter_message(
+                    text=(
+                        "I ask because local taxes, registration links, and landlord reporting "
+                        "desks depend on your specific Dutch municipality."
+                    )
+                )
+            else:
+                dispatcher.utter_message(
+                    text=(
+                        "I only ask for basic details needed to give you the right Dutch rules "
+                        "and local municipality links—please never share personal details like "
+                        "your name, BSN, or DigiD login."
+                    )
+                )
+            return [SlotSet("rephrase_count", 0)]
+
+        # 2. Gibberish mistakenly routed to chitchat -> run rephrase/referral loop
+        if is_gibberish(message):
+            count = (tracker.get_slot("rephrase_count") or 0) + 1
+            if count > 2:
+                last_muni = tracker.get_slot("last_municipality")
+                phone = tracker.get_slot("municipality_phone")
+                website = tracker.get_slot("municipality_website")
+                if last_muni and phone and website:
+                    dispatcher.utter_message(
+                        text=(
+                            f"I'm sorry, I'm still having trouble understanding. You can contact "
+                            f"the Municipality of {last_muni} ({phone} or {website}), or try "
+                            "asking your question in another way."
+                        )
+                    )
+                else:
+                    dispatcher.utter_message(
+                        text=(
+                            "I'm sorry, I'm still having trouble understanding. For personal "
+                            "help, you can contact your local municipality (for example Nijmegen "
+                            "on 14 024 or nijmegen.nl) or call 1400 for general government "
+                            "information. You can also try asking me in a different way."
+                        )
+                    )
+                return [SlotSet("rephrase_count", 0)]
+            dispatcher.utter_message(text="Sorry, I didn't quite catch that—could you rephrase it?")
+            return [SlotSet("rephrase_count", count)]
+
+        # 3. Genuine gratitude (without off-topic request words)
+        if _GRATITUDE_RE.search(norm) and not (tokens & OFF_TOPIC_KEYWORDS):
+            dispatcher.utter_message(
+                text=(
+                    "You're welcome! I'm here whenever you have a question about official Dutch "
+                    "letters or terms, local taxes, permits and registration, DigiD/moving, "
+                    "or housing issues."
+                )
+            )
+            return [SlotSet("rephrase_count", 0)]
+
+        # 4. Genuine social small talk / bot identity (no trailing '?' to avoid double-questions)
+        if _SMALL_TALK_RE.search(norm) and not (tokens & OFF_TOPIC_KEYWORDS):
+            dispatcher.utter_message(
+                text=(
+                    "I'm SettleNL, an assistant that helps newcomers in the Netherlands with "
+                    "official Dutch letters and terms, local taxes, permits and registration, "
+                    "DigiD/moving, and housing issues."
+                )
+            )
+            return [SlotSet("rephrase_count", 0)]
+
+        # 5. Everything else (e.g. "I would like to order a pizza", "Where can I buy a used bicycle?")
+        dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return [SlotSet("rephrase_count", 0)]
+
+
+_GREET_RE = re.compile(
+    r"^(?:hi|hey|hello|hallo|hoi|yo|howdy|greetings|good\s+(?:morning|afternoon|evening)|"
+    r"hi\s+there|hello\s+there|hey\s+there)\b",
+    re.I,
+)
+
+_GREET_TEXT = (
+    "Hi! I'm SettleNL. I help newcomers to the Netherlands understand official Dutch "
+    "letters and terms, local taxes, permits and municipal registration, DigiD and "
+    "reporting a move, and where to report housing issues. What can I help you with today?"
+)
+
+_CAPABILITIES_TEXT = (
+    "Here is what I can help you with:\n"
+    "1. **Official letters & Dutch terms**: explain terms like 'aanslag gemeentelijke belastingen', 'BRP', or 'kwijtschelding', or read a letter you paste here.\n"
+    "2. **Local taxes**: answer questions about waste tax, sewage tax, property tax (OZB), water board tax, payment plans, and tax remission.\n"
+    "3. **Moving to the Netherlands**: check whether you likely need a residence permit and whether to register in the BRP or RNI.\n"
+    "4. **Reporting a move & DigiD**: check when you need DigiD to report a move and guide you through the steps (without ever asking for your login details).\n"
+    "5. **Housing & landlord issues**: point you to the right municipal reporting desk instead of the police for issues like overcrowding or employer deductions.\n\n"
+    "Which of these would you like help with?"
+)
+
+_GOODBYE_TEXT = (
+    "Alright! Good luck, and feel free to come back anytime if you have another question. Goodbye!"
+)
+
+
+class ActionHandleGreet(Action):
+    """Guard greet_user so off-topic or gibberish messages never get a fake greeting."""
+
+    def name(self) -> str:
+        return "action_handle_greet"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        message = (tracker.latest_message.get("text") or "").strip()
+        norm = normalise(message)
+        if not message or (_GREET_RE.search(norm) and not has_off_topic_override(message)):
+            dispatcher.utter_message(text=_GREET_TEXT)
+            return [SlotSet("rephrase_count", 0)]
+        if is_gibberish(message):
+            count = (tracker.get_slot("rephrase_count") or 0) + 1
+            if count > 2:
+                dispatcher.utter_message(
+                    text=(
+                        "I'm sorry, I'm still having trouble understanding. For personal help, "
+                        "you can contact your local municipality (for example Nijmegen on "
+                        "14 024 or nijmegen.nl) or call 1400 for general government information. "
+                        "You can also try asking me in a different way."
+                    )
+                )
+                return [SlotSet("rephrase_count", 0)]
+            dispatcher.utter_message(text="Sorry, I didn't quite catch that—could you rephrase it?")
+            return [SlotSet("rephrase_count", count)]
+        dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return [SlotSet("rephrase_count", 0)]
+
+
+class ActionHandleCapabilities(Action):
+    """Guard explain_capabilities so off-topic requests receive clear scope guidance."""
+
+    def name(self) -> str:
+        return "action_handle_capabilities"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        message = (tracker.latest_message.get("text") or "").strip()
+        norm = normalise(message)
+        asks_caps = bool(
+            re.search(r"\b(help|can you|what do you|capabilities|topics|features|start|menu|options)\b", norm)
+        )
+        if message and not asks_caps and (has_off_topic_override(message) or is_top_level_off_topic(message)):
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            return [SlotSet("rephrase_count", 0)]
+        dispatcher.utter_message(text=_CAPABILITIES_TEXT)
+        return [SlotSet("rephrase_count", 0)]
+
+
+class ActionHandleGoodbye(Action):
+    """Guard end_conversation so off-topic inputs like 'Yes I would like to order a pizza' don't say Goodbye."""
+
+    def name(self) -> str:
+        return "action_handle_goodbye"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        message = (tracker.latest_message.get("text") or "").strip()
+        if message and (has_off_topic_override(message) or is_clearly_off_topic(message)):
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            return [SlotSet("rephrase_count", 0)]
+        if message and is_gibberish(message):
+            dispatcher.utter_message(text="Sorry, I didn't quite catch that—could you rephrase it?")
+            return []
+        dispatcher.utter_message(text=_GOODBYE_TEXT)
+        return [SlotSet("rephrase_count", 0)]
+
+
+class ActionCheckCancelOffTopic(Action):
+    """Detect when pattern_cancel_flow was triggered by an off-topic message instead of 'no'/'cancel'."""
+
+    def name(self) -> str:
+        return "action_check_cancel_off_topic"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        message = (tracker.latest_message.get("text") or "").strip()
+        is_off = bool(message and (has_off_topic_override(message) or is_clearly_off_topic(message)))
+        return [SlotSet("cancel_was_off_topic", is_off)]
+
+
+class ActionClassifyCannotHandle(Action):
+    """Distinguish coherent out-of-scope requests from gibberish/unclear messages."""
+
+    def name(self) -> str:
+        return "action_classify_cannot_handle"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        message = (tracker.latest_message.get("text") or "").strip()
+        if is_top_level_off_topic(message):
+            return [
+                SlotSet("cannot_handle_out_of_scope", True),
+                SlotSet("rephrase_count", 0),
+            ]
+        return [SlotSet("cannot_handle_out_of_scope", False)]
+
+
+# ---------------------------------------------------------------------------
+# Custom Actions — Term Lookup & Letter Explanation
+# ---------------------------------------------------------------------------
+
+
 class ActionLookupTerm(Action):
     """Look up Dutch official term(s) using alias, compound, and fuzzy matching."""
 
@@ -647,6 +1889,22 @@ class ActionLookupTerm(Action):
                 SlotSet("term_known", False),
                 SlotSet("suggested_term", key),
                 SlotSet("confirm_suggestion", None),
+                SlotSet("boolean_attempts", 0),
+            ]
+
+        # Coherent multi-word off-topic request (e.g. "I would like to order a pizza")
+        # gets clear scope guidance instead of logging as a missing Dutch term.
+        if is_clearly_off_topic(term_value):
+            attempts = (tracker.get_slot("term_attempts") or 0) + 1
+            if attempts <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            return events + [
+                SlotSet("term_known", False),
+                SlotSet("suggested_term", None),
+                SlotSet("confirm_suggestion", None),
+                SlotSet("term_attempts", attempts),
+                SlotSet("term_retry", False),
+                SlotSet("term", None),
             ]
 
         log_unrecognised_term(term_value, message)
@@ -673,12 +1931,41 @@ class ActionConfirmSuggestedTerm(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
-        confirmed = bool(tracker.get_slot("confirm_suggestion"))
+        latest = (tracker.latest_message.get("text") or "").strip()
         suggested = tracker.get_slot("suggested_term")
 
+        # Guard against off-topic/gibberish replies being silently misread as "No"
+        if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
+            b_attempts = (tracker.get_slot("boolean_attempts") or 0) + 1
+            if b_attempts <= 2:
+                if is_clearly_off_topic(latest):
+                    dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+                else:
+                    dispatcher.utter_message(text="Sorry, I didn't catch a yes or no answer.")
+                return [
+                    SlotSet("boolean_reply_valid", False),
+                    SlotSet("boolean_attempts", b_attempts),
+                    SlotSet("confirm_suggestion", None),
+                ]
+            # Exceeded retries -> exit suggestion cleanly to ask_term/referral
+            attempts = (tracker.get_slot("term_attempts") or 0) + 1
+            return [
+                SlotSet("boolean_reply_valid", True),
+                SlotSet("boolean_attempts", 0),
+                SlotSet("term_known", False),
+                SlotSet("suggested_term", None),
+                SlotSet("confirm_suggestion", None),
+                SlotSet("term_attempts", attempts),
+                SlotSet("term_retry", True),
+                SlotSet("term", None),
+            ]
+
+        confirmed = bool(tracker.get_slot("confirm_suggestion"))
         if confirmed and suggested and suggested in GLOSSARY:
             entry = GLOSSARY[suggested]
             events = [
+                SlotSet("boolean_reply_valid", True),
+                SlotSet("boolean_attempts", 0),
                 SlotSet("term", suggested),
                 SlotSet("last_term", suggested),
                 SlotSet("term_known", True),
@@ -693,6 +1980,8 @@ class ActionConfirmSuggestedTerm(Action):
 
         attempts = (tracker.get_slot("term_attempts") or 0) + 1
         return [
+            SlotSet("boolean_reply_valid", True),
+            SlotSet("boolean_attempts", 0),
             SlotSet("term_known", False),
             SlotSet("suggested_term", None),
             SlotSet("confirm_suggestion", None),
@@ -754,28 +2043,125 @@ class ActionExplainLetter(Action):
 
         explanation = explain_letter(letter)
         if explanation is None:
-            dispatcher.utter_message(
-                text=(
-                    "I'm sorry, I could not recognise any official terms in that text, so I "
-                    "cannot explain it reliably. You can contact the organisation that sent "
-                    "the letter—their phone number is normally printed at the top or bottom."
+            if is_clearly_off_topic(letter) and len(letter) < 120:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            else:
+                dispatcher.utter_message(
+                    text=(
+                        "I'm sorry, I could not recognise any official terms in that text, so I "
+                        "cannot explain it reliably. You can contact the organisation that sent "
+                        "the letter—their phone number is normally printed at the top or bottom."
+                    )
                 )
-            )
         else:
             dispatcher.utter_message(text=explanation)
         return events
 
 
+# ---------------------------------------------------------------------------
+# Custom Actions — Local Tax Q&A
+# ---------------------------------------------------------------------------
+
+
 def infer_tax_question_type(message: str) -> str:
     """Infer what the user is asking about a tax when the LLM omits tax_question_type."""
     norm = normalise(message)
-    if re.search(r"\b(same|everyone|everybody|equal|fair|differ|depend|how much|calculate|rate)\b", norm):
+    if re.search(
+        r"\b(separate|separately|on top of|included|include|includes|including|part of|"
+        r"combined|already in|extra bill|additional|together|all in one|cover|covered|covers)\b",
+        norm,
+    ):
+        return "whats_included"
+    if re.search(r"\b(same|smame|everyone|evryone|everybody|equal|fair|differ|depend|how much|calculate|rate)\b", norm):
         return "same_for_everyone"
-    if re.search(r"\b(who pays|tenant|landlord|owner|renter|homeowner)\b", norm):
+    if re.search(r"\b(who pays|tenant|tennt|landlord|landlrd|owner|renter|homeowner)\b", norm):
         return "who_pays"
-    if re.search(r"\b(how to pay|pay|remission|waiver|kwijtschelding|instalment|installment|incasso|plan|reduce|afford)\b", norm):
+    if re.search(
+        r"\b(how to pay|how do i pay|how can i pay|pay in|pay monthly|pay at once|"
+        r"remission|remision|waiver|kwijtscheld\w*|instalment\w*|installment\w*|"
+        r"incasso|direct debit|payment plan|betalings\w*|reduce|afford|cannot pay|cant pay|struggle to pay)\b",
+        norm,
+    ):
         return "how_to_pay_or_reduce"
     return "what_is_it"
+
+
+class ActionValidateTaxType(Action):
+    """Validate and typo-correct local tax type; reject off-topic/gibberish inputs."""
+
+    def name(self) -> str:
+        return "action_validate_tax_type"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        slot_val = tracker.get_slot("tax_type")
+
+        inferred = infer_tax_type(latest)
+        if inferred:
+            return [
+                SlotSet("tax_type", inferred),
+                SlotSet("tax_valid", True),
+                SlotSet("tax_attempts", 0),
+            ]
+
+        if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
+            attempts = (tracker.get_slot("tax_attempts") or 0) + 1
+            if is_clearly_off_topic(latest) and attempts <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            return [
+                SlotSet("tax_type", None),
+                SlotSet("tax_valid", False),
+                SlotSet("tax_attempts", attempts),
+            ]
+
+        if slot_val:
+            return [
+                SlotSet("tax_valid", True),
+                SlotSet("tax_attempts", 0),
+            ]
+
+        attempts = (tracker.get_slot("tax_attempts") or 0) + 1
+        return [
+            SlotSet("tax_type", None),
+            SlotSet("tax_valid", False),
+            SlotSet("tax_attempts", attempts),
+        ]
+
+
+class ActionValidateTaxFollowup(Action):
+    """Reject off-topic or gibberish replies on the tax follow-up prompt."""
+
+    def name(self) -> str:
+        return "action_validate_tax_followup"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
+            attempts = (tracker.get_slot("tax_followup_attempts") or 0) + 1
+            if attempts <= 2:
+                if is_clearly_off_topic(latest):
+                    dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+                else:
+                    dispatcher.utter_message(text="Sorry, I didn't catch that.")
+            return [
+                SlotSet("tax_followup", None),
+                SlotSet("tax_followup_valid", False),
+                SlotSet("tax_followup_attempts", attempts),
+            ]
+        return [
+            SlotSet("tax_followup_valid", True),
+            SlotSet("tax_followup_attempts", 0),
+        ]
 
 
 class ActionAnswerTaxQuestion(Action):
@@ -790,8 +2176,8 @@ class ActionAnswerTaxQuestion(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
-        tax_type = tracker.get_slot("tax_type")
         latest_msg = tracker.latest_message.get("text") or ""
+        tax_type = tracker.get_slot("tax_type") or infer_tax_type(latest_msg)
         inferred = infer_tax_question_type(latest_msg)
         # Prefer the current message's intent unless it is generic and a slot was set
         slot_q = tracker.get_slot("tax_question_type")
@@ -803,11 +2189,12 @@ class ActionAnswerTaxQuestion(Action):
             SlotSet("tax_question_type", None),
             SlotSet("tax_answer_text", answer),
             SlotSet("tax_details_given", False),
+            SlotSet("tax_followup_attempts", 0),
         ]
 
 
 class ActionGiveTaxDetails(Action):
-    """Provide deeper details for the currently discussed tax."""
+    """Provide deeper details for the currently discussed tax, or answer a specific follow-up directly."""
 
     def name(self) -> str:
         return "action_give_tax_details"
@@ -818,8 +2205,22 @@ class ActionGiveTaxDetails(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
+        latest_msg = (tracker.latest_message.get("text") or "").strip()
+        tax_type = tracker.get_slot("tax_type")
+        municipality = tracker.get_slot("municipality") or tracker.get_slot("last_municipality")
+
+        # If the user asked a specific clarifying question (e.g. "are those included or not?")
+        # while the LLM routed it to more_info, answer that specific question directly.
+        if latest_msg:
+            specific_q = infer_tax_question_type(latest_msg)
+            if specific_q in {"whats_included", "same_for_everyone", "who_pays", "how_to_pay_or_reduce"}:
+                specific_ans = build_tax_answer(tax_type, specific_q, municipality=municipality)
+                return [
+                    SlotSet("tax_answer_text", specific_ans),
+                    SlotSet("tax_followup_attempts", 0),
+                ]
+
         if tracker.get_slot("tax_details_given"):
-            municipality = tracker.get_slot("municipality") or tracker.get_slot("last_municipality")
             contact = (
                 f"the Municipality of {municipality}"
                 if municipality
@@ -829,22 +2230,148 @@ class ActionGiveTaxDetails(Action):
                 f"That is all the general information I have on this tax. For questions about "
                 f"your personal bill, please contact {contact}."
             )
-            return [SlotSet("tax_answer_text", no_more)]
+            return [SlotSet("tax_answer_text", no_more), SlotSet("tax_followup_attempts", 0)]
 
-        details = build_tax_details(tracker.get_slot("tax_type"))
+        details = build_tax_details(tax_type)
         return [
             SlotSet("tax_answer_text", details),
             SlotSet("tax_details_given", True),
+            SlotSet("tax_followup_attempts", 0),
         ]
 
 
-EU_EEA_COUNTRIES = {
-    "austria", "belgium", "bulgaria", "croatia", "cyprus", "czechia", "czech republic",
-    "denmark", "estonia", "finland", "france", "germany", "greece", "hungary",
-    "iceland", "ireland", "italy", "latvia", "liechtenstein", "lithuania",
-    "luxembourg", "malta", "netherlands", "norway", "poland", "portugal",
-    "romania", "slovakia", "slovenia", "spain", "sweden", "switzerland",
-}
+# ---------------------------------------------------------------------------
+# Custom Actions — Permits & Registration (EU / Nationality / Duration / City)
+# ---------------------------------------------------------------------------
+
+
+class ActionValidateCitizenship(Action):
+    """Validate EU/EEA citizenship response, supporting yes/no and misspelled countries."""
+
+    def name(self) -> str:
+        return "action_validate_citizenship"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        raw = tracker.get_slot("citizenship_answer")
+        if not raw:
+            raw = tracker.latest_message.get("text") or ""
+
+        kind, is_eu, canonical, _ = parse_citizenship_input(raw)
+
+        if kind == "country" and canonical is not None and is_eu is not None:
+            if canonical == "Switzerland":
+                note = "Got it—Switzerland is covered by the same EU/EEA free-movement rules."
+            elif is_eu:
+                note = f"Got it—{canonical} is an EU/EEA country."
+            else:
+                note = f"Got it—{canonical} is a non-EU/EEA country."
+            dispatcher.utter_message(text=note)
+            return [
+                SlotSet("eu_citizen", is_eu),
+                SlotSet("nationality", canonical),
+                SlotSet("citizenship_valid", True),
+                SlotSet("nationality_valid", True),
+                SlotSet("citizenship_attempts", 0),
+                SlotSet("nationality_attempts", 0),
+            ]
+
+        if kind == "bool" and is_eu is not None:
+            return [
+                SlotSet("eu_citizen", is_eu),
+                SlotSet("citizenship_valid", True),
+                SlotSet("nationality_valid", False),
+                SlotSet("citizenship_attempts", 0),
+            ]
+
+        attempts = (tracker.get_slot("citizenship_attempts") or 0) + 1
+        if is_clearly_off_topic(raw) and attempts <= 2:
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return [
+            SlotSet("citizenship_answer", None),
+            SlotSet("citizenship_valid", False),
+            SlotSet("nationality_valid", False),
+            SlotSet("citizenship_attempts", attempts),
+        ]
+
+
+class ActionValidateNationality(Action):
+    """Validate and typo-correct country of citizenship, and sync EU/EEA status."""
+
+    def name(self) -> str:
+        return "action_validate_nationality"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        raw = tracker.get_slot("nationality")
+        if not raw:
+            raw = tracker.latest_message.get("text") or ""
+
+        canonical, is_eu, _ = resolve_country(raw)
+        if canonical is not None and is_eu is not None:
+            return [
+                SlotSet("nationality", canonical),
+                SlotSet("eu_citizen", is_eu),
+                SlotSet("nationality_valid", True),
+                SlotSet("nationality_attempts", 0),
+            ]
+
+        attempts = (tracker.get_slot("nationality_attempts") or 0) + 1
+        if is_clearly_off_topic(raw) and attempts <= 2:
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return [
+            SlotSet("nationality", None),
+            SlotSet("nationality_valid", False),
+            SlotSet("nationality_attempts", attempts),
+        ]
+
+
+class ActionValidateStayDuration(Action):
+    """Validate stay duration and guard against LLM hallucinations on off-topic inputs."""
+
+    def name(self) -> str:
+        return "action_validate_stay_duration"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        slot_val = tracker.get_slot("stay_duration")
+
+        parsed = parse_stay_duration(latest)
+        if parsed:
+            return [
+                SlotSet("stay_duration", parsed),
+                SlotSet("stay_duration_valid", True),
+                SlotSet("duration_attempts", 0),
+            ]
+
+        if not latest or has_conversational_reply_signal(latest):
+            if slot_val in {"more_than_4_months", "less_than_4_months"}:
+                return [
+                    SlotSet("stay_duration_valid", True),
+                    SlotSet("duration_attempts", 0),
+                ]
+
+        attempts = (tracker.get_slot("duration_attempts") or 0) + 1
+        if is_clearly_off_topic(latest) and attempts <= 2:
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return [
+            SlotSet("stay_duration", None),
+            SlotSet("stay_duration_valid", False),
+            SlotSet("duration_attempts", attempts),
+        ]
 
 
 class ActionEvaluatePermitRegistration(Action):
@@ -863,9 +2390,21 @@ class ActionEvaluatePermitRegistration(Action):
         stay_duration = tracker.get_slot("stay_duration") or "more_than_4_months"
         nationality = tracker.get_slot("nationality")
         events: List[Dict[str, Any]] = []
-        if nationality and normalise(nationality) in EU_EEA_COUNTRIES and not eu_citizen:
-            eu_citizen = True
-            events.append(SlotSet("eu_citizen", True))
+
+        # Safety net: normalize misspelled nationalities and sync EU/EEA status even on direct calls
+        if nationality:
+            canon, resolved_eu, _ = resolve_country(nationality)
+            if canon is not None and resolved_eu is not None:
+                if canon != nationality:
+                    nationality = canon
+                    events.append(SlotSet("nationality", canon))
+                if resolved_eu != eu_citizen:
+                    eu_citizen = resolved_eu
+                    events.append(SlotSet("eu_citizen", resolved_eu))
+            elif normalise(nationality) in EU_EEA_COUNTRIES and not eu_citizen:
+                eu_citizen = True
+                events.append(SlotSet("eu_citizen", True))
+
         nat_prefix = f"As a citizen of {nationality}, " if nationality else ""
 
         if eu_citizen and stay_duration == "more_than_4_months":
@@ -941,6 +2480,8 @@ class ActionLookupMunicipalityInfo(Action):
 
         if not valid or not display or not info:
             attempts = (tracker.get_slot("municipality_attempts") or 0) + 1
+            if is_clearly_off_topic(raw) and attempts <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
             return [
                 SlotSet("municipality", None),
                 SlotSet("municipality_valid", False),
@@ -955,6 +2496,259 @@ class ActionLookupMunicipalityInfo(Action):
             SlotSet("municipality_housing_url", info["housing_url"]),
             SlotSet("municipality_phone", info["phone"]),
             SlotSet("municipality_attempts", 0),
+        ]
+
+
+# ---------------------------------------------------------------------------
+# Custom Actions — Moving & DigiD
+# ---------------------------------------------------------------------------
+
+
+_ORIGIN_ABROAD_PHRASES = {
+    "abroad",
+    "outside the netherlands",
+    "outside netherlands",
+    "outside nl",
+    "another country",
+    "foreign country",
+    "overseas",
+}
+
+
+class ActionExtractMoveContext(Action):
+    """Pre-fill origin/destination from the opening message when clearly stated (e.g. 'from India')."""
+
+    def name(self) -> str:
+        return "action_extract_move_context"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        norm = normalise(latest)
+        events: List[Dict[str, Any]] = []
+        if not norm:
+            return events
+
+        if not tracker.get_slot("origin_city"):
+            m_from = re.search(r"\bfrom\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:to|and|for|in|into|who|but|because)\b|$)", norm)
+            if m_from:
+                cand = m_from.group(1).strip()
+                muni_disp, _, muni_valid = normalize_municipality(cand)
+                if muni_valid and muni_disp:
+                    events.extend([
+                        SlotSet("origin_city", muni_disp),
+                        SlotSet("origin_valid", True),
+                    ])
+                else:
+                    canon_c, _, _ = resolve_country(cand)
+                    if canon_c:
+                        events.extend([
+                            SlotSet("origin_city", canon_c),
+                            SlotSet("origin_valid", True),
+                        ])
+
+        if not tracker.get_slot("destination_city"):
+            m_to = re.search(r"\bto\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:for|from|and|in|because|soon)\b|$)", norm)
+            if m_to:
+                cand_to = m_to.group(1).strip()
+                muni_disp, info, muni_valid = normalize_municipality(cand_to)
+                if muni_valid and muni_disp and info:
+                    events.extend([
+                        SlotSet("destination_city", muni_disp),
+                        SlotSet("municipality", muni_disp),
+                        SlotSet("last_municipality", muni_disp),
+                        SlotSet("municipality_valid", True),
+                        SlotSet("municipality_website", info["registration_url"]),
+                        SlotSet("municipality_housing_url", info["housing_url"]),
+                        SlotSet("municipality_phone", info["phone"]),
+                    ])
+
+        return events
+
+
+class ActionValidateOriginCity(Action):
+    """Validate origin city/country for reporting a move; reject off-topic/gibberish."""
+
+    def name(self) -> str:
+        return "action_validate_origin_city"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        raw = tracker.get_slot("origin_city")
+        norm = normalise(raw)
+
+        if not norm or is_gibberish(raw):
+            attempts = (tracker.get_slot("origin_attempts") or 0) + 1
+            return [
+                SlotSet("origin_city", None),
+                SlotSet("origin_valid", False),
+                SlotSet("origin_attempts", attempts),
+            ]
+
+        if norm in _ORIGIN_ABROAD_PHRASES:
+            return [
+                SlotSet("origin_city", "abroad"),
+                SlotSet("origin_valid", True),
+                SlotSet("origin_attempts", 0),
+            ]
+
+        muni_disp, _, muni_valid = normalize_municipality(raw)
+        if muni_valid and muni_disp:
+            return [
+                SlotSet("origin_city", muni_disp),
+                SlotSet("origin_valid", True),
+                SlotSet("origin_attempts", 0),
+            ]
+
+        canon_country, _, _ = resolve_country(raw)
+        if canon_country:
+            return [
+                SlotSet("origin_city", canon_country),
+                SlotSet("origin_valid", True),
+                SlotSet("origin_attempts", 0),
+            ]
+
+        # Accept plausible short foreign city names (1-3 words, no sentence/off-topic verbs)
+        cleaned = re.sub(r"^(?:from|in|city of)\s+", "", norm).strip()
+        tokens = cleaned.split()
+        if (
+            1 <= len(tokens) <= 3
+            and re.fullmatch(r"[a-z][a-z\s-]{1,35}", cleaned)
+            and not (set(tokens) & (OFF_TOPIC_KEYWORDS | ORIGIN_CITY_REJECT_VERBS))
+            and cleaned not in COUNTRY_STOPLIST
+            and cleaned not in INVALID_MUNICIPALITY_WORDS
+        ):
+            display = " ".join(part.capitalize() for part in tokens)
+            return [
+                SlotSet("origin_city", display),
+                SlotSet("origin_valid", True),
+                SlotSet("origin_attempts", 0),
+            ]
+
+        attempts = (tracker.get_slot("origin_attempts") or 0) + 1
+        if is_clearly_off_topic(raw) and attempts <= 2:
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return [
+            SlotSet("origin_city", None),
+            SlotSet("origin_valid", False),
+            SlotSet("origin_attempts", attempts),
+        ]
+
+
+class ActionValidateDestinationCity(Action):
+    """Validate destination Dutch municipality immediately upon collection."""
+
+    def name(self) -> str:
+        return "action_validate_destination_city"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        raw = tracker.get_slot("destination_city")
+        display, info, valid = normalize_municipality(raw)
+        if not valid or not display or not info:
+            attempts = (tracker.get_slot("municipality_attempts") or 0) + 1
+            if is_clearly_off_topic(raw) and attempts <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            return [
+                SlotSet("destination_city", None),
+                SlotSet("municipality_valid", False),
+                SlotSet("municipality_attempts", attempts),
+            ]
+
+        return [
+            SlotSet("destination_city", display),
+            SlotSet("municipality", display),
+            SlotSet("last_municipality", display),
+            SlotSet("municipality_valid", True),
+            SlotSet("municipality_website", info["registration_url"]),
+            SlotSet("municipality_housing_url", info["housing_url"]),
+            SlotSet("municipality_phone", info["phone"]),
+            SlotSet("municipality_attempts", 0),
+        ]
+
+
+_MOVE_REASON_RE = re.compile(
+    r"\b(work|job|employ\w*|career|study|studying|student|university|uni|college|school|"
+    r"master\w*|bachelor\w*|phd|research|internship|family|partner|spouse|marriage|love|"
+    r"personal|housing|home|house|apartment|room|rent|cheaper|closer|commute|retire\w*|relocat\w*)\b",
+    re.I,
+)
+
+
+class ActionValidateMoveReason(Action):
+    """Validate and normalize move reason; reject off-topic/gibberish replies."""
+
+    def name(self) -> str:
+        return "action_validate_move_reason"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        raw = tracker.get_slot("move_reason")
+        norm = normalise(raw)
+
+        if not norm or is_gibberish(raw):
+            attempts = (tracker.get_slot("move_reason_attempts") or 0) + 1
+            return [
+                SlotSet("move_reason", None),
+                SlotSet("move_reason_valid", False),
+                SlotSet("move_reason_attempts", attempts),
+            ]
+
+        tokens = norm.split()
+        if _MOVE_REASON_RE.search(norm) and not (set(tokens) & OFF_TOPIC_KEYWORDS):
+            normalized_reason = raw
+            if len(tokens) > 4:
+                if re.search(r"\b(work|job|employ\w*|career)\b", norm):
+                    normalized_reason = "work"
+                elif re.search(r"\b(internship)\b", norm):
+                    normalized_reason = "an internship"
+                elif re.search(r"\b(research)\b", norm):
+                    normalized_reason = "research"
+                elif re.search(r"\b(study|studying|student|university|uni|college|master\w*|bachelor\w*|phd)\b", norm):
+                    normalized_reason = "study"
+                elif re.search(r"\b(family|partner|spouse|marriage|love)\b", norm):
+                    normalized_reason = "family"
+                else:
+                    normalized_reason = "personal reasons"
+            return [
+                SlotSet("move_reason", normalized_reason),
+                SlotSet("move_reason_valid", True),
+                SlotSet("move_reason_attempts", 0),
+            ]
+
+        if (
+            len(tokens) <= 5
+            and not is_clearly_off_topic(raw)
+            and not (set(tokens) & OFF_TOPIC_KEYWORDS)
+        ):
+            return [
+                SlotSet("move_reason_valid", True),
+                SlotSet("move_reason_attempts", 0),
+            ]
+
+        attempts = (tracker.get_slot("move_reason_attempts") or 0) + 1
+        if is_clearly_off_topic(raw) and attempts <= 2:
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return [
+            SlotSet("move_reason", None),
+            SlotSet("move_reason_valid", False),
+            SlotSet("move_reason_attempts", attempts),
         ]
 
 
@@ -978,6 +2772,8 @@ class ActionEvaluateDigidMove(Action):
         display, info, valid = normalize_municipality(destination)
         if not valid or not display or not info:
             attempts = (tracker.get_slot("municipality_attempts") or 0) + 1
+            if is_clearly_off_topic(destination) and attempts <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
             return [
                 SlotSet("destination_city", None),
                 SlotSet("municipality_valid", False),
@@ -985,11 +2781,43 @@ class ActionEvaluateDigidMove(Action):
             ]
 
         place_text = f" to {display}"
-        if origin:
+        if origin and not is_clearly_off_topic(origin) and not is_gibberish(origin):
             place_text = f" from {origin} to {display}"
-        reason_text = f" for {reason}" if reason else ""
 
-        if stay_duration == "less_than_4_months":
+        reason_text = ""
+        if reason and not is_clearly_off_topic(reason) and not is_gibberish(reason):
+            if not (set(normalise(reason).split()) & OFF_TOPIC_KEYWORDS):
+                reason_text = f" for {reason}"
+
+        origin_norm = normalise(origin)
+        origin_is_dutch = bool(origin_norm and normalize_municipality(origin)[2])
+        origin_country, _, _ = resolve_country(origin) if origin_norm else (None, None, "none")
+        origin_is_abroad = bool(
+            origin_norm
+            and not origin_is_dutch
+            and (
+                origin_norm in _ORIGIN_ABROAD_PHRASES
+                or (origin_country is not None and origin_country != "Netherlands")
+            )
+        )
+
+        if origin_is_abroad and stay_duration == "less_than_4_months":
+            msg = (
+                f"Since you are arriving{place_text}{reason_text} from abroad for 4 months or "
+                "less, you do not need DigiD beforehand and do not register as a resident in the "
+                "BRP. If you need a BSN, you register once in person at an RNI municipality; "
+                "afterwards you can apply for DigiD if needed."
+            )
+        elif origin_is_abroad:
+            msg = (
+                f"No—since you are moving{place_text}{reason_text} from abroad, you cannot use "
+                "DigiD yet for your first registration. Instead, you first need to book an "
+                f"in-person appointment at {display}'s city hall to register in the BRP (within "
+                "5 days of arrival) and receive your BSN. Once you have your BSN and Dutch "
+                "address, you can apply for DigiD at digid.nl to handle Dutch government "
+                "services online."
+            )
+        elif stay_duration == "less_than_4_months":
             msg = (
                 f"If you are staying{place_text}{reason_text} for 4 months or less, you normally "
                 "do not register a residential move in the BRP. If you need a BSN, you register "
@@ -1010,11 +2838,71 @@ class ActionEvaluateDigidMove(Action):
             SlotSet("municipality", display),
             SlotSet("last_municipality", display),
             SlotSet("destination_city", display),
+            SlotSet("moving_from_abroad", origin_is_abroad),
             SlotSet("municipality_valid", True),
             SlotSet("municipality_website", info["registration_url"]),
             SlotSet("municipality_housing_url", info["housing_url"]),
             SlotSet("municipality_phone", info["phone"]),
             SlotSet("municipality_attempts", 0),
+        ]
+
+
+# ---------------------------------------------------------------------------
+# Custom Actions — Housing Issues
+# ---------------------------------------------------------------------------
+
+
+_HOUSING_CUE_RE = re.compile(
+    r"\b(landlord|tenant|rent|rental|room|house|housing|apartment|flat|home|deposit|borg|"
+    r"mould|mold|leak|heating|repair|maintenance|overcrowd\w*|crowd\w*|deduct\w*|wage|salary|"
+    r"employer|agency|intimidat\w*|threat\w*|harass\w*|evict\w*|contract|service\s*cost\w*|"
+    r"unsafe|dirty|noise|illegal|scam|police|living|condition\w*|key|keys|lock)\b",
+    re.I,
+)
+
+
+class ActionValidateHousingIssue(Action):
+    """Validate housing issue description; reject off-topic/gibberish inputs."""
+
+    def name(self) -> str:
+        return "action_validate_housing_issue"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        raw = tracker.get_slot("housing_issue_type")
+        norm = normalise(raw)
+
+        if not norm or is_gibberish(raw):
+            attempts = (tracker.get_slot("housing_issue_attempts") or 0) + 1
+            return [
+                SlotSet("housing_issue_type", None),
+                SlotSet("housing_issue_valid", False),
+                SlotSet("housing_issue_attempts", attempts),
+            ]
+
+        if _HOUSING_CUE_RE.search(norm):
+            return [
+                SlotSet("housing_issue_valid", True),
+                SlotSet("housing_issue_attempts", 0),
+            ]
+
+        if is_clearly_off_topic(raw) or (set(norm.split()) & OFF_TOPIC_KEYWORDS):
+            attempts = (tracker.get_slot("housing_issue_attempts") or 0) + 1
+            if attempts <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            return [
+                SlotSet("housing_issue_type", None),
+                SlotSet("housing_issue_valid", False),
+                SlotSet("housing_issue_attempts", attempts),
+            ]
+
+        return [
+            SlotSet("housing_issue_valid", True),
+            SlotSet("housing_issue_attempts", 0),
         ]
 
 
@@ -1033,11 +2921,17 @@ class ActionHandleHousingIssue(Action):
         raw_city = tracker.get_slot("housing_municipality") or tracker.get_slot("municipality")
         display, info, valid = normalize_municipality(raw_city)
         housing_type = tracker.get_slot("housing_type")
-        issue = tracker.get_slot("housing_issue_type") or "this landlord or employer housing issue"
+        raw_issue = tracker.get_slot("housing_issue_type")
+        if raw_issue and _HOUSING_CUE_RE.search(normalise(raw_issue)):
+            issue = raw_issue
+        else:
+            issue = "this landlord or employer housing issue"
         deduction = tracker.get_slot("housing_deduction")
 
         if not valid or not display or not info:
             attempts = (tracker.get_slot("municipality_attempts") or 0) + 1
+            if is_clearly_off_topic(raw_city) and attempts <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
             return [
                 SlotSet("housing_municipality", None),
                 SlotSet("municipality_valid", False),
@@ -1070,6 +2964,41 @@ class ActionHandleHousingIssue(Action):
             SlotSet("municipality_housing_url", info["housing_url"]),
             SlotSet("municipality_phone", info["phone"]),
             SlotSet("municipality_attempts", 0),
+        ]
+
+
+# ---------------------------------------------------------------------------
+# Custom Actions — Shared Guards & Counters
+# ---------------------------------------------------------------------------
+
+
+class ActionValidateBooleanReply(Action):
+    """Conservative guard rejecting clear off-topic/gibberish on yes/no prompts."""
+
+    def name(self) -> str:
+        return "action_validate_boolean_reply"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
+            attempts = (tracker.get_slot("boolean_attempts") or 0) + 1
+            if attempts <= 2:
+                if is_clearly_off_topic(latest):
+                    dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+                else:
+                    dispatcher.utter_message(text="Sorry, I didn't catch a yes or no answer.")
+            return [
+                SlotSet("boolean_reply_valid", False),
+                SlotSet("boolean_attempts", attempts),
+            ]
+        return [
+            SlotSet("boolean_reply_valid", True),
+            SlotSet("boolean_attempts", 0),
         ]
 
 

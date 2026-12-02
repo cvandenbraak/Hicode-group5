@@ -258,16 +258,33 @@ def load_yaml_file(path: Path) -> Any:
 CUSTOM_ACTIONS = {
     action.name(): action
     for action in [
+        act.ActionHandleGreet(),
+        act.ActionHandleCapabilities(),
+        act.ActionHandleGoodbye(),
+        act.ActionCheckCancelOffTopic(),
+        act.ActionHandleChitchat(),
+        act.ActionClassifyCannotHandle(),
         act.ActionLookupTerm(),
         act.ActionConfirmSuggestedTerm(),
         act.ActionCheckLetterInMessage(),
         act.ActionExplainLetter(),
+        act.ActionValidateTaxType(),
+        act.ActionValidateTaxFollowup(),
         act.ActionAnswerTaxQuestion(),
         act.ActionGiveTaxDetails(),
+        act.ActionValidateCitizenship(),
+        act.ActionValidateNationality(),
+        act.ActionValidateStayDuration(),
         act.ActionEvaluatePermitRegistration(),
         act.ActionLookupMunicipalityInfo(),
+        act.ActionExtractMoveContext(),
+        act.ActionValidateOriginCity(),
+        act.ActionValidateDestinationCity(),
+        act.ActionValidateMoveReason(),
         act.ActionEvaluateDigidMove(),
+        act.ActionValidateHousingIssue(),
         act.ActionHandleHousingIssue(),
+        act.ActionValidateBooleanReply(),
         act.ActionCountFailedAttempt(),
     ]
 }

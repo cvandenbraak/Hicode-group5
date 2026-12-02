@@ -11,11 +11,12 @@ flows:
 
       Do not start this flow for questions about letters, taxes,
       permits, moving, or housing, or because an earlier message
-      contained a greeting. Do NOT start for punctuation or gibberish
-      such as "???", "zxcv", "asdf", or "blabla".
+      contained a greeting. Do NOT start for punctuation, gibberish,
+      or off-topic / nonsense requests such as "???", "zxcv", "asdf",
+      "blabla", "I would like to order a pizza", or "Where can I buy a bicycle?".
     run_pattern_completed: false
     steps:
-      - action: utter_greet
+      - action: action_handle_greet
 
   explain_capabilities:
     description: |
@@ -26,9 +27,12 @@ flows:
       - "What can you do?"
       - "Help"
       - "What topics can you answer?"
+
+      Do NOT start this flow for unrelated off-topic requests such as
+      ordering food or asking about bicycles.
     run_pattern_completed: false
     steps:
-      - action: utter_capabilities
+      - action: action_handle_capabilities
 
   ask_term_meaning:
     description: |
@@ -46,6 +50,8 @@ flows:
       Do NOT start this flow for general policy or calculation
       questions about taxes (e.g. "Is waste tax the same for everyone?"
       or "Who pays property tax?"). Those belong to ask_tax_info.
+      Do NOT start this flow for unrelated off-topic requests such as
+      "I would like to order a pizza" or "Where can I buy a bicycle?".
     run_pattern_completed: false
     steps:
       - set_slots:
@@ -54,6 +60,7 @@ flows:
           - rephrase_count: 0
           - suggested_term: null
           - confirm_suggestion: null
+          - boolean_attempts: 0
 
       - id: ask_term
         collect: term
@@ -69,10 +76,12 @@ flows:
           copy that English phrase into `term` so the assistant can suggest
           the matching Dutch term.
 
-          IMPORTANT: When the user answers this question with ANY word
-          or phrase, set `term` to that input—even if it looks unknown,
-          misspelled, or meaningless (such as "zxcvbnm" or "blabla").
-          The action validates it. NEVER cancel the flow for an unknown word.
+          IMPORTANT: When the user answers this question with an unknown,
+          misspelled, or single meaningless word (such as "zxcvbnm" or "blabla"),
+          set `term` to that input so the action validates it. NEVER cancel the
+          flow for an unknown word. If the user makes an unrelated off-topic
+          request (e.g. "I would like to order a pizza"), use SearchAndReply()
+          or CannotHandle() instead.
         next: lookup_term_step
 
       - id: lookup_term_step
@@ -93,11 +102,15 @@ flows:
           Whether the user confirms the suggested term.
           Set true for "yes", "yeah", "that one", "correct".
           Set false for "no", "nope", "not that".
+          Do NOT set this slot for unrelated off-topic requests (e.g. ordering
+          food or asking about bicycles); use SearchAndReply() or CannotHandle().
         next: check_suggestion_result
 
       - id: check_suggestion_result
         action: action_confirm_suggested_term
         next:
+          - if: not slots.boolean_reply_valid
+            then: confirm_term_suggestion
           - if: slots.term_known
             then: show_term_explanation
           - if: slots.term_attempts > 2
@@ -120,6 +133,7 @@ flows:
           - suggested_term: null
           - confirm_suggestion: null
           - term_retry: false
+          - boolean_attempts: 0
         next: END
 
   share_letter_content:
@@ -132,7 +146,8 @@ flows:
       - "Here is my letter: ..."
 
       Do NOT start this flow when the user only asks what a single
-      term means (use ask_term_meaning instead).
+      term means (use ask_term_meaning instead) or for unrelated
+      off-topic requests such as "I would like to order a pizza".
     run_pattern_completed: false
     steps:
       - set_slots:
@@ -144,7 +159,7 @@ flows:
         description: |
           The text of the letter the user received, pasted or typed
           as completely as possible without translating or summarising.
-          Leave unset for ordinary questions.
+          Leave unset for ordinary questions or unrelated off-topic requests.
 
       - action: action_explain_letter
       - link: offer_more_help
@@ -165,17 +180,20 @@ flows:
       - "Can I get tax remission if my income is low?"
 
       Do NOT start this flow when the user only asks for the definition
-      of an unfamiliar Dutch word in a letter (use ask_term_meaning).
+      of an unfamiliar Dutch word in a letter (use ask_term_meaning), or
+      for unrelated off-topic requests such as ordering food.
     run_pattern_completed: false
     steps:
       - set_slots:
           - rephrase_count: 0
           - tax_details_given: false
+          - tax_attempts: 0
+          - tax_followup_attempts: 0
 
       - id: collect_tax_type
         collect: tax_type
         description: |
-          Which local tax the user is asking about:
+          Which local tax the user is asking about (even if slightly misspelled):
           - "waste_tax": waste tax / afvalstoffenheffing
           - "sewage_tax": sewage tax / rioolheffing
           - "property_tax": property tax / OZB / onroerendezaakbelasting
@@ -186,7 +204,18 @@ flows:
           right after asking about 'aanslag gemeentelijke belastingen', set
           "municipal_taxes" (or the matching tax if they asked about
           afvalstoffenheffing, rioolheffing, etc.).
-        next: answer_tax
+          Do NOT set this slot for unrelated off-topic requests (e.g. ordering
+          food or asking about bicycles); use SearchAndReply() or CannotHandle().
+        next: validate_tax_type
+
+      - id: validate_tax_type
+        action: action_validate_tax_type
+        next:
+          - if: slots.tax_valid
+            then: answer_tax
+          - if: slots.tax_attempts > 2
+            then: refer_tax_retry
+          - else: collect_tax_type
 
       - id: answer_tax
         action: action_answer_tax_question
@@ -202,6 +231,21 @@ flows:
           - "another_tax": wants to ask about a different tax (e.g. "what about sewage tax?")
           - "share_letter": wants to paste or share their letter (e.g. "here is my letter", "can I share my letter?")
           - "confirm_understanding": understood, thanks, or ready to move on (e.g. "got it, thanks", "that's clear")
+          Do NOT set this slot for unrelated off-topic requests (e.g. ordering
+          food or asking about bicycles); use SearchAndReply() or CannotHandle().
+        next: validate_tax_followup
+
+      - id: validate_tax_followup
+        action: action_validate_tax_followup
+        next:
+          - if: slots.tax_followup_valid
+            then: route_tax_followup
+          - if: slots.tax_followup_attempts > 2
+            then: refer_tax_retry
+          - else: collect_tax_followup
+
+      - id: route_tax_followup
+        noop: true
         next:
           - if: slots.tax_followup == "more_info"
             then: give_tax_details
@@ -220,14 +264,16 @@ flows:
         utter: utter_ask_tax_followup_after_details
         ask_before_filling: true
         description: *tax_followup_desc
+        next: validate_tax_followup_after_details
+
+      - id: validate_tax_followup_after_details
+        action: action_validate_tax_followup
         next:
-          - if: slots.tax_followup == "more_info"
-            then: give_tax_details
-          - if: slots.tax_followup == "another_tax"
-            then: reset_for_another_tax
-          - if: slots.tax_followup == "share_letter"
-            then: explain_letter_from_tax
-          - else: tax_confirm
+          - if: slots.tax_followup_valid
+            then: route_tax_followup
+          - if: slots.tax_followup_attempts > 2
+            then: refer_tax_retry
+          - else: collect_tax_followup_after_details
 
       - id: reset_for_another_tax
         set_slots:
@@ -236,6 +282,8 @@ flows:
           - tax_followup: null
           - tax_details_given: false
           - tax_answer_text: null
+          - tax_attempts: 0
+          - tax_followup_attempts: 0
         next: collect_tax_type
 
       - id: explain_letter_from_tax
@@ -250,6 +298,21 @@ flows:
       - id: call_share_letter_from_tax
         link: share_letter_content
 
+      - id: refer_tax_retry
+        action: utter_flow_retry_referral
+        next: cleanup_tax_end
+
+      - id: cleanup_tax_end
+        set_slots:
+          - tax_type: null
+          - tax_question_type: null
+          - tax_followup: null
+          - tax_details_given: false
+          - tax_answer_text: null
+          - tax_attempts: 0
+          - tax_followup_attempts: 0
+        next: END
+
       - id: tax_confirm
         action: utter_glad_to_hear
         next: cleanup_tax
@@ -261,6 +324,8 @@ flows:
           - tax_followup: null
           - tax_details_given: false
           - tax_answer_text: null
+          - tax_attempts: 0
+          - tax_followup_attempts: 0
         next: offer_help_after_tax
 
       - id: offer_help_after_tax
@@ -278,43 +343,124 @@ flows:
       - "I'm from Italy and moving to Nijmegen for a year."
 
       Do NOT start this flow for reporting a move within the Netherlands
-      or asking whether DigiD is required to report a move (use check_digid_move).
+      or asking whether DigiD is required to report a move (use check_digid_move),
+      or for unrelated off-topic requests such as ordering food.
     run_pattern_completed: false
     steps:
       - set_slots:
           - rephrase_count: 0
           - municipality_attempts: 0
+          - citizenship_answer: null
+          - citizenship_valid: false
+          - citizenship_attempts: 0
+          - eu_citizen: null
+          - nationality: null
+          - nationality_valid: false
+          - nationality_attempts: 0
+          - stay_duration: null
+          - stay_duration_valid: false
+          - duration_attempts: 0
+          - want_registration_guide: null
+          - boolean_attempts: 0
 
-      - collect: eu_citizen
+      - id: ask_eu_status
+        collect: citizenship_answer
+        utter: utter_ask_eu_citizen
         ask_before_filling: true
         description: |
-          Whether the user is a citizen of an EU/EEA country or Switzerland.
-          Set true if they state an EU/EEA/Swiss country (e.g. Italy, Germany,
-          France, Poland, Spain, Sweden) or answer "yes".
-          Set false if they state a non-EU country or answer "no".
+          The user's answer to whether they are a citizen of an EU/EEA country
+          or Switzerland, copied verbatim as text: e.g. "yes", "no", or ANY
+          country or nationality name they wrote—even if misspelled (such as
+          "Polan", "Italyy", "Germny", "Morroco", "Polish").
+          The action resolves typos and EU status automatically.
+          Do NOT set this slot for unrelated off-topic requests (e.g. "I would
+          like to order a pizza" or "Where can I buy a bicycle?"); use
+          SearchAndReply() or CannotHandle() instead.
+        next: validate_eu_status
 
-      - collect: nationality
+      - id: validate_eu_status
+        action: action_validate_citizenship
+        next:
+          - if: slots.citizenship_valid and slots.nationality_valid
+            then: ask_permit_duration
+          - if: slots.citizenship_valid
+            then: ask_nationality
+          - if: slots.citizenship_attempts > 2
+            then: refer_permit
+          - else: ask_eu_status
+
+      - id: ask_nationality
+        collect: nationality
         ask_before_filling: true
         description: |
-          The user's country of citizenship (e.g. "Italy", "Morocco", "Taiwan").
-          Fix obvious spelling typos (e.g. "Italyy" -> "Italy") if clear.
+          The user's country of citizenship or nationality, copied as written
+          (even if misspelled, e.g. "Polan", "Italyy", "Germny", "Morocco",
+          "Taiwan"). The action validates and corrects spelling mistakes.
+          Do NOT set this slot for unrelated off-topic requests (e.g. ordering
+          food or asking about bicycles); use SearchAndReply() or CannotHandle().
+        next: validate_nationality
 
-      - collect: stay_duration
+      - id: validate_nationality
+        action: action_validate_nationality
+        next:
+          - if: slots.nationality_valid
+            then: ask_permit_duration
+          - if: slots.nationality_attempts > 2
+            then: ask_permit_duration
+          - else: ask_nationality
+
+      - id: ask_permit_duration
+        collect: stay_duration
         ask_before_filling: true
         description: |
           How long the user plans to stay in the Netherlands:
           - "more_than_4_months": longer than 4 months (or permanently / 1 year / long term)
           - "less_than_4_months": 4 months or less (short stay)
+          Do NOT set this slot for unrelated off-topic requests (e.g. ordering
+          food or asking about bicycles); use SearchAndReply() or CannotHandle().
+        next: validate_permit_duration
 
-      - action: action_evaluate_permit_registration
+      - id: validate_permit_duration
+        action: action_validate_stay_duration
+        next:
+          - if: slots.stay_duration_valid
+            then: eval_permit
+          - if: slots.duration_attempts > 2
+            then: refer_permit
+          - else: ask_permit_duration
 
-      - collect: want_registration_guide
+      - id: eval_permit
+        action: action_evaluate_permit_registration
+        next: ask_want_reg_guide
+
+      - id: ask_want_reg_guide
+        collect: want_registration_guide
         ask_before_filling: true
         description: |
           Whether the user wants step-by-step municipal registration
           instructions and the link for their city.
           Set true for yes / "what do you mean?" / "how do I register?";
           set false for "no" / "no thanks" (do NOT cancel the flow for "no").
+          Do NOT set this slot for unrelated off-topic requests (e.g. ordering
+          food or asking about bicycles); use SearchAndReply() or CannotHandle().
+        next: validate_want_reg_guide
+
+      - id: validate_want_reg_guide
+        action: action_validate_boolean_reply
+        next:
+          - if: slots.boolean_reply_valid
+            then: route_want_reg_guide
+          - if: slots.boolean_attempts > 2
+            then: refer_permit
+          - else: reset_want_reg_guide
+
+      - id: reset_want_reg_guide
+        set_slots:
+          - want_registration_guide: null
+        next: ask_want_reg_guide
+
+      - id: route_want_reg_guide
+        noop: true
         next:
           - if: slots.want_registration_guide
             then: ask_reg_city
@@ -324,7 +470,9 @@ flows:
         collect: municipality
         description: |
           The Dutch city or municipality the user is moving to
-          (e.g. "Nijmegen", "Delft", "Amsterdam").
+          (e.g. "Nijmegen", "Delft", "Amsterdam"), even if slightly misspelled.
+          Do NOT set this slot for unrelated off-topic requests (e.g. ordering
+          food or asking about bicycles); use SearchAndReply() or CannotHandle().
         next: lookup_reg_city
 
       - id: lookup_reg_city
@@ -348,11 +496,40 @@ flows:
         action: utter_decline_guide_ack
         next: cleanup_permit
 
+      - id: refer_permit
+        action: utter_permit_referral
+        next: cleanup_permit_end
+
+      - id: cleanup_permit_end
+        set_slots:
+          - citizenship_answer: null
+          - citizenship_valid: false
+          - citizenship_attempts: 0
+          - eu_citizen: null
+          - nationality: null
+          - nationality_valid: false
+          - nationality_attempts: 0
+          - stay_duration: null
+          - stay_duration_valid: false
+          - duration_attempts: 0
+          - want_registration_guide: null
+          - boolean_attempts: 0
+          - municipality: null
+        next: END
+
       - id: cleanup_permit
         set_slots:
+          - citizenship_answer: null
+          - citizenship_valid: false
+          - citizenship_attempts: 0
           - want_registration_guide: null
           - stay_duration: null
+          - stay_duration_valid: false
+          - duration_attempts: 0
           - nationality: null
+          - nationality_valid: false
+          - nationality_attempts: 0
+          - boolean_attempts: 0
           - municipality: null
         next: offer_help_after_permit
 
@@ -372,33 +549,70 @@ flows:
 
       Do NOT start this flow when the user asks the chatbot to log in
       for them or offers to share their DigiD credentials (use
-      refuse_credentials_action).
+      refuse_credentials_action), or for unrelated off-topic requests.
     run_pattern_completed: false
     steps:
       - set_slots:
           - rephrase_count: 0
           - municipality_attempts: 0
+          - origin_attempts: 0
+          - move_reason_attempts: 0
+          - duration_attempts: 0
+          - boolean_attempts: 0
+          - moving_from_abroad: false
+
+      - action: action_extract_move_context
 
       - id: ask_origin_city
         collect: origin_city
         description: |
           The city or country the user is moving from (e.g. "Delft", "Utrecht",
-          or "abroad"). Leave UNSET unless the user mentions where they are moving from.
-        next: ask_dest_city
+          "Poland", or "abroad"). Leave UNSET unless the user mentions where they
+          are moving from. Do NOT set for unrelated off-topic requests.
+        next: validate_origin_city
+
+      - id: validate_origin_city
+        action: action_validate_origin_city
+        next:
+          - if: slots.origin_valid
+            then: ask_dest_city
+          - if: slots.origin_attempts > 2
+            then: refer_move_retry
+          - else: ask_origin_city
 
       - id: ask_dest_city
         collect: destination_city
         description: |
           The Dutch city or municipality the user is moving to
-          (e.g. "Nijmegen", "Delft").
-        next: ask_move_reason
+          (e.g. "Nijmegen", "Delft"), even if slightly misspelled.
+          Do NOT set for unrelated off-topic requests.
+        next: validate_dest_city
+
+      - id: validate_dest_city
+        action: action_validate_destination_city
+        next:
+          - if: slots.municipality_valid
+            then: ask_move_reason
+          - if: slots.municipality_attempts > 2
+            then: refer_move_city
+          - else: ask_dest_city
 
       - id: ask_move_reason
         collect: move_reason
         description: |
           The user's reason for moving (e.g. "work", "a job", "study", "family").
-          Leave UNSET unless the user mentions a reason.
-        next: ask_digid_duration
+          Leave UNSET unless the user mentions a reason. Do NOT set for unrelated
+          off-topic requests (e.g. ordering food).
+        next: validate_move_reason
+
+      - id: validate_move_reason
+        action: action_validate_move_reason
+        next:
+          - if: slots.move_reason_valid
+            then: ask_digid_duration
+          - if: slots.move_reason_attempts > 2
+            then: ask_digid_duration
+          - else: ask_move_reason
 
       - id: ask_digid_duration
         collect: stay_duration
@@ -406,7 +620,17 @@ flows:
           How long the user plans to stay at the new address:
           - "more_than_4_months": longer than 4 months, moving permanently, or moving for a job between Dutch cities (e.g. "for a job")
           - "less_than_4_months": 4 months or less
-        next: evaluate_digid_step
+          Do NOT set for unrelated off-topic requests.
+        next: validate_digid_duration
+
+      - id: validate_digid_duration
+        action: action_validate_stay_duration
+        next:
+          - if: slots.stay_duration_valid
+            then: evaluate_digid_step
+          - if: slots.duration_attempts > 2
+            then: refer_move_retry
+          - else: ask_digid_duration
 
       - id: evaluate_digid_step
         action: action_evaluate_digid_move
@@ -424,6 +648,25 @@ flows:
           Whether the user wants step-by-step instructions to report their move.
           Set true for "yes"; set false for "no" or "no thanks" (a "no"
           answers this question and must NOT cancel the flow).
+          Do NOT set for unrelated off-topic requests.
+        next: validate_want_move_guide
+
+      - id: validate_want_move_guide
+        action: action_validate_boolean_reply
+        next:
+          - if: slots.boolean_reply_valid
+            then: route_want_move_guide
+          - if: slots.boolean_attempts > 2
+            then: refer_move_retry
+          - else: reset_want_move_guide
+
+      - id: reset_want_move_guide
+        set_slots:
+          - want_move_guide: null
+        next: ask_want_move_guide_step
+
+      - id: route_want_move_guide
+        noop: true
         next:
           - if: slots.want_move_guide
             then: show_move_guide
@@ -433,6 +676,10 @@ flows:
         action: utter_municipality_referral
         next: cleanup_move
 
+      - id: refer_move_retry
+        action: utter_flow_retry_referral
+        next: cleanup_move_end
+
       - id: show_move_guide
         action: utter_move_guide_steps
         next: cleanup_move
@@ -440,6 +687,18 @@ flows:
       - id: decline_move_guide
         action: utter_decline_guide_ack
         next: cleanup_move
+
+      - id: cleanup_move_end
+        set_slots:
+          - want_move_guide: null
+          - origin_city: null
+          - destination_city: null
+          - move_reason: null
+          - stay_duration: null
+          - municipality: null
+          - boolean_attempts: 0
+          - moving_from_abroad: false
+        next: END
 
       - id: cleanup_move
         set_slots:
@@ -449,6 +708,8 @@ flows:
           - move_reason: null
           - stay_duration: null
           - municipality: null
+          - boolean_attempts: 0
+          - moving_from_abroad: false
         next: offer_help_after_move
 
       - id: offer_help_after_move
@@ -472,16 +733,37 @@ flows:
     steps:
       - set_slots:
           - rephrase_count: 0
+          - boolean_attempts: 0
 
       - action: utter_refuse_credentials
 
-      - collect: want_move_guide
+      - id: ask_cred_guide
+        collect: want_move_guide
         ask_before_filling: true
         description: |
           Whether the user wants step-by-step guidance so they can
           complete the process safely themselves.
           Set true for "yes"; set false for "no" or "no thanks" (a "no"
           answers this question and must NOT cancel the flow).
+          Do NOT set for unrelated off-topic requests.
+        next: validate_cred_guide
+
+      - id: validate_cred_guide
+        action: action_validate_boolean_reply
+        next:
+          - if: slots.boolean_reply_valid
+            then: route_cred_guide
+          - if: slots.boolean_attempts > 2
+            then: cleanup_cred_end
+          - else: reset_cred_guide
+
+      - id: reset_cred_guide
+        set_slots:
+          - want_move_guide: null
+        next: ask_cred_guide
+
+      - id: route_cred_guide
+        noop: true
         next:
           - if: slots.want_move_guide
             then: show_cred_guide
@@ -495,9 +777,16 @@ flows:
         action: utter_decline_guide_ack
         next: cleanup_cred
 
+      - id: cleanup_cred_end
+        set_slots:
+          - want_move_guide: null
+          - boolean_attempts: 0
+        next: END
+
       - id: cleanup_cred
         set_slots:
           - want_move_guide: null
+          - boolean_attempts: 0
         next: offer_help_after_cred
 
       - id: offer_help_after_cred
@@ -514,23 +803,40 @@ flows:
       - "I live in employer housing in Huissen. €120/week is deducted, and the room is overcrowded. Can I report this to police?"
       - "My landlord refuses to return my deposit or fix mould."
       - "Where can I report unsafe housing?"
+
+      Do NOT start this flow for unrelated off-topic requests such as ordering food.
     run_pattern_completed: false
     steps:
       - set_slots:
           - rephrase_count: 0
           - municipality_attempts: 0
+          - housing_issue_attempts: 0
+          - boolean_attempts: 0
 
-      - collect: housing_issue_type
+      - id: ask_housing_issue
+        collect: housing_issue_type
         description: |
           Short summary of the user's housing issue (e.g. "employer housing
           overcrowding and wage deductions", "deposit dispute", "landlord intimidation").
+          Do NOT set this slot for unrelated off-topic requests (e.g. ordering food).
+        next: validate_housing_issue
+
+      - id: validate_housing_issue
+        action: action_validate_housing_issue
+        next:
+          - if: slots.housing_issue_valid
+            then: ask_housing_city
+          - if: slots.housing_issue_attempts > 2
+            then: refer_housing_retry
+          - else: ask_housing_issue
 
       - id: ask_housing_city
         collect: housing_municipality
         utter: utter_ask_municipality
         description: |
           The Dutch city, town, or municipality where the housing is located
-          (e.g. "Huissen", "Nijmegen", "Delft").
+          (e.g. "Huissen", "Nijmegen", "Delft"), even if slightly misspelled.
+          Do NOT set for unrelated off-topic requests.
         next: evaluate_housing_issue
 
       - id: evaluate_housing_issue
@@ -549,6 +855,25 @@ flows:
           Whether the user wants a step-by-step checklist for preparing their report.
           Set true for "yes"; set false for "no" or "no thanks" (a "no"
           answers this question and must NOT cancel the flow).
+          Do NOT set for unrelated off-topic requests.
+        next: validate_housing_followup
+
+      - id: validate_housing_followup
+        action: action_validate_boolean_reply
+        next:
+          - if: slots.boolean_reply_valid
+            then: route_housing_followup
+          - if: slots.boolean_attempts > 2
+            then: refer_housing_retry
+          - else: reset_housing_followup
+
+      - id: reset_housing_followup
+        set_slots:
+          - want_housing_guide: null
+        next: ask_housing_followup
+
+      - id: route_housing_followup
+        noop: true
         next:
           - if: slots.want_housing_guide
             then: show_housing_guide
@@ -562,9 +887,23 @@ flows:
         action: utter_municipality_referral
         next: cleanup_housing
 
+      - id: refer_housing_retry
+        action: utter_flow_retry_referral
+        next: cleanup_housing_end
+
       - id: decline_housing_guide
         action: utter_decline_guide_ack
         next: cleanup_housing
+
+      - id: cleanup_housing_end
+        set_slots:
+          - housing_municipality: null
+          - housing_type: null
+          - housing_issue_type: null
+          - housing_deduction: null
+          - want_housing_guide: null
+          - boolean_attempts: 0
+        next: END
 
       - id: cleanup_housing
         set_slots:
@@ -573,6 +912,7 @@ flows:
           - housing_issue_type: null
           - housing_deduction: null
           - want_housing_guide: null
+          - boolean_attempts: 0
         next: offer_help_after_housing
 
       - id: offer_help_after_housing
@@ -585,24 +925,56 @@ flows:
       another feature or close the conversation. Only linked from other flows.
     run_pattern_completed: false
     steps:
-      - collect: anything_else
+      - set_slots:
+          - boolean_attempts: 0
+
+      - id: ask_anything_else_step
+        collect: anything_else
         ask_before_filling: true
         description: |
           Whether the user has another question.
           Set true when the user has another question or wants more help.
           Set false when the user is done ("no", "that's all", "no thanks", "bye").
+          Do NOT set this slot for unrelated off-topic requests (e.g. "I would like
+          to order a pizza"); use SearchAndReply() or CannotHandle() instead.
+        next: validate_anything_else
+
+      - id: validate_anything_else
+        action: action_validate_boolean_reply
+        next:
+          - if: slots.boolean_reply_valid
+            then: route_anything_else
+          - if: slots.boolean_attempts > 2
+            then: end_anything_else_retry
+          - else: reset_anything_else
+
+      - id: reset_anything_else
+        set_slots:
+          - anything_else: null
+        next: ask_anything_else_step
+
+      - id: route_anything_else
+        noop: true
         next:
           - if: slots.anything_else
             then:
               - set_slots:
                   - anything_else: null
+                  - boolean_attempts: 0
               - action: utter_how_else_can_i_help
                 next: END
           - else:
               - set_slots:
                   - anything_else: null
+                  - boolean_attempts: 0
               - action: utter_goodbye
                 next: END
+
+      - id: end_anything_else_retry
+        set_slots:
+          - anything_else: null
+          - boolean_attempts: 0
+        next: END
 
   end_conversation:
     description: |
@@ -616,6 +988,9 @@ flows:
       - "no, that's all"
       - "no thanks"
       - "no that's it for now"
+
+      Do NOT start this flow for unrelated off-topic requests such as
+      "Yes I would like to order a pizza".
     run_pattern_completed: false
     steps:
-      - action: utter_goodbye
+      - action: action_handle_goodbye

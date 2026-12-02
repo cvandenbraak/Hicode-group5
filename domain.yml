@@ -74,10 +74,23 @@ slots:
     mappings:
       - type: from_llm
 
+  tax_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  tax_attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
+
   tax_question_type:
     type: categorical
     values:
       - what_is_it
+      - whats_included
       - same_for_everyone
       - who_pays
       - how_to_pay_or_reduce
@@ -106,16 +119,57 @@ slots:
     mappings:
       - type: from_llm
 
+  tax_followup_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  tax_followup_attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
+
   # --- Moving to NL: permits & registration ---
+  citizenship_answer:
+    type: text
+    mappings:
+      - type: from_llm
+
+  citizenship_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  citizenship_attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
+
   eu_citizen:
     type: bool
     mappings:
-      - type: from_llm
+      - type: controlled
 
   nationality:
     type: text
     mappings:
       - type: from_llm
+
+  nationality_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  nationality_attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
 
   stay_duration:
     type: categorical
@@ -124,6 +178,18 @@ slots:
       - less_than_4_months
     mappings:
       - type: from_llm
+
+  stay_duration_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  duration_attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
 
   want_registration_guide:
     type: bool
@@ -179,6 +245,18 @@ slots:
     mappings:
       - type: from_llm
 
+  origin_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  origin_attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
+
   destination_city:
     type: text
     mappings:
@@ -189,10 +267,28 @@ slots:
     mappings:
       - type: from_llm
 
+  move_reason_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  move_reason_attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
+
   want_move_guide:
     type: bool
     mappings:
       - type: from_llm
+
+  moving_from_abroad:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
 
   # --- Housing issues ---
   housing_type:
@@ -205,6 +301,18 @@ slots:
     mappings:
       - type: from_llm
 
+  housing_issue_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  housing_issue_attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
+
   housing_deduction:
     type: text
     mappings:
@@ -215,11 +323,35 @@ slots:
     mappings:
       - type: from_llm
 
-  # --- Conversation management ---
+  # --- Conversation management & shared validation ---
   anything_else:
     type: bool
     mappings:
       - type: from_llm
+
+  boolean_reply_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  boolean_attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
+
+  cannot_handle_out_of_scope:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  cancel_was_off_topic:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
 
   rephrase_count:
     type: float
@@ -283,6 +415,11 @@ responses:
         you—their phone number is usually printed at the top or bottom.
 
   utter_ask_tax_type:
+    - condition: "slots.tax_attempts > 0"
+      text: >
+        Sorry, I didn't recognise that local tax. Which local tax would you like to ask
+        about (for example waste tax, sewage tax, property tax / OZB, water board tax, or
+        tax remission)?
     - text: >
         Which local tax would you like to ask about (for example waste tax,
         sewage tax, property tax / OZB, water board tax, or tax remission)?
@@ -291,12 +428,16 @@ responses:
     - text: "What would you like to know about this tax (for example what it is, who pays it, or how rates are set)?"
 
   utter_ask_tax_followup:
+    - condition: "slots.tax_followup_attempts > 0"
+      text: "Would you like more details about this tax, ask about another tax, or share your letter?"
     - text: >
         {tax_answer_text}
 
         Would you like more details about this tax, ask about another tax, or share your letter?
 
   utter_ask_tax_followup_after_details:
+    - condition: "slots.tax_followup_attempts > 0"
+      text: "Would you like to ask about another tax, share your letter, or is everything clear now?"
     - text: >
         {tax_answer_text}
 
@@ -311,13 +452,37 @@ responses:
         Leave out personal details like your name, BSN, address, or bank account number.
 
   utter_ask_eu_citizen:
+    - condition: "slots.citizenship_attempts > 0"
+      text: >
+        Sorry, I didn't recognise a yes/no answer or a country name. Are you a citizen
+        of an EU/EEA country or Switzerland (you can answer yes, no, or name your country)?
     - text: "Are you a citizen of an EU/EEA country or Switzerland?"
 
   utter_ask_nationality:
+    - condition: "slots.nationality_attempts > 0"
+      text: >
+        Sorry, I didn't recognise that country name. Could you check the spelling and tell
+        me which country you are from (for example Poland, Italy, or Morocco)?
     - text: "Could you tell me which country you are from?"
 
   utter_ask_stay_duration:
+    - condition: "slots.duration_attempts > 0"
+      text: >
+        Sorry, I didn't catch how long you plan to stay. Will you be in the Netherlands
+        for longer than 4 months, or 4 months or less?
     - text: "Are you planning to stay in the Netherlands for longer than 4 months, or 4 months or less?"
+
+  utter_permit_referral:
+    - text: >
+        I'm sorry, I'm still having trouble catching that. You can check Dutch residence
+        permit and registration rules directly at ind.nl or rijksoverheid.nl, or ask me
+        another question.
+
+  utter_flow_retry_referral:
+    - text: >
+        I'm sorry, I'm still having trouble catching that. You can check rijksoverheid.nl
+        or call 1400 for general Dutch government information, or ask me another question
+        whenever you're ready.
 
   utter_ask_want_registration_guide:
     - condition: "slots.municipality_website"
@@ -343,6 +508,8 @@ responses:
         3. After the appointment, you will receive your BSN and proof of registration (bewijs van inschrijving).
 
   utter_ask_origin_city:
+    - condition: "slots.origin_attempts > 0"
+      text: "Sorry, I didn't catch a city or country name. Where are you moving from (for example Delft, Poland, or abroad)?"
     - text: "Where are you moving from (city or country)?"
 
   utter_ask_destination_city:
@@ -351,12 +518,26 @@ responses:
     - text: "Which city or municipality are you moving to?"
 
   utter_ask_move_reason:
+    - condition: "slots.move_reason_attempts > 0"
+      text: "Sorry, I didn't catch your reason for moving. What is the main reason for your move (for example work, study, or personal)?"
     - text: "What is the main reason for your move (for example work, study, or personal)?"
 
   utter_ask_want_move_guide:
     - text: "Would you like me to walk you through the steps for reporting your move?"
 
   utter_move_guide_steps:
+    - condition: "slots.moving_from_abroad and slots.municipality_website"
+      text: >
+        Here is how to register after arriving from abroad and then get DigiD:
+        1. **Register in person first**: book a BRP registration appointment at {municipality}'s city hall via {municipality_website} (or call {municipality_phone}) within 5 days of arrival, bringing your passport/ID, proof of address, and—if applicable—your residence permit and legalised birth/marriage certificate.
+        2. **Receive your BSN**: once your registration is processed, the municipality gives you your Burgerservicenummer (BSN).
+        3. **Apply for DigiD**: go to digid.nl, apply using your BSN and Dutch address, and activate your account with the code mailed to your home (never share your DigiD login or codes with anyone).
+    - condition: "slots.moving_from_abroad"
+      text: >
+        Here is how to register after arriving from abroad and then get DigiD:
+        1. **Register in person first**: book a BRP registration appointment at your new municipality's city hall within 5 days of arrival, bringing your passport/ID, proof of address, and—if applicable—your residence permit and legalised certificates.
+        2. **Receive your BSN**: once registered, the municipality gives you your Burgerservicenummer (BSN).
+        3. **Apply for DigiD**: go to digid.nl, apply with your BSN and Dutch address, and activate it with the letter mailed to your home (never share your DigiD login or codes with anyone).
     - condition: "slots.municipality_website"
       text: >
         Here is how to report your move:
@@ -376,6 +557,8 @@ responses:
         I can, however, walk you through the steps so you can complete it safely yourself.
 
   utter_ask_housing_issue_type:
+    - condition: "slots.housing_issue_attempts > 0"
+      text: "Sorry, I didn't catch the housing issue. Briefly, what landlord or housing problem are you experiencing (for example overcrowding, wage deductions, or a deposit dispute)?"
     - text: "Briefly, what kind of housing or landlord issue are you experiencing (for example overcrowding, unfair wage deductions, intimidation, or a deposit/rent dispute)?"
 
   utter_ask_want_housing_guide:
@@ -432,14 +615,31 @@ responses:
         or housing reporting.
 
 actions:
+  - action_handle_greet
+  - action_handle_capabilities
+  - action_handle_goodbye
+  - action_check_cancel_off_topic
+  - action_handle_chitchat
+  - action_classify_cannot_handle
   - action_lookup_term
   - action_confirm_suggested_term
   - action_check_letter_in_message
   - action_explain_letter
+  - action_validate_tax_type
+  - action_validate_tax_followup
   - action_answer_tax_question
   - action_give_tax_details
+  - action_validate_citizenship
+  - action_validate_nationality
+  - action_validate_stay_duration
   - action_evaluate_permit_registration
   - action_lookup_municipality_info
+  - action_extract_move_context
+  - action_validate_origin_city
+  - action_validate_destination_city
+  - action_validate_move_reason
   - action_evaluate_digid_move
+  - action_validate_housing_issue
   - action_handle_housing_issue
+  - action_validate_boolean_reply
   - action_count_failed_attempt
