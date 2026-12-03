@@ -53,3 +53,5 @@ MANIFEST
 
 *.imap_settings.json
 .imap_settings.json
+# Eval run logs
+evaluations/logs/

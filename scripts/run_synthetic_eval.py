@@ -2,6 +2,8 @@
 
 Usage:
     python scripts/run_synthetic_eval.py --out evaluations/synthetic_eval_round1.json
+    python scripts/run_synthetic_eval.py --suite round4 --out evaluations/synthetic_eval_round4.json
+    python scripts/run_synthetic_eval.py --suite round4 --only J01,M02 --out /tmp/rerun.json
 """
 
 from __future__ import annotations
@@ -34,6 +36,12 @@ GLOBAL_FORBIDDEN = [
     "from nijmegen to nijmegen",
     "from amsterdam to amsterdam",
     "from arnhem to arnhem",
+    "{term_explanation}",
+    "{tax_answer_text}",
+    "{document}",
+    "{last_municipality}",
+    "{municipality_phone}",
+    "{municipality_website}",
 ]
 
 
@@ -519,13 +527,33 @@ def run_case(case: ChatCase) -> Dict[str, Any]:
     }
 
 
+def load_cases(suite: str) -> List[ChatCase]:
+    if suite == "baseline":
+        return build_100_cases()
+    if suite == "round4":
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from synthetic_cases_round4 import build_round4_cases
+
+        return build_round4_cases()
+    raise SystemExit(f"Unknown suite: {suite}")
+
+
 def main() -> None:
+    global BASE_URL
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="evaluations/synthetic_eval_round1.json")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--suite", choices=["baseline", "round4"], default="baseline")
+    parser.add_argument("--only", default="", help="Comma-separated case ids to run (e.g. J01,M02)")
+    parser.add_argument("--base-url", default=BASE_URL)
     args = parser.parse_args()
+    BASE_URL = args.base_url.rstrip("/")
 
-    cases = build_100_cases()
+    cases = load_cases(args.suite)
+    if args.only:
+        wanted = {c.strip() for c in args.only.split(",") if c.strip()}
+        cases = [c for c in cases if c.case_id in wanted]
+    total = len(cases)
     started = time.time()
     results: List[Dict[str, Any]] = []
 
@@ -537,7 +565,7 @@ def main() -> None:
             status = "PASS" if res["passed"] else "FAIL"
             if done_idx % 10 == 0 or not res["passed"]:
                 print(
-                    f"[{done_idx:3d}/100] {res['case_id']} ({res['category']}) -> {status}"
+                    f"[{done_idx:3d}/{total}] {res['case_id']} ({res['category']}) -> {status}"
                     + (f" | {'; '.join(res['failures'])}" if res["failures"] else ""),
                     flush=True,
                 )
@@ -553,10 +581,11 @@ def main() -> None:
             by_cat[cat]["passed"] += 1
 
     summary = {
+        "suite": args.suite,
         "total": len(results),
         "passed": passed,
         "failed": len(results) - passed,
-        "pass_rate": round(100.0 * passed / len(results), 1),
+        "pass_rate": round(100.0 * passed / max(1, len(results)), 1),
         "elapsed_s": round(time.time() - started, 1),
         "by_category": by_cat,
         "results": results,
