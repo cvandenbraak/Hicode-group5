@@ -84,6 +84,12 @@ flows:
                   - cancel_mode: null
               - action: utter_decline_guide_ack
                 next: END
+          - if: slots.cancel_followup_text
+            then:
+              - set_slots:
+                  - cancel_mode: null
+              - action: action_utter_cancel_followup
+                next: END
           - else:
               - set_slots:
                   - cancel_mode: null

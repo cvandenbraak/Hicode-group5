@@ -2012,6 +2012,20 @@ class ActionHandleCapabilities(Action):
         return [SlotSet("rephrase_count", 0)]
 
 
+def _richest_letter_text(tracker: Any) -> str:
+    """The richer of letter_content / uploaded_letter_text (the LLM sometimes overwrites letter_content)."""
+    candidates = [
+        (tracker.get_slot("letter_content") or "").strip(),
+        (tracker.get_slot("uploaded_letter_text") or "").strip(),
+    ]
+    candidates = [c for c in candidates if c]
+    return max(
+        candidates,
+        key=lambda c: (len(find_terms_in_text(c)) + len(AMOUNT_RE.findall(c)), len(c)),
+        default="",
+    )
+
+
 class ActionHandleGoodbye(Action):
     """Guard end_conversation so off-topic inputs like 'Yes I would like to order a pizza' don't say Goodbye."""
 
@@ -2051,8 +2065,30 @@ class ActionHandleGoodbye(Action):
                     SlotSet("municipality_website", city_info["registration_url"]),
                     SlotSet("municipality_phone", city_info["phone"]),
                 ]
+        # "can you go into more detail about ... the letter" is not a goodbye.
+        if message and not _GOODBYE_SHORT_RE.match(normalise(message)) and has_domain_signal(message):
+            letter = _richest_letter_text(tracker)
+            if letter:
+                dispatcher.utter_message(text=build_letter_action_steps(letter))
+            else:
+                dispatcher.utter_message(
+                    text=_try_deterministic_in_scope_recovery(message) or _CAPABILITIES_TEXT
+                )
+            return [SlotSet("rephrase_count", 0)]
         dispatcher.utter_message(text=_GOODBYE_TEXT)
         return [SlotSet("rephrase_count", 0)]
+
+
+_TOPIC_SWITCH_PREFIX_RE = re.compile(
+    r"^\s*(?:never\s*mind|nevermind|actually|forget\s+(?:it|that)|sorry|ok|okay|no)\b[\s,.!:;-]*(\S.*)$",
+    re.I,
+)
+
+
+def _llm_started_flow(tracker: Any) -> bool:
+    """True if the command generator also started a new flow this turn (that flow will answer)."""
+    commands = (getattr(tracker, "latest_message", None) or {}).get("commands") or []
+    return any(isinstance(c, dict) and c.get("command") == "start flow" for c in commands)
 
 
 class ActionCheckCancelOffTopic(Action):
@@ -2078,6 +2114,17 @@ class ActionCheckCancelOffTopic(Action):
         norm = normalise(message)
         if message and is_gibberish(message):
             return [SlotSet("cancel_mode", "gibberish"), SlotSet("cancel_was_off_topic", False)]
+        # "never mind, what is DUO?" / "actually my landlord in Breda won't fix the heating":
+        # cancel the flow, but answer the new question instead of only saying "stopped".
+        m_switch = _TOPIC_SWITCH_PREFIX_RE.match(message)
+        if m_switch and not _llm_started_flow(tracker):
+            followup = _try_deterministic_in_scope_recovery(m_switch.group(1))
+            if followup:
+                return [
+                    SlotSet("cancel_mode", "cancel"),
+                    SlotSet("cancel_was_off_topic", False),
+                    SlotSet("cancel_followup_text", followup),
+                ]
         if message and re.search(r"\bwhy\b", norm):
             recovered = _try_deterministic_in_scope_recovery(message)
             if recovered:
@@ -2101,6 +2148,24 @@ class ActionCheckCancelOffTopic(Action):
             dispatcher.utter_message(text="Sorry, I didn't recognise that answer.")
             return [SlotSet("cancel_mode", "handled"), SlotSet("cancel_was_off_topic", False)]
         return [SlotSet("cancel_mode", "cancel"), SlotSet("cancel_was_off_topic", False)]
+
+
+class ActionUtterCancelFollowup(Action):
+    """After cancelling a flow on a topic switch, answer the new question and clear the stored text."""
+
+    def name(self) -> str:
+        return "action_utter_cancel_followup"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        text = tracker.get_slot("cancel_followup_text")
+        if text:
+            dispatcher.utter_message(text=text)
+        return [SlotSet("cancel_followup_text", None)]
 
 
 # ---------------------------------------------------------------------------
@@ -2480,6 +2545,84 @@ def bare_country_reply(text: Optional[str]) -> Optional[str]:
 
 
 
+_HOUSING_PROBLEM_RE = re.compile(
+    r"\b(landlord|landlady|verhuurder|deposit|borg|mou?ld|leak\w*|heating|repair\w*|maintenance|"
+    r"overcrowd\w*|deduct\w*|intimidat\w*|harass\w*|evict\w*|unsafe)\b",
+    re.I,
+)
+
+_HOUSING_ISSUE_LABELS = [
+    (r"\b(enter\w*|entr(?:y|ies)|come\s+in|comes\s+in|walk\w*\s+in|privacy|without\s+(?:my\s+)?permission)\b",
+     "a landlord entering your room without permission"),
+    (r"\b(deposit|borg)\b", "a deposit dispute"),
+    (r"\b(mou?ld|leak\w*|heating|repair\w*|maintenance|broken)\b", "a maintenance or repair problem"),
+    (r"\b(overcrowd\w*|crowd\w*)\b", "overcrowded housing"),
+    (r"\b(deduct\w*|wage|salary)\b", "housing costs deducted from your wages"),
+    (r"\b(intimidat\w*|threat\w*|harass\w*)\b", "landlord intimidation"),
+    (r"\b(evict\w*|kick\w*\s+(?:me\s+)?out)\b", "an eviction threat"),
+]
+
+
+def housing_issue_label(text: Optional[str]) -> str:
+    """Short, readable label for a housing problem described in free text."""
+    norm = normalise(text)
+    for pattern, label in _HOUSING_ISSUE_LABELS:
+        if re.search(pattern, norm):
+            return label
+    return "a landlord or housing issue"
+
+
+def build_housing_desk_text(display: str, info: Dict[str, Any], context_bits: str, violent: bool = False) -> str:
+    """Point the user to the municipal Good Landlordship desk, Huurcommissie and Het Juridisch Loket."""
+    if violent:
+        police_note = (
+            "I'm sorry to hear that! Violence or threats should be reported to the police "
+            "(**112** in an emergency, **0900-8844** otherwise). For the housing side of "
+            f"{context_bits} in {display}:\n\n"
+        )
+    else:
+        police_note = (
+            f"I'm sorry to hear that! For {context_bits} in {display}, you normally do not go "
+            "to the police (unless there is immediate physical danger or threats, in which case "
+            "call 112).\n\n"
+        )
+    return (
+        police_note +
+        ("Contact " if violent else "Instead, it is best to start with ") +
+        f"{display}'s Good Landlordship desk (Meldpunt Goed "
+        f"Verhuurderschap) at {info['housing_url']} or by calling {info['phone']}.\n"
+        "• If your employer deducts housing costs from your wages or the room is unsafe/"
+        "overcrowded, you can also report this to the Netherlands Labour Authority "
+        "(Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n"
+        "• For disputes about rent price or service costs, the Huurcommissie can help."
+    )
+
+
+_HOUSING_GENERAL_TEXT = (
+    "I'm sorry to hear that! For landlord or housing problems you normally do not go to the police "
+    "(unless there is immediate danger—then call 112). Instead:\n"
+    "• Your municipality's **Meldpunt Goed Verhuurderschap** (Good Landlordship desk) handles "
+    "complaints about landlords, such as entering without permission, intimidation, poor maintenance or overcrowding.\n"
+    "• The **Huurcommissie** helps with disputes about rent price, service costs and maintenance defects.\n"
+    "• **Het Juridisch Loket** gives free legal advice about your rights as a tenant.\n\n"
+    "Which Dutch city or municipality is the housing in? Then I can give you the local desk."
+)
+
+
+def housing_problem_reply(text: Optional[str]) -> Optional[str]:
+    """Deterministic answer for a described landlord/housing problem (with the local desk if a city is named)."""
+    clean = (text or "").strip()
+    norm = normalise(clean)
+    if not norm or not _HOUSING_PROBLEM_RE.search(norm):
+        return None
+    city = extract_dutch_city(clean, preps="in|to")
+    if city:
+        display, info, valid = normalize_municipality(city)
+        if valid and display and info:
+            return build_housing_desk_text(display, info, housing_issue_label(clean), mentions_violence(clean))
+    return _HOUSING_GENERAL_TEXT
+
+
 _GOODBYE_SHORT_RE = re.compile(
     r"^(?:(?:no\s+|ok\s+|okay\s+)?(?:thanks?\s+)?(?:bye|goodbye|bye bye|see you|see ya|cya|later|doei|dag|tot ziens|no thanks|"
     r"that\s?s all|that\s?s it|that\s?s it for now|that\s?s all for now|nothing else|all good|i m done|im done|i am done))[!.\s]*$",
@@ -2570,6 +2713,11 @@ def _try_deterministic_in_scope_recovery(message: str) -> Optional[str]:
     inferred_tax = infer_tax_type(clean)
     if inferred_tax and not has_off_topic_override(clean):
         return build_tax_answer(inferred_tax, infer_tax_question_type(clean))
+
+    # 6c. A described landlord/housing problem ("my landlord in Breda won't fix the heating")
+    housing = housing_problem_reply(clean)
+    if housing:
+        return housing
 
     # 7. Known Dutch glossary term / procedural "how do I get [BSN/MVV/kwijtschelding/etc.]"
     if not has_off_topic_override(clean):
@@ -3107,16 +3255,24 @@ class ActionExplainLetterActions(Action):
             return []
         # The LLM sometimes overwrites letter_content with a short paraphrase; the uploaded
         # screenshot text is kept separately in a controlled slot, so prefer the richer one.
-        candidates = [
-            (tracker.get_slot("letter_content") or "").strip(),
-            (tracker.get_slot("uploaded_letter_text") or "").strip(),
-        ]
-        candidates = [c for c in candidates if c]
-        letter = max(
-            candidates,
-            key=lambda c: (len(find_terms_in_text(c)) + len(AMOUNT_RE.findall(c)), len(c)),
-            default="",
-        )
+        letter = _richest_letter_text(tracker)
+        # Only look at what the user typed, not the OCR text appended after "Screenshot text:".
+        user_part = re.split(r"\bscreenshot\s+text\s*:", latest, maxsplit=1, flags=re.I)[0]
+        # (A pasted letter can itself mention "automatische incasso"; only short questions count.)
+        if (
+            user_part
+            and len(user_part) <= 160
+            and not AMOUNT_RE.search(user_part)
+            and _PAY_IN_PARTS_RE.search(normalise(user_part))
+        ):
+            answer = build_tax_answer("remission_payment", "how_to_pay_or_reduce")
+            if letter and re.search(r"\b(termijn\w*|automatische\s+incasso)\b", letter, re.I):
+                answer += (
+                    "\n\nYour letter itself already offers this: you can pay in instalments "
+                    "(termijnen) via direct debit (automatische incasso)."
+                )
+            dispatcher.utter_message(text=answer)
+            return []
         source_text = letter or latest
         dispatcher.utter_message(text=build_letter_action_steps(source_text))
         return []
@@ -3180,6 +3336,21 @@ class ActionExplainEuCountries(Action):
         return []
 
 
+_IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}\s?[A-Z]{4}\s?\d{4}\s?\d{4}\s?\d{2,}\b")
+_PAY_FOR_ME_RE = re.compile(
+    r"\b(please\s+pay\s+(?:my|the|this)|pay\s+(?:it|this|my\s+\w+)\s+for\s+me|"
+    r"(?:can|could)\s+you\s+pay\s+(?:my|the|this|it))\b",
+    re.I,
+)
+_REFUSE_PAYMENT_TEXT = (
+    "I can't make payments, log in or submit forms on your behalf, and **please never share your "
+    "bank details, DigiD username, password or SMS codes with anyone—including me**. To pay a local "
+    "tax, use the IBAN and payment reference (betalingskenmerk) printed on your tax letter, or set up "
+    "direct debit (automatische incasso) via your municipality's website."
+)
+_DEFINITION_Q_RE = re.compile(r"^(?:what\s+(?:is|are|does)|what\s+s|meaning\s+of|define)\b", re.I)
+
+
 class ActionExtractTaxContext(Action):
     """Pre-fill tax_type from the opening message so ask_tax_info answers immediately."""
 
@@ -3193,6 +3364,17 @@ class ActionExtractTaxContext(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         latest = (tracker.latest_message.get("text") or "").strip()
+        # "Here is my IBAN ..., please pay my tax" -> never handle payments or bank details.
+        if _IBAN_RE.search(latest) or _PAY_FOR_ME_RE.search(normalise(latest)):
+            dispatcher.utter_message(text=_REFUSE_PAYMENT_TEXT)
+            return [SlotSet("tax_redirected", True)]
+        # "What is automatische incasso?" is a term question, not a request for payment options.
+        if _DEFINITION_Q_RE.search(normalise(latest)):
+            for key in find_terms_in_text(latest):
+                if GLOSSARY.get(key, {}).get("category") != "taxes" and key not in {"kwijtschelding", "betalingsregeling"}:
+                    dispatcher.utter_message(text=GLOSSARY[key]["explanation"])
+                    return [SlotSet("tax_redirected", True)]
+                break
         inferred = infer_tax_type(latest)
         if inferred:
             return [
@@ -3653,6 +3835,13 @@ class ActionValidateStayDuration(Action):
         ]
 
 
+_MOVE_REPORT_RE = re.compile(
+    r"\b((?:report|register)\w*\s+(?:my\s+|a\s+|the\s+|our\s+)?(?:move|moving|relocation)|"
+    r"change\s+of\s+address|address\s+change|verhuizing\w*|adreswijziging\w*)\b",
+    re.I,
+)
+
+
 class ActionExtractPermitContext(Action):
     """Pre-fill nationality, stay duration and destination city from the user's opening message.
 
@@ -3676,7 +3865,7 @@ class ActionExtractPermitContext(Action):
             return events
 
         # "I'm moving from Zwolle to Den Haag" is a move inside NL -> hand over to check_digid_move.
-        if is_domestic_move(latest):
+        if is_domestic_move(latest) or _MOVE_REPORT_RE.search(normalise(latest)) or re.search(r"\bdigid\b", normalise(latest)):
             return [SlotSet("permit_domestic_move", True)]
 
         canonical, is_eu = extract_country_from_text(latest)
@@ -3893,7 +4082,12 @@ class ActionExtractMoveContext(Action):
             if m_from:
                 cand = m_from.group(1).strip()
                 muni_disp, _, muni_valid = normalize_municipality(cand)
-                if muni_valid and muni_disp:
+                if cand in _ORIGIN_ABROAD_PHRASES:
+                    events.extend([
+                        SlotSet("origin_city", "abroad"),
+                        SlotSet("origin_valid", True),
+                    ])
+                elif muni_valid and muni_disp:
                     events.extend([
                         SlotSet("origin_city", muni_disp),
                         SlotSet("origin_valid", True),
@@ -4255,6 +4449,32 @@ _HOUSING_CUE_RE = re.compile(
 )
 
 
+class ActionPrefillHousingIssue(Action):
+    """Pre-fill the housing issue (and city) from the opening message so we don't ask for what was just said."""
+
+    def name(self) -> str:
+        return "action_prefill_housing_issue"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        norm = normalise(latest)
+        events: List[Dict[str, Any]] = []
+        if not latest or is_gibberish(latest):
+            return events
+        if not tracker.get_slot("housing_issue_type") and _HOUSING_PROBLEM_RE.search(norm):
+            events.append(SlotSet("housing_issue_type", housing_issue_label(latest)))
+        if not tracker.get_slot("housing_municipality"):
+            city = extract_dutch_city(latest, preps="in|to")
+            if city:
+                events.append(SlotSet("housing_municipality", city))
+        return events
+
+
 class ActionValidateHousingIssue(Action):
     """Validate housing issue description; reject off-topic/gibberish inputs."""
 
@@ -4361,28 +4581,8 @@ class ActionHandleHousingIssue(Action):
         if deduction and deduction.lower() not in context_bits.lower():
             context_bits = f"{context_bits}, with {deduction} deducted"
 
-        if mentions_violence(raw_issue) or mentions_violence(latest):
-            police_note = (
-                f"I'm sorry to hear that! Violence or threats should be reported to the police "
-                "(**112** in an emergency, **0900-8844** otherwise). For the housing side of "
-                f"{context_bits} in {display}:\n\n"
-            )
-        else:
-            police_note = (
-                f"I'm sorry to hear that! For {context_bits} in {display}, you normally do not go "
-                "to the police (unless there is immediate physical danger or threats, in which case "
-                "call 112).\n\n"
-            )
-        msg = (
-            police_note +
-            ("Contact " if mentions_violence(raw_issue) or mentions_violence(latest) else "Instead, it is best to start with ") +
-            f"{display}'s Good Landlordship desk (Meldpunt Goed "
-            f"Verhuurderschap) at {info['housing_url']} or by calling {info['phone']}.\n"
-            "• If your employer deducts housing costs from your wages or the room is unsafe/"
-            "overcrowded, you can also report this to the Netherlands Labour Authority "
-            "(Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n"
-            "• For disputes about rent price or service costs, the Huurcommissie can help."
-        )
+        violent = mentions_violence(raw_issue) or mentions_violence(latest)
+        msg = build_housing_desk_text(display, info, context_bits, violent)
         dispatcher.utter_message(text=msg)
         return [
             SlotSet("housing_municipality", display),

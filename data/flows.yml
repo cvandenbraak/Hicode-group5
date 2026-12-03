@@ -506,7 +506,6 @@ flows:
       - id: ask_eu_status
         collect: citizenship_answer
         utter: utter_ask_eu_citizen
-        ask_before_filling: true
         description: |
           The user's answer to whether they are a citizen of an EU/EEA country
           or Switzerland, copied verbatim as text: e.g. "yes", "no", or ANY
@@ -971,6 +970,8 @@ flows:
           - municipality_attempts: 0
           - housing_issue_attempts: 0
           - boolean_attempts: 0
+
+      - action: action_prefill_housing_issue
 
       - id: ask_housing_issue
         collect: housing_issue_type

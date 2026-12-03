@@ -366,6 +366,11 @@ slots:
     mappings:
       - type: controlled
 
+  cancel_followup_text:
+    type: text
+    mappings:
+      - type: controlled
+
   permit_domestic_move:
     type: bool
     initial_value: false
@@ -487,7 +492,7 @@ responses:
       text: >
         Sorry, I didn't recognise a yes/no answer or a country name. Are you a citizen
         of an EU/EEA country or Switzerland (you can answer yes, no, or name your country)?
-    - text: "Are you a citizen of an EU/EEA country or Switzerland?"
+    - text: "Are you a citizen of an EU/EEA country (the 27 EU countries plus Norway, Iceland and Liechtenstein) or Switzerland? You can also just tell me your country."
 
   utter_ask_nationality:
     - condition: "slots.nationality_attempts > 0"
@@ -671,6 +676,8 @@ actions:
   - action_give_housing_search_tips
   - action_explain_eu_countries
   - action_extract_tax_context
+  - action_utter_cancel_followup
+  - action_prefill_housing_issue
   - action_explain_rental_taxes
   - action_validate_tax_type
   - action_validate_tax_followup

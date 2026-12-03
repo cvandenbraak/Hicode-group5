@@ -284,6 +284,8 @@ CUSTOM_ACTIONS = {
         act.ActionValidateDestinationCity(),
         act.ActionValidateMoveReason(),
         act.ActionEvaluateDigidMove(),
+        act.ActionPrefillHousingIssue(),
+        act.ActionUtterCancelFollowup(),
         act.ActionValidateHousingIssue(),
         act.ActionHandleHousingIssue(),
         act.ActionValidateBooleanReply(),
