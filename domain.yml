@@ -377,6 +377,18 @@ slots:
     mappings:
       - type: controlled
 
+  handled_elsewhere:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  new_question_answered:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
   tax_redirected:
     type: bool
     initial_value: false
@@ -677,6 +689,9 @@ actions:
   - action_explain_eu_countries
   - action_extract_tax_context
   - action_utter_cancel_followup
+  - action_decline_guide_ack
+  - action_goodbye_unless_answered
+  - action_handle_human_handoff
   - action_prefill_housing_issue
   - action_explain_rental_taxes
   - action_validate_tax_type

@@ -631,9 +631,12 @@ def has_off_topic_override(text: Optional[str]) -> bool:
     norm = normalise(text)
     if not norm:
         return False
+    tokens = set(norm.split())
+    # "order a pizza to my BRP address": a strong off-topic word wins over an in-scope word.
+    if tokens & _STRONG_OFF_TOPIC:
+        return True
     if has_domain_signal(norm):
         return False
-    tokens = set(norm.split())
     if tokens & OFF_TOPIC_KEYWORDS:
         return True
     if re.search(r"\b(buy|purchase)\s+(a|an|some|used)\b", norm):
@@ -1069,6 +1072,8 @@ def detect_sender(text: Optional[str]) -> Optional[str]:
         return "svb"
     if re.search(r"\bduo\b|dienst uitvoering onderwijs", norm):
         return "duo"
+    if re.search(r"\bcak\b", norm):
+        return "cak"
     if re.search(r"municipal|gemeente|city hall|town hall|nijmegen|delft|arnhem|lingewaard|huissen", norm):
         return "municipality"
     return None
@@ -1275,6 +1280,8 @@ def infer_tax_type(message: Optional[str]) -> Optional[str]:
         return "remission_payment"
     if re.search(r"\b(rental|renting|tenants?|renters?)\b", norm) and re.search(r"\b(tax\w*|belasting\w*|charge\w*|fee\w*)\b", norm):
         return "rental_taxes"
+    if re.search(r"\b(which|what)\s+(?:of\s+the\s+)?(?:local\s+|municipal\s+)?taxes\b", norm):
+        return "rental_taxes"
     if re.search(r"\b(municipal\s*tax\w*|gemeent\w*\s*belasting\w*|aanslag\w*|local\s*tax\w*)\b", norm):
         return "municipal_taxes"
 
@@ -1322,6 +1329,45 @@ _TAX_LETTER_TERMS = {
 }
 
 
+_NATIONAL_LETTER_STEPS: Dict[str, List[str]] = {
+    "belastingdienst": [
+        "1. **What it is:** a letter from the **Belastingdienst** (national Tax Administration) about "
+        "**income tax** (*inkomstenbelasting*). A *voorlopige aanslag* is a provisional assessment: an "
+        "estimate you pay (or receive) in monthly instalments (*termijnen*) during the year.",
+        "2. **Check the estimate in Mijn Belastingdienst** (log in with DigiD). If your income changed, "
+        "you can change the provisional assessment there.",
+        "3. **Pay each instalment on time** using the payment details in the letter, or set up direct debit.",
+        "Note: this is national income tax, not a municipal tax—I only explain it briefly.",
+    ],
+    "duo": [
+        "1. **What it is:** a letter from **DUO** (Dienst Uitvoering Onderwijs), which handles student "
+        "finance and student debt. *Terugbetalen studieschuld* means you start **repaying your student debt**.",
+        "2. **Check the monthly amount and start date in Mijn DUO** (log in with DigiD).",
+        "3. **Low income?** Your repayment amount depends on your income; you can ask DUO to recalculate it "
+        "(*draagkrachtmeting*) via Mijn DUO.",
+    ],
+    "uwv": [
+        "1. **What it is:** a decision from the **UWV**, which pays unemployment benefit (*WW-uitkering*) "
+        "and other employee insurance benefits.",
+        "2. **Check the start date, amount, and duration in Mijn UWV** (log in with DigiD).",
+        "3. **Keep to your obligations:** report income and changes on time (via Mijn UWV / werk.nl), or the "
+        "benefit can be cut.",
+    ],
+    "cak": [
+        "1. **What it is:** an invoice from the **CAK** for your **own contribution** (*eigen bijdrage*) "
+        "towards care or support you receive, for example under the **Wmo** (home help, aids) or long-term care.",
+        "2. **Check the period and amount**: the contribution depends on your income and assets; questions "
+        "go to the CAK (hetcak.nl).",
+        "3. **Pay before the deadline** using the payment details on the invoice, or ask the CAK about a payment plan.",
+    ],
+    "svb": [
+        "1. **What it is:** a letter from the **SVB** (Sociale Verzekeringsbank), which handles child "
+        "benefit (*kinderbijslag*) and the state pension (AOW).",
+        "2. **Check the details in Mijn SVB** (log in with DigiD).",
+    ],
+}
+
+
 def build_letter_action_steps(letter: str) -> str:
     """Return concrete, safe step-by-step actions tailored to a Dutch letter."""
     terms = set(find_terms_in_text(letter or ""))
@@ -1344,10 +1390,20 @@ def build_letter_action_steps(letter: str) -> str:
         r"\b(zorgverzeker\w*|basisverzekering|aanvullende\s+verzekering|polisblad|polis|eigen\s+risico)\b", norm
     ))
     is_brp_address_check = bool(re.search(r"\bonderzoek\b", norm) and re.search(r"\b(adres\w*|brp|ingeschreven)\b", norm))
+    is_income_tax = sender == "belastingdienst" and bool(re.search(r"\binkomstenbelasting|income\s+tax\b", norm))
+    national = sender if sender in {"duo", "uwv", "cak", "svb"} else ("belastingdienst" if is_income_tax else None)
     is_tax_bill = (bool(terms & _TAX_LETTER_TERMS) or bool(amounts)) and not (
-        is_toeslagen or is_health_insurance or is_brp_address_check
+        is_toeslagen or is_health_insurance or is_brp_address_check or national
     )
-    if is_toeslagen:
+    if national and not is_toeslagen:
+        steps.extend(_NATIONAL_LETTER_STEPS[national])
+        if amounts:
+            steps.append(f"• **Amount(s) mentioned:** {', '.join(amounts)}.")
+        steps.append(
+            "• **Questions or disagree?** Contact the sender via its official website or phone number, "
+            "and you can usually file **bezwaar** (objection) within **6 weeks** of the letter date."
+        )
+    elif is_toeslagen:
         kind = "huurtoeslag (rent allowance)" if "huurtoeslag" in norm else (
             "zorgtoeslag (healthcare allowance)" if "zorgtoeslag" in norm else "an allowance (toeslag)"
         )
@@ -1927,7 +1983,7 @@ class ActionHandleChitchat(Action):
 
 
 _GREET_RE = re.compile(
-    r"^(?:hi|hey|hello|hallo|hoi|yo|howdy|greetings|good\s+(?:morning|afternoon|evening)|"
+    r"^(?:hi|hiya|heya|hey|hello|hallo|hoi|yo|howdy|greetings|good\s+(?:morning|afternoon|evening)|"
     r"hi\s+there|hello\s+there|hey\s+there)\b",
     re.I,
 )
@@ -2135,6 +2191,23 @@ class ActionCheckCancelOffTopic(Action):
             r"don\s*t\s+want|dont\s+want|no\s+longer|not\s+anymore|skip)\b",
             norm,
         ))
+        if message and not is_explicit_stop and not _llm_started_flow(tracker):
+            recovered = _try_deterministic_in_scope_recovery(message)
+            # A greeting or "thanks" mid-flow: reply briefly and keep the flow (it asks again).
+            if recovered and recovered.startswith(("Hi! I'm SettleNL", "You're welcome!")):
+                dispatcher.utter_message(text="You're welcome!" if recovered.startswith("You're") else "Hi!")
+                return [SlotSet("cancel_mode", "handled"), SlotSet("cancel_was_off_topic", False)]
+            # A bare nationality when we asked for something else (e.g. a city): ask again.
+            if recovered and bare_country_reply(message) and len(norm.split()) <= 4:
+                dispatcher.utter_message(text="Sorry, I didn't recognise that answer.")
+                return [SlotSet("cancel_mode", "handled"), SlotSet("cancel_was_off_topic", False)]
+            # A new in-scope question (or a safety issue): stop the flow and answer it.
+            if recovered:
+                return [
+                    SlotSet("cancel_mode", "cancel"),
+                    SlotSet("cancel_was_off_topic", False),
+                    SlotSet("cancel_followup_text", recovered),
+                ]
         if message and not is_explicit_stop and (has_off_topic_override(message) or is_clearly_off_topic(message)):
             return [SlotSet("cancel_mode", "off_topic"), SlotSet("cancel_was_off_topic", True)]
         # A short answer we simply didn't recognise (e.g. "Atlantis" as a city) is a failed answer,
@@ -2262,6 +2335,58 @@ _NEAR_SCOPE_RULES: List[Tuple[re.Pattern, str]] = [
         "**zorgtoeslag** on toeslagen.nl.",
     ),
     (
+        re.compile(r"\b(?:(?:extend\w*|renew\w*|extension|verleng\w*)\b.*\b(?:residence\s+permit|permit|visa|verblijfsvergunning)|"
+                   r"(?:residence\s+permit|verblijfsvergunning)\b.*\b(?:extend\w*|renew\w*|extension|expir\w*))\b", re.I),
+        "Extending (renewing) a residence permit is done with the **IND** (**ind.nl**): you apply for an "
+        "extension online via Mijn IND or with the IND form, **before your current permit expires** (the IND "
+        "usually sends a reminder letter a few months in advance). If your employer, university, or partner "
+        "is your sponsor, they often start the extension for you.",
+    ),
+    (
+        re.compile(r"\b(?:(?:baby|newborn|birth|born|geboorte\w*)\b.*\b(?:register\w*|report\w*|aangifte|declare)|"
+                   r"(?:register\w*|report\w*|declare)\b.*\b(?:baby|newborn|birth))\b", re.I),
+        "Sorry, I can't help with this in detail, but here is the key rule: you report a birth "
+        "(*geboorteaangifte*) to the **municipality where the baby was born**, within **3 working days** "
+        "after the birth (many municipalities let you do it online with DigiD). The baby is then "
+        "registered in the BRP and gets a BSN automatically. Check your municipality's website for the details.",
+    ),
+    (
+        re.compile(r"\b(?:marriage|married|huwelijk\w*|wedding)\b.*\b(?:register\w*|abroad|recogni[sz]\w*|brp)\b|"
+                   r"\bregister\w*\b.*\b(?:our|my)\s+marriage\b", re.I),
+        "To register a marriage that took place abroad, you contact your **municipality** (it is recorded in "
+        "the **BRP**). Bring your foreign marriage certificate (*huwelijksakte*); it usually needs to be "
+        "**legalised** or have an **apostille**, and a translation by a sworn translator if it is not in "
+        "Dutch, English, French, or German. Your municipality's website lists the exact documents.",
+    ),
+    (
+        re.compile(r"\b(student\s+finance|studiefinanciering|student\s+loan\w*|studielening|studieschuld|"
+                   r"tuition\s+fee\s+loan|collegegeldkrediet)\b", re.I),
+        "Sorry, I can't help with student finance in detail. Student finance (*studiefinanciering*) and "
+        "student loans are handled by **DUO** (Dienst Uitvoering Onderwijs, **duo.nl**); you apply via "
+        "Mijn DUO with your DigiD. EU/EEA students may qualify if they also work enough hours per month.",
+    ),
+    (
+        re.compile(r"\b(vote|voting|elections?|verkiezing\w*|stemmen|stempas|kiesrecht)\b", re.I),
+        "Sorry, I can't help with elections in detail. In short: **EU citizens** registered in a Dutch "
+        "municipality can vote in **municipal** (*gemeenteraadsverkiezingen*) and European Parliament "
+        "elections; **non-EU residents** can vote in municipal elections after **5 years** of legal residence. "
+        "Only Dutch citizens vote in national elections. Your municipality sends a voting pass (*stempas*) "
+        "to your BRP address.",
+    ),
+    (
+        re.compile(r"\b(unemployment\s+benefit\w*|ww[\s-]+uitkering|werkloosheid\w*|(?:apply|claim)\w*\s+(?:for\s+)?(?:a\s+)?ww\b|"
+                   r"lost\s+my\s+job.*\b(?:benefit\w*|uitkering|money\s+from))\b", re.I),
+        "Sorry, I can't help with unemployment benefit in detail. Unemployment benefit (*WW-uitkering*) is "
+        "handled by the **UWV**: register as a job seeker on **werk.nl** and apply for WW there (with DigiD), "
+        "ideally within a week after your last working day. If you don't qualify for WW, your municipality "
+        "may help with social assistance (*bijstand*).",
+    ),
+    (
+        re.compile(r"\btranslat\w*\b", re.I),
+        "Sorry, I can't translate general text. I can explain Dutch words and phrases from official "
+        "letters (for example *aanmaning* or *vervaldatum*)—just type the word or paste the letter.",
+    ),
+    (
         re.compile(r"\bminimum\s+wage|minimumloon\b", re.I),
         "Sorry, I can't help with wages. The current Dutch minimum wage (*minimumloon*) is published "
         "on **rijksoverheid.nl**.",
@@ -2313,7 +2438,8 @@ def is_scam_report(text: Optional[str]) -> bool:
 
 _NON_PAYMENT_RE = re.compile(
     r"\b(?:what\s+(?:happens|will\s+happen)\s+if\s+i\s+(?:don\s*t|dont|do\s+not|cannot|can\s*t|cant)\s+pay|"
-    r"(?:if|when)\s+i\s+(?:don\s*t|dont|do\s+not)\s+pay|(?:don\s*t|dont|didn\s*t|didnt|forgot\s+to)\s+pay\s+(?:on\s+time|in\s+time)|"
+    r"(?:if|when)\s+i\s+(?:still\s+|just\s+|simply\s+)?(?:don\s*t|dont|do\s+not)\s+pay|"
+    r"(?:what\s+if|if|when)\s+i\s+(?:just\s+|also\s+)?ignore|(?:don\s*t|dont|didn\s*t|didnt|forgot\s+to)\s+pay\s+(?:on\s+time|in\s+time)|"
     r"miss\w*\s+the\s+(?:deadline|payment|vervaldatum)|pay\w*\s+late|late\s+payment|not\s+paid\s+(?:on\s+)?time)\b",
     re.I,
 )
@@ -2333,6 +2459,7 @@ NON_PAYMENT_TEXT = (
 _PAY_IN_PARTS_RE = re.compile(
     r"\b(pay\w*\s+(?:it\s+|this\s+)?in\s+(?:parts|instal+ments?|terms|termijnen)|pay\w*\s+(?:it\s+)?(?:monthly|per\s+month|each\s+month)|"
     r"spread\s+(?:the\s+)?payments?|split\s+(?:the\s+)?(?:payment|bill)|termijn\w*|payment\s+plan|"
+    r"(?:can\s*t|cannot|can\s+not)\s+pay\s+(?:it\s+|this\s+)?(?:all\s+)?at\s+once|"
     r"betalingsregeling|direct\s+debit|automatische\s+incasso)\b",
     re.I,
 )
@@ -2354,6 +2481,74 @@ VIOLENCE_SAFETY_TEXT = (
 
 def mentions_violence(text: Optional[str]) -> bool:
     return bool(_VIOLENCE_RE.search(normalise(text)))
+
+
+# Emotional distress / self-harm cues: answer kindly and point to 113 and the huisarts.
+_DISTRESS_RE = re.compile(
+    r"\b(can\s*t\s+cope|cannot\s+cope|can\s*t\s+take\s+(?:it|this)|want\s+to\s+disappear|"
+    r"want\s+to\s+die|wish\s+i\s+(?:was|were)\s+dead|end\s+(?:it\s+all|my\s+life)|kill\s+myself|"
+    r"suicid\w*|self\s*harm|hurt\s+myself|no\s+reason\s+to\s+live|give\s+up\s+on\s+(?:life|everything)|"
+    r"feel\s+(?:so\s+|very\s+|really\s+)?(?:alone|lonely|hopeless|desperate|depressed)|"
+    r"nobody\s+(?:helps|cares)|so\s+overwhelmed|completely\s+overwhelmed)\b",
+    re.I,
+)
+
+DISTRESS_SUPPORT_TEXT = (
+    "I'm really sorry you're feeling this way—moving to a new country and dealing with all these "
+    "letters can be a lot, and you don't have to handle it alone.\n"
+    "• If you are thinking about suicide or feel you can't go on, please contact **113 Zelfmoordpreventie**: "
+    "call **113** or **0800-0113** (free, 24/7), or chat via **113.nl**. In an emergency call **112**.\n"
+    "• Your **huisarts** (GP) can also help and refer you to support.\n"
+    "• For the letters themselves: paste one letter (without personal details) and I'll explain it step by "
+    "step. Free help with money or debt problems is available via your municipality (*schuldhulpverlening*) "
+    "or Het Juridisch Loket (0800-8020)."
+)
+
+
+def mentions_distress(text: Optional[str]) -> bool:
+    return bool(_DISTRESS_RE.search(normalise(text)))
+
+
+_REMISSION_CUE_RE = re.compile(
+    r"\b(waive\w*|no\s+income|(?:any\s+)?way\s+(?:to\s+)?not\s+(?:have\s+to\s+)?pay|"
+    r"can\s*t\s+afford|cannot\s+afford|too\s+poor|not\s+enough\s+money)\b",
+    re.I,
+)
+
+_OBJECTION_CUE_RE = re.compile(
+    r"\b(can\s+i\s+(?:object|appeal|complain)|object\s+to|objection|appeal\s+(?:the|this|it)|"
+    r"disagree\s+with\s+(?:the|this|my)\s+(?:bill|amount|tax|letter|assessment|aanslag))\b",
+    re.I,
+)
+
+_VERIFY_LETTER_RE = re.compile(
+    r"\b((?:really|actually|genuinely|truly)\s+from\s+(?:the\s+)?\w+|is\s+(?:this|it|the\s+letter)\s+(?:real|legit\w*|genuine|fake)|"
+    r"fake\s+(?:letter|email|bill)|check\s+if\s+(?:a|the|this)\s+letter\s+is\s+real)\b",
+    re.I,
+)
+
+VERIFY_LETTER_TEXT = (
+    "To check whether a letter is really from your municipality (or another government body):\n"
+    "• Don't use the phone number, link, or QR code in a suspicious letter—look up the official contact "
+    "details yourself (for a municipality: **[city].nl** or **14 + area code**; for the Belastingdienst: "
+    "0800-0543).\n"
+    "• Log in with DigiD to **MijnOverheid** or the organisation's own portal to see whether the bill or "
+    "message is really there.\n"
+    "• Government bodies never ask for payment in gift cards or crypto, or for your DigiD login. If in doubt, "
+    "report it to the **Fraudehelpdesk** (fraudehelpdesk.nl)."
+)
+
+# Strong off-topic words override an in-scope word in the same message
+# ("order a pizza to my BRP address", "is the IND weather nice").
+_STRONG_OFF_TOPIC = {
+    "pizza", "burger", "sushi", "weather", "forecast", "joke", "jokes", "riddle", "poem", "song",
+    "movie", "recipe", "hotel", "flight", "restaurant",
+}
+
+
+def has_strong_off_topic(text: Optional[str]) -> bool:
+    norm = normalise(text)
+    return bool(norm) and bool(set(norm.split()) & _STRONG_OFF_TOPIC)
 
 
 # --- Permit flow: pre-fill nationality, duration and city from the opening message ---
@@ -2624,8 +2819,17 @@ def housing_problem_reply(text: Optional[str]) -> Optional[str]:
 
 
 _GOODBYE_SHORT_RE = re.compile(
-    r"^(?:(?:no\s+|ok\s+|okay\s+)?(?:thanks?\s+)?(?:bye|goodbye|bye bye|see you|see ya|cya|later|doei|dag|tot ziens|no thanks|"
-    r"that\s?s all|that\s?s it|that\s?s it for now|that\s?s all for now|nothing else|all good|i m done|im done|i am done))[!.\s]*$",
+    r"^(?:(?:no|ok|okay|great|perfect|cool|alright|cheers|thanks?|thank\s+you)[\s,!.]+)*"
+    r"(?:bye|goodbye|bye bye|bye now|bye for now|see you|see ya|cya|later|doei|dag|tot ziens|no thanks|"
+    r"that\s?s all|that\s?s it|that\s?s it for now|that\s?s all for now|nothing else|all good|i m done|im done|i am done|"
+    r"no more questions?|nothing more)[!.\s]*$",
+    re.I,
+)
+
+
+_NEW_QUESTION_RE = re.compile(
+    r"^(?:(?:ok|okay|so|alright|right|well|and)\s+)*(?:i\s+have\s+|one\s+more\s+|got\s+)?(?:a\s+|one\s+)?"
+    r"(?:new|other|another|different|next)\s+question\s*$",
     re.I,
 )
 
@@ -2641,13 +2845,23 @@ def _try_deterministic_in_scope_recovery(message: str) -> Optional[str]:
     # 0. Safety first: scams and violence get a direct, deterministic answer.
     if is_scam_report(clean):
         return SCAM_WARNING_TEXT
+    if mentions_distress(clean):
+        return DISTRESS_SUPPORT_TEXT
     if mentions_violence(clean):
         return VIOLENCE_SAFETY_TEXT
+    if has_strong_off_topic(clean):
+        return None
+    if _VERIFY_LETTER_RE.search(normalise(clean)):
+        return VERIFY_LETTER_TEXT
 
     # 0b. Common newcomer questions outside SettleNL's scope -> short referral.
     referral = near_scope_referral(clean)
     if referral:
         return referral
+
+    # 0c. "ok new question" / "I have another question"
+    if _NEW_QUESTION_RE.match(norm):
+        return "Sure! What would you like to ask?"
 
     # 1. Pure greeting ("hi", "hello", "good morning")
     if _GREET_RE.match(norm) and len(tokens) <= 4 and not (tokens & OFF_TOPIC_KEYWORDS):
@@ -2658,7 +2872,7 @@ def _try_deterministic_in_scope_recovery(message: str) -> Optional[str]:
         return _GOODBYE_TEXT
 
     # 3. Genuine gratitude ("thanks!", "thank you")
-    if _GRATITUDE_RE.search(norm) and len(tokens) <= 6 and not (tokens & OFF_TOPIC_KEYWORDS):
+    if _GRATITUDE_RE.search(norm) and len(tokens) <= 8 and not (tokens & OFF_TOPIC_KEYWORDS):
         return (
             "You're welcome! I'm here whenever you have a question about official Dutch "
             "letters or terms, local taxes, permits and registration, DigiD/moving, "
@@ -2706,8 +2920,10 @@ def _try_deterministic_in_scope_recovery(message: str) -> Optional[str]:
     # 6b. Payment questions that the LLM punted on ("what happens if I don't pay", "can I pay in parts")
     if _NON_PAYMENT_RE.search(norm):
         return NON_PAYMENT_TEXT
-    if _PAY_IN_PARTS_RE.search(norm):
+    if _PAY_IN_PARTS_RE.search(norm) or _REMISSION_CUE_RE.search(norm):
         return build_tax_answer("remission_payment", "how_to_pay_or_reduce")
+    if _OBJECTION_CUE_RE.search(norm):
+        return GLOSSARY["bezwaar"]["explanation"]
     if _TOESLAGEN_CUE_RE.search(norm):
         return TOESLAGEN_TEXT
     inferred_tax = infer_tax_type(clean)
@@ -2883,6 +3099,12 @@ class ActionExplainToeslagen(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        if latest and not _TOESLAGEN_CUE_RE.search(normalise(latest)):
+            other = near_scope_referral(latest)
+            if other:
+                dispatcher.utter_message(text=other)
+                return []
         msg = TOESLAGEN_TEXT
         dispatcher.utter_message(text=msg)
         return []
@@ -2968,6 +3190,10 @@ class ActionExtractTermContext(Action):
         terms = find_terms_in_text(latest)
         if terms:
             return [SlotSet("term", terms[0])]
+        # No glossary word, but an answerable or off-topic question: let the lookup answer it
+        # instead of asking "Which Dutch word would you like me to explain?".
+        if has_strong_off_topic(latest) or _try_deterministic_in_scope_recovery(latest):
+            return [SlotSet("term", latest[:120])]
         return []
 
 
@@ -2992,6 +3218,15 @@ class ActionLookupTerm(Action):
                 events.append(SlotSet("sender", detected_sender))
 
         term_value = tracker.get_slot("term")
+        # "Can you order a pizza to my BRP address?": the in-scope word is not the question.
+        if has_strong_off_topic(message):
+            return events + [
+                SlotSet("term_known", True),
+                SlotSet("term_explanation", SETTLENL_SCOPE_TEXT),
+                SlotSet("suggested_term", None),
+                SlotSet("confirm_suggestion", None),
+                SlotSet("term_retry", False),
+            ]
         key, _, match_type = lookup_term_match(term_value)
 
         # Support explaining 2-3 distinct terms when a user asks about multiple at once
@@ -3042,6 +3277,18 @@ class ActionLookupTerm(Action):
                 SlotSet("suggested_term", key),
                 SlotSet("confirm_suggestion", None),
                 SlotSet("boolean_attempts", 0),
+            ]
+
+        # Not a glossary term, but the message is a question we can answer
+        # (e.g. "how do I know if a letter is really from the gemeente?", "translate ...").
+        recovered = _try_deterministic_in_scope_recovery(message)
+        if recovered and recovered not in (_GREET_TEXT, _GOODBYE_TEXT):
+            return events + [
+                SlotSet("term_known", True),
+                SlotSet("term_explanation", recovered),
+                SlotSet("suggested_term", None),
+                SlotSet("confirm_suggestion", None),
+                SlotSet("term_retry", False),
             ]
 
         # Coherent multi-word off-topic request (e.g. "I would like to order a pizza")
@@ -3253,6 +3500,14 @@ class ActionExplainLetterActions(Action):
         if latest and is_scam_report(latest):
             dispatcher.utter_message(text=SCAM_WARNING_TEXT)
             return []
+        user_typed = re.split(r"\bscreenshot\s+text\s*:", latest, maxsplit=1, flags=re.I)[0]
+        if user_typed and not AMOUNT_RE.search(user_typed):
+            other = near_scope_referral(user_typed)
+            if other is None and _REMISSION_CUE_RE.search(normalise(user_typed)):
+                other = build_tax_answer("remission_payment", "how_to_pay_or_reduce")
+            if other:
+                dispatcher.utter_message(text=other)
+                return []
         # The LLM sometimes overwrites letter_content with a short paraphrase; the uploaded
         # screenshot text is kept separately in a controlled slot, so prefer the richer one.
         letter = _richest_letter_text(tracker)
@@ -3303,9 +3558,10 @@ def infer_tax_question_type(message: str) -> str:
     if re.search(r"\b(who pays|tenant|tennt|landlord|landlrd|owner|renter|homeowner)\b", norm):
         return "who_pays"
     if re.search(
-        r"\b(how to pay|how do i pay|how can i pay|pay in|pay monthly|pay at once|"
+        r"\b(how to pay|how do i pay|how can i pay|pay in (?:parts|instal\w*|terms|one go|full)|pay monthly|pay at once|"
         r"remission|remision|waiver|kwijtscheld\w*|instalment\w*|installment\w*|"
         r"incasso|direct debit|payment plan|betalings\w*|reduce|afford|cannot pay|cant pay|struggle to pay|"
+        r"waive\w*|no income|low income|not pay|"
         r"in parts|termijn\w*)\b",
         norm,
     ):
@@ -3456,6 +3712,12 @@ class ActionValidateTaxType(Action):
         ]
 
 
+def _is_tax_payment_answer(answer: str) -> bool:
+    return answer in (NON_PAYMENT_TEXT, GLOSSARY["bezwaar"]["explanation"]) or answer == build_tax_answer(
+        "remission_payment", "how_to_pay_or_reduce"
+    )
+
+
 class ActionValidateTaxFollowup(Action):
     """Reject off-topic/gibberish replies and seamlessly switch taxes when asked directly."""
 
@@ -3469,7 +3731,32 @@ class ActionValidateTaxFollowup(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         latest = (tracker.latest_message.get("text") or "").strip()
-        if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
+        # A new question that is not about another local tax ("can I object?", "what happens
+        # if I still don't pay?"): answer it and leave the tax flow.
+        if latest and not infer_tax_type(latest):
+            new_answer = _new_question_answer(latest)
+            if new_answer and _is_tax_payment_answer(new_answer):
+                # Still about this tax bill (objection, paying, remission): answer and stay in
+                # the tax flow, so the next follow-up still lands here.
+                dispatcher.utter_message(text=new_answer)
+                return [
+                    SlotSet("tax_followup", None),
+                    SlotSet("tax_followup_valid", False),
+                ]
+            if new_answer:
+                dispatcher.utter_message(text=new_answer)
+                return [
+                    SlotSet("tax_redirected", True),
+                    SlotSet("tax_followup_valid", True),
+                    SlotSet("tax_followup_attempts", 0),
+                ]
+        if latest and _GRATITUDE_RE.search(normalise(latest)) and len(normalise(latest).split()) <= 7:
+            return [
+                SlotSet("tax_followup", "confirm_understanding"),
+                SlotSet("tax_followup_valid", True),
+                SlotSet("tax_followup_attempts", 0),
+            ]
+        if latest and not infer_tax_type(latest) and (is_gibberish(latest) or is_clearly_off_topic(latest)):
             attempts = (tracker.get_slot("tax_followup_attempts") or 0) + 1
             if attempts <= 2:
                 if is_clearly_off_topic(latest):
@@ -3693,6 +3980,27 @@ class ActionValidateCitizenship(Action):
                 SlotSet("citizenship_attempts", 0),
             ]
 
+        # "Italian, staying 2 years": a country inside a longer answer (maybe with the duration too).
+        canonical, is_eu = extract_country_from_text(latest)
+        if canonical is not None and is_eu is not None:
+            if canonical == "Switzerland":
+                note = "Got it—Switzerland is covered by the same EU/EEA free-movement rules."
+            else:
+                note = f"Got it—{canonical} is {'an EU/EEA' if is_eu else 'a non-EU/EEA'} country."
+            dispatcher.utter_message(text=note)
+            found: List[Dict[str, Any]] = [
+                SlotSet("eu_citizen", is_eu),
+                SlotSet("nationality", canonical),
+                SlotSet("citizenship_valid", True),
+                SlotSet("nationality_valid", True),
+                SlotSet("citizenship_attempts", 0),
+                SlotSet("nationality_attempts", 0),
+            ]
+            duration = extract_duration_from_text(latest)
+            if duration:
+                found.extend([SlotSet("stay_duration", duration), SlotSet("stay_duration_valid", True)])
+            return found
+
         attempts = (tracker.get_slot("citizenship_attempts") or 0) + 1
         if is_clearly_off_topic(raw) and attempts <= 2:
             dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
@@ -3860,9 +4168,15 @@ class ActionExtractPermitContext(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         latest = (tracker.latest_message.get("text") or "").strip()
-        events: List[Dict[str, Any]] = [SlotSet("permit_domestic_move", False)]
+        events: List[Dict[str, Any]] = [SlotSet("permit_domestic_move", False), SlotSet("handled_elsewhere", False)]
         if not latest or is_gibberish(latest):
             return events
+
+        # "How do I extend my residence permit?" is not the permit check: answer it directly.
+        referral = near_scope_referral(latest)
+        if referral:
+            dispatcher.utter_message(text=referral)
+            return [SlotSet("permit_domestic_move", False), SlotSet("handled_elsewhere", True)]
 
         # "I'm moving from Zwolle to Den Haag" is a move inside NL -> hand over to check_digid_move.
         if is_domestic_move(latest) or _MOVE_REPORT_RE.search(normalise(latest)) or re.search(r"\bdigid\b", normalise(latest)):
@@ -4600,6 +4914,83 @@ class ActionHandleHousingIssue(Action):
 # ---------------------------------------------------------------------------
 
 
+_YES_NO_START_RE = re.compile(
+    r"^(?:yes|yeah|yep|yup|ya|sure|ok|okay|please|no|nope|nah|not|nee|ja|definitely|of\s+course|absolutely)\b",
+    re.I,
+)
+
+
+_GUIDE_INTENT_RE = re.compile(
+    r"\b(register\w*|registration|inschrijv\w*|brp|report\w*\s+(?:my\s+|the\s+|a\s+)?move|steps?|checklist|guide|appointment)\b",
+    re.I,
+)
+
+
+def _new_question_answer(text: Optional[str]) -> Optional[str]:
+    """Answer for a message that is a new question rather than a yes/no reply, else None."""
+    norm = normalise(text)
+    if not norm or len(norm.split()) < 4 or _YES_NO_START_RE.match(norm):
+        return None
+    # "how do I register?", "send me the steps": that is a yes to the guide, not a new question.
+    if _GUIDE_INTENT_RE.search(norm):
+        return None
+    recovered = _try_deterministic_in_scope_recovery(text or "")
+    if not recovered or recovered in (_GOODBYE_TEXT, _GREET_TEXT, SETTLENL_SCOPE_TEXT):
+        return None
+    if recovered.startswith(("You're welcome!", "No problem! The EU/EEA")):
+        return None
+    return recovered
+
+
+class ActionDeclineGuideAck(Action):
+    """Say 'no problem' after a declined guide, unless we just answered a new question instead."""
+
+    def name(self) -> str:
+        return "action_decline_guide_ack"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> List[Dict[str, Any]]:
+        if tracker.get_slot("new_question_answered"):
+            return [SlotSet("new_question_answered", False)]
+        dispatcher.utter_message(text="No problem! You can check the website whenever you're ready.")
+        return []
+
+
+class ActionGoodbyeUnlessAnswered(Action):
+    """Say goodbye after 'anything else? -> no', unless we just answered a new question instead."""
+
+    def name(self) -> str:
+        return "action_goodbye_unless_answered"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> List[Dict[str, Any]]:
+        if tracker.get_slot("new_question_answered"):
+            return [SlotSet("new_question_answered", False)]
+        dispatcher.utter_message(text=_GOODBYE_TEXT)
+        return []
+
+
+class ActionHandleHumanHandoff(Action):
+    """Replace Rasa's default 'cannot connect you to a human' with safety help or an in-scope answer."""
+
+    def name(self) -> str:
+        return "action_handle_human_handoff"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> List[Dict[str, Any]]:
+        message = (tracker.latest_message.get("text") or "").strip()
+        recovered = _try_deterministic_in_scope_recovery(message)
+        if recovered and recovered != SETTLENL_SCOPE_TEXT:
+            dispatcher.utter_message(text=recovered)
+            return []
+        dispatcher.utter_message(
+            text=(
+                "I can't connect you to a person, but here is who can help: your **municipality** "
+                "(phone **14 + area code**) for registration and local taxes, Het Juridisch Loket "
+                "(**0800-8020**, free) for legal questions, and **113** (0800-0113) if you are struggling "
+                "emotionally. In an emergency call **112**."
+            )
+        )
+        return []
+
+
 class ActionValidateBooleanReply(Action):
     """Conservative guard rejecting clear off-topic/gibberish on yes/no prompts,
     while smartly accepting a Dutch city name or duration update on the registration guide prompt."""
@@ -4614,6 +5005,26 @@ class ActionValidateBooleanReply(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         latest = (tracker.latest_message.get("text") or "").strip()
+        # A new question instead of a yes/no ("a year later he won't return the deposit",
+        # "what if I ignore this one too?"): answer it and close the yes/no step quietly.
+        new_answer = _new_question_answer(latest)
+        if new_answer and not normalize_municipality(latest)[2]:
+            dispatcher.utter_message(text=new_answer)
+            answered: List[Dict[str, Any]] = [SlotSet("boolean_reply_valid", True), SlotSet("boolean_attempts", 0)]
+            for slot in ("want_housing_guide", "want_registration_guide", "want_move_guide", "anything_else"):
+                if tracker.get_slot(slot) is not None:
+                    answered.append(SlotSet(slot, False))
+            answered.append(SlotSet("new_question_answered", True))
+            return answered
+        # "so do I need to register in the BRP?" on the guide offer means yes.
+        guide_yes: List[Dict[str, Any]] = []
+        norm_latest = normalise(latest)
+        if latest and _GUIDE_INTENT_RE.search(norm_latest) and not re.match(r"^(?:no|nope|nah|not)\b", norm_latest):
+            for slot in ("want_housing_guide", "want_registration_guide", "want_move_guide"):
+                if tracker.get_slot(slot) is False:
+                    guide_yes.append(SlotSet(slot, True))
+        if guide_yes:
+            return [SlotSet("boolean_reply_valid", True), SlotSet("boolean_attempts", 0)] + guide_yes
         if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
             attempts = (tracker.get_slot("boolean_attempts") or 0) + 1
             if attempts <= 2:

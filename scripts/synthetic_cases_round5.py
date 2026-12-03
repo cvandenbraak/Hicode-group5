@@ -102,7 +102,9 @@ def build_round5_cases() -> List[ChatCase]:
             TurnSpec("I'm Romanian, I work in greenhouses in Westland through an agency, do I need to register?", ["romania", "eu/eea", "4 months"]),
             TurnSpec("only for 3 months this season", ["rni", "4 months or less", "bsn"]),
             TurnSpec("the agency house has 12 people and they take 120 euro per week from my salary", ["westland", "meldpunt", "arbeidsinspectie", "city", "municipality"]),
-            TurnSpec("in Westland, like I said", ["westland", "meldpunt", "arbeidsinspectie"]),
+            # Turn 3 already gives the Westland desk and then offers a checklist, so repeating the
+            # city is an (ambiguous) answer to that offer; the bot may also just move on.
+            TurnSpec("in Westland, like I said", ["westland", "meldpunt", "arbeidsinspectie", "anything else"], ["goodbye"]),
         ]),
         ChatCase("LJ08", "long_journeys", [  # Chinese PhD Delft
             TurnSpec("I'm a Chinese PhD student starting in Delft, it takes 4 years", ["china", "non-eu", "residence permit", "ind"]),

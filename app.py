@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import uuid
 from dotenv import load_dotenv
 from flask import Flask, send_from_directory, request, jsonify
@@ -315,6 +316,25 @@ def send_multimodal():
         }), 500
 
 
+def _shorten_long_message(message, limit=MAX_RASA_MESSAGE_CHARS):
+    """Keep long rambling messages under Rasa's 420-char LLM limit.
+
+    The actual question is usually at the end, so keep the last sentences that fit.
+    """
+    text = " ".join(message.split())
+    if len(text) <= limit:
+        return message
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    kept = []
+    for sentence in reversed(sentences):
+        if len(" ".join([sentence] + kept)) > limit:
+            break
+        kept.insert(0, sentence)
+    if not kept:
+        return text[-limit:]
+    return " ".join(kept)
+
+
 # Handle Rasa messages
 @app.route('/api/send_message', methods=['POST'])
 def send_message():
@@ -324,6 +344,8 @@ def send_message():
     sender_id = _resolve_sender_id(data, context)
 
     rasa_url = os.environ.get('RASA_URL', DEFAULT_RASA_URL)
+    if isinstance(message, str):
+        message = _shorten_long_message(message)
     payload = {
         "sender": sender_id,
         "message": message,

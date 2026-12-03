@@ -31,6 +31,14 @@ flows:
     steps:
       - action: action_handle_search_fallback
 
+  pattern_human_handoff:
+    description: |
+      The user asks for a human or expresses distress that the bot cannot handle.
+      Give safety help or the right contact instead of a generic refusal.
+    name: pattern human handoff
+    steps:
+      - action: action_handle_human_handoff
+
   pattern_continue_interrupted:
     description: Cleanly drop superseded flows when the user switches to a new topic instead of interrupting later turns.
     name: pattern continue interrupted
@@ -72,6 +80,12 @@ flows:
       - id: do_cancel
         action: action_cancel_flow
         next:
+          - if: slots.cancel_followup_text
+            then:
+              - set_slots:
+                  - cancel_mode: null
+              - action: action_utter_cancel_followup
+                next: END
           - if: context.canceled_name == "offer more help"
             then:
               - set_slots:
@@ -83,12 +97,6 @@ flows:
               - set_slots:
                   - cancel_mode: null
               - action: utter_decline_guide_ack
-                next: END
-          - if: slots.cancel_followup_text
-            then:
-              - set_slots:
-                  - cancel_mode: null
-              - action: action_utter_cancel_followup
                 next: END
           - else:
               - set_slots:
