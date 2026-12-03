@@ -1271,7 +1271,7 @@ def infer_tax_type(message: Optional[str]) -> Optional[str]:
         return "property_tax"
     if re.search(r"\b(water\s*board|water\s*tax|watr\s*tax|waterschap\w*|zuiverings\w*)\b", norm):
         return "water_tax"
-    if re.search(r"\b(remission|remision|waiver|kwijtscheld\w*|payment\s*plan|betalings\w*|incasso|instalment|installment)\b", norm):
+    if re.search(r"\b(remission|remision|waiver|kwijtscheld\w*|payment\s*plan|betalings\w*|incasso|instalments?|installments?|termijn\w*|pay\w*\s+in\s+parts)\b", norm):
         return "remission_payment"
     if re.search(r"\b(rental|renting|tenants?|renters?)\b", norm) and re.search(r"\b(tax\w*|belasting\w*|charge\w*|fee\w*)\b", norm):
         return "rental_taxes"
@@ -1339,8 +1339,51 @@ def build_letter_action_steps(letter: str) -> str:
             "sender right away if you need a payment plan."
         )
 
-    is_tax_bill = bool(terms & _TAX_LETTER_TERMS) or bool(amounts)
-    if is_tax_bill:
+    is_toeslagen = bool(re.search(r"\b(toeslag\w*|huurtoeslag|zorgtoeslag|kinderopvangtoeslag|kindgebonden)\b", norm))
+    is_health_insurance = bool(re.search(
+        r"\b(zorgverzeker\w*|basisverzekering|aanvullende\s+verzekering|polisblad|polis|eigen\s+risico)\b", norm
+    ))
+    is_brp_address_check = bool(re.search(r"\bonderzoek\b", norm) and re.search(r"\b(adres\w*|brp|ingeschreven)\b", norm))
+    is_tax_bill = (bool(terms & _TAX_LETTER_TERMS) or bool(amounts)) and not (
+        is_toeslagen or is_health_insurance or is_brp_address_check
+    )
+    if is_toeslagen:
+        kind = "huurtoeslag (rent allowance)" if "huurtoeslag" in norm else (
+            "zorgtoeslag (healthcare allowance)" if "zorgtoeslag" in norm else "an allowance (toeslag)"
+        )
+        amt_note = f" The amount mentioned is {', '.join(amounts)}." if amounts else ""
+        steps.extend([
+            f"1. **What it is:** a letter from **Dienst Toeslagen** (part of the Belastingdienst) about "
+            f"{kind}.{amt_note} A *voorlopige toekenning* is a provisional decision paid monthly; the final "
+            "amount is settled later based on your actual income.",
+            "2. **Check the details in Mijn toeslagen** (log in with DigiD at **toeslagen.nl**): your income, "
+            "rent, household members, and bank account.",
+            "3. **Report changes quickly** (new income, moving, someone moving in or out). If your income "
+            "turns out higher than estimated, you may have to **pay money back** later.",
+            "4. **Disagree?** You can file **bezwaar** (objection) within **6 weeks** of the letter date.",
+        ])
+    elif is_health_insurance:
+        steps.extend([
+            "1. **What it is:** a letter or policy statement (*polisblad*) from your **health insurer** "
+            "(*zorgverzekeraar*). Basic health insurance (*zorgverzekering / basisverzekering*) is "
+            "mandatory if you live or work in the Netherlands.",
+            "2. **Check the monthly premium and your eigen risico** (compulsory deductible, currently "
+            "€385 per year) — you pay that part of most care costs yourself before insurance pays.",
+            "3. **Pay the premium on time**, e.g. by direct debit (*automatische incasso*); unpaid "
+            "premiums lead to reminders and extra costs.",
+            "4. **Low income?** Check whether you can get **zorgtoeslag** (healthcare allowance) via "
+            "**toeslagen.nl**.",
+        ])
+    elif is_brp_address_check:
+        steps.extend([
+            "1. **What it is:** the municipality is investigating whether you still live at the address "
+            "where you are registered in the **BRP** (*adresonderzoek*).",
+            "2. **Respond before the deadline** in the letter: confirm where you live, or report your "
+            "move if you moved. If you don't respond, they can deregister you, which can affect your "
+            "BSN-linked services, allowances, and residence status.",
+            "3. Contact the municipality using the phone number or website printed on the letter.",
+        ])
+    elif is_tax_bill:
         idx = len(steps) + 1
         steps.append(
             f"{idx}. **Check the details on the bill:** Verify your name, address, and the number "
@@ -1740,7 +1783,22 @@ class ActionHandleChitchat(Action):
         norm = normalise(message)
         tokens = set(norm.split())
 
-        # 1a. Mid-flow EU/EEA country list clarification ("idk what's in the eu?")
+        # 1a. "not sure" while we're asking about the length of stay (nationality already known)
+        if (
+            tracker.get_slot("nationality_valid")
+            and not tracker.get_slot("stay_duration_valid")
+            and _EU_UNCERTAINTY_RE.search(norm)
+            and not (tokens & {"eu", "eea", "country", "countries"})
+        ):
+            dispatcher.utter_message(
+                text=(
+                    "No problem—just go by your current plan. The key threshold is **4 months**: "
+                    "longer than 4 months means BRP registration; 4 months or less means RNI if you need a BSN."
+                )
+            )
+            return [SlotSet("rephrase_count", 0)]
+
+        # 1b. Mid-flow EU/EEA country list clarification ("idk what's in the eu?")
         if _EU_UNCERTAINTY_RE.search(norm):
             dispatcher.utter_message(
                 text=(
@@ -1857,7 +1915,13 @@ class ActionHandleChitchat(Action):
             )
             return [SlotSet("rephrase_count", 0)]
 
-        # 5. Everything else (e.g. "I would like to order a pizza", "Where can I buy a used bicycle?")
+        # 5. In-scope recoveries (goodbye, referrals, scams, terms, taxes...) before the scope text
+        recovered = _try_deterministic_in_scope_recovery(message)
+        if recovered:
+            dispatcher.utter_message(text=recovered)
+            return [SlotSet("rephrase_count", 0)]
+
+        # 6. Everything else (e.g. "I would like to order a pizza", "Where can I buy a used bicycle?")
         dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
         return [SlotSet("rephrase_count", 0)]
 
@@ -1992,7 +2056,14 @@ class ActionHandleGoodbye(Action):
 
 
 class ActionCheckCancelOffTopic(Action):
-    """Detect when pattern_cancel_flow was triggered by an off-topic message or mid-flow 'why' question."""
+    """Decide what pattern_cancel_flow should do BEFORE the active flow is actually cancelled.
+
+    Sets `cancel_mode`:
+    - "gibberish": keyboard mash -> ask to rephrase and keep the flow
+    - "handled":   a mid-flow "why do you need...?" (or similar) was answered -> keep the flow
+    - "off_topic": coherent off-topic request -> show scope text and keep the flow
+    - "cancel":    a genuine "stop / never mind" -> cancel the flow
+    """
 
     def name(self) -> str:
         return "action_check_cancel_off_topic"
@@ -2004,17 +2075,414 @@ class ActionCheckCancelOffTopic(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         message = (tracker.latest_message.get("text") or "").strip()
-        if message and re.search(r"\bwhy\b", normalise(message)):
+        norm = normalise(message)
+        if message and is_gibberish(message):
+            return [SlotSet("cancel_mode", "gibberish"), SlotSet("cancel_was_off_topic", False)]
+        if message and re.search(r"\bwhy\b", norm):
             recovered = _try_deterministic_in_scope_recovery(message)
             if recovered:
                 dispatcher.utter_message(text=recovered)
-                return [SlotSet("cancel_was_off_topic", False)]
-        is_off = bool(message and (has_off_topic_override(message) or is_clearly_off_topic(message)))
-        return [SlotSet("cancel_was_off_topic", is_off)]
+                return [SlotSet("cancel_mode", "handled"), SlotSet("cancel_was_off_topic", False)]
+        is_explicit_stop = bool(re.search(
+            r"\b(cancel|stop|never\s*mind|nevermind|forget\s+(?:it|that|about\s+it)|quit|exit|"
+            r"don\s*t\s+want|dont\s+want|no\s+longer|not\s+anymore|skip)\b",
+            norm,
+        ))
+        if message and not is_explicit_stop and (has_off_topic_override(message) or is_clearly_off_topic(message)):
+            return [SlotSet("cancel_mode", "off_topic"), SlotSet("cancel_was_off_topic", True)]
+        # A short answer we simply didn't recognise (e.g. "Atlantis" as a city) is a failed answer,
+        # not a request to stop: keep the flow so it asks the question again.
+        if (
+            message
+            and not is_explicit_stop
+            and len(norm.split()) <= 3
+            and not has_conversational_reply_signal(message)
+        ):
+            dispatcher.utter_message(text="Sorry, I didn't recognise that answer.")
+            return [SlotSet("cancel_mode", "handled"), SlotSet("cancel_was_off_topic", False)]
+        return [SlotSet("cancel_mode", "cancel"), SlotSet("cancel_was_off_topic", False)]
+
+
+# ---------------------------------------------------------------------------
+# Deterministic helpers added after synthetic eval round 4
+# ---------------------------------------------------------------------------
+
+
+TOESLAGEN_TEXT = (
+    "In the Netherlands, income-based government allowances are called **toeslagen** and are "
+    "handled by **Dienst Toeslagen** (**toeslagen.nl**). The main ones for newcomers are:\n"
+    "• **Huurtoeslag (rent support / rent allowance):** helps pay rent if you are 18+, "
+    "registered in the BRP at the address, live in an **independent living space** "
+    "(*zelfstandige woonruimte* with its own entrance, kitchen, and toilet—not a shared room), "
+    "and meet income, savings, and rent limits (plus EU/EEA citizenship or a qualifying residence permit).\n"
+    "• **Zorgtoeslag (healthcare allowance):** helps pay mandatory Dutch basic health insurance "
+    "if you are 18+ and your income/savings are below the threshold.\n\n"
+    "**How to check if you qualify:**\n"
+    "1. Go to **toeslagen.nl** and run the free anonymous trial calculation (**Proefberekening toeslagen**).\n"
+    "2. If eligible, log in to **Mijn Toeslagen** with your **DigiD** to apply."
+)
+
+_TOESLAGEN_CUE_RE = re.compile(
+    r"\b(toeslag\w*|huurtoeslag|zorgtoeslag|rent\s+(?:support|allowance|subsidy|benefit)|"
+    r"housing\s+(?:allowance|benefit)|money\s+back\s+for\s+(?:my\s+)?rent|help\s+(?:paying|with)\s+(?:my\s+)?rent|"
+    r"allowance|benefit\s+from\s+rent)\b",
+    re.I,
+)
+
+_SHORT_SCOPE_TAIL = (
+    "\n\nWhat I can help with: Dutch letters and terms, local taxes, residence permits and "
+    "BRP/RNI registration, DigiD and reporting a move, and housing issues."
+)
+
+# Near-scope questions newcomers often ask that SettleNL does not cover itself:
+# give a short, safe referral instead of "please rephrase" or a wrong flow.
+_NEAR_SCOPE_RULES: List[Tuple[re.Pattern, str]] = [
+    (
+        re.compile(r"\b(driv\w*\s+licen[cs]e|driver\s*s?\s+licen[cs]e|rijbewijs)\b", re.I),
+        "Sorry, I can't help with driving licences in detail. Exchanging a foreign driving licence "
+        "is handled by the **RDW** (**rdw.nl**): whether you can swap it directly or need to pass "
+        "the **CBR** exam depends on the country that issued it.",
+    ),
+    (
+        re.compile(r"\b(number\s*plates?|license\s*plates?|licence\s*plates?|kenteken\w*|"
+                   r"(?:register|import\w*)\s+(?:a\s+|my\s+)?(?:car|vehicle)|motorrijtuigenbelasting|road\s+tax)\b", re.I),
+        "Sorry, I can't help with vehicle registration. Importing or registering a car (Dutch number "
+        "plates) is handled by the **RDW** (**rdw.nl**); road tax (*motorrijtuigenbelasting*) is "
+        "collected by the **Belastingdienst**.",
+    ),
+    (
+        re.compile(r"\b(income\s+tax\w*|tax\s+return\w*|aangifte|inkomstenbelasting|30\s*%?\s*ruling|"
+                   r"payroll\s+tax|loonheffing|box\s*[123]|vat)\b", re.I),
+        "Sorry, I can't help with national income tax. Income tax returns (*aangifte "
+        "inkomstenbelasting*) are handled by the **Belastingdienst** (**belastingdienst.nl**, "
+        "phone 0800-0543). I only cover local taxes from your municipality and water board, such as "
+        "waste, sewage, property (OZB), and water board tax.",
+    ),
+    (
+        re.compile(r"\b(bank\s+account|open\s+(?:a\s+)?bank|bankrekening)\b", re.I),
+        "Sorry, I can't help with opening a bank account. Dutch banks (for example ING, ABN AMRO, "
+        "Rabobank, or bunq) usually ask for a valid ID and your **BSN**, which you get after "
+        "registering at your municipality.",
+    ),
+    (
+        re.compile(r"\b(find\w*\s+(?:a\s+)?(?:job|work)|job\s+(?:search|hunt\w*)|looking\s+for\s+(?:a\s+)?(?:job|work)|"
+                   r"vacanc\w*|vacature\w*)\b", re.I),
+        "Sorry, I can't help with finding a job. Good starting points are **werk.nl** (UWV), job sites "
+        "such as LinkedIn or Indeed, and recruitment agencies (*uitzendbureaus*).",
+    ),
+    (
+        re.compile(r"\b(naturali[sz]\w*|become\s+(?:a\s+)?dutch(?:\s+citizen)?|dutch\s+(?:passport|nationality|citizenship)|"
+                   r"citizenship\s+test)\b", re.I),
+        "Sorry, I can't help with naturalisation in detail. Becoming a Dutch citizen (naturalisation) "
+        "is handled by the **IND** (**ind.nl**) via your municipality. You usually need about 5 years "
+        "of legal residence and to pass the civic integration exam (*inburgering*).",
+    ),
+    (
+        re.compile(r"\b(primary\s+school|secondary\s+school|enrol\w*\s+(?:my\s+)?(?:child|kid|son|daughter)|"
+                   r"(?:child|kid)\w*\s+(?:to|in)\s+school|daycare|kinderopvang|basisschool)\b", re.I),
+        "Sorry, I can't help with school enrolment. You normally register your child directly with the "
+        "school; your municipality can tell you which schools are nearby and about compulsory "
+        "education (*leerplicht*) from age 5.",
+    ),
+    (
+        re.compile(r"\b(mortgage\w*|hypotheek|buy\s+(?:a\s+)?(?:house|home|apartment))\b", re.I),
+        "Sorry, I can't help with buying a home or mortgages. An independent mortgage advisor "
+        "(*hypotheekadviseur*) can explain your options.",
+    ),
+    (
+        re.compile(r"\b(best|cheapest|which|compare)\b.*\b(health\s+insurance|insurer|zorgverzekeraar|zorgverzekering)\b", re.I),
+        "Sorry, I can't recommend a specific insurer. Basic Dutch health insurance (*basisverzekering*) "
+        "is mandatory if you live or work here, and the basic package is the same at every insurer, so "
+        "you can compare prices on an independent comparison site. If your income is low, check "
+        "**zorgtoeslag** on toeslagen.nl.",
+    ),
+    (
+        re.compile(r"\bminimum\s+wage|minimumloon\b", re.I),
+        "Sorry, I can't help with wages. The current Dutch minimum wage (*minimumloon*) is published "
+        "on **rijksoverheid.nl**.",
+    ),
+    (
+        re.compile(r"\b(write|draft|fill\s+in|compose)\b.*\b(letter|bezwaar\w*|objection)\b.*\b(for\s+me|on\s+my\s+behalf)\b", re.I),
+        "Sorry, I can't write or submit letters for you. For an objection (*bezwaar*), you normally "
+        "have **6 weeks** from the letter date: state your name, address, the letter's date and "
+        "reference number, why you disagree, and sign it. Many municipalities let you file bezwaar "
+        "online with DigiD. Het Juridisch Loket (0800-8020) gives free advice.",
+    ),
+]
+
+
+def near_scope_referral(text: Optional[str]) -> Optional[str]:
+    """Return a short referral for common newcomer questions that are outside SettleNL's scope."""
+    norm = normalise(text)
+    if not norm:
+        return None
+    for pattern, reply in _NEAR_SCOPE_RULES:
+        if pattern.search(norm):
+            return reply + _SHORT_SCOPE_TAIL
+    return None
+
+
+_SCAM_RE = re.compile(
+    r"\b(gift\s*cards?|giftcards?|itunes|google\s+play\s+cards?|bitcoin|crypto|western\s+union|"
+    r"pay\s+(?:right\s+)?now\s+(?:or|with|by)|(?:called|phoned|whatsapp\w*|texted|sms\w*)\s+(?:me\s+)?"
+    r"(?:saying|claiming|pretending)|(?:pretend\w*|claim\w*)\s+to\s+be\s+from|is\s+this\s+(?:a\s+)?scam|"
+    r"phishing|suspicious\s+(?:call|email|message|link|sms))\b",
+    re.I,
+)
+
+SCAM_WARNING_TEXT = (
+    "⚠️ This sounds like a **scam**. Dutch government organisations such as the Belastingdienst, "
+    "your municipality, or the IND **never** ask you to pay with gift cards, crypto, or by phone "
+    "under time pressure, and never ask for your DigiD login.\n"
+    "• **Do not pay** and do not share personal or bank details.\n"
+    "• Hang up and check your real situation via the official website or phone number "
+    "(for example belastingdienst.nl / 0800-0543, or MijnOverheid).\n"
+    "• You can report fraud to the **Fraudehelpdesk** (fraudehelpdesk.nl, 088-786 73 72), and to the "
+    "police (0900-8844) if you already paid."
+)
+
+
+def is_scam_report(text: Optional[str]) -> bool:
+    return bool(_SCAM_RE.search(normalise(text)))
+
+
+_NON_PAYMENT_RE = re.compile(
+    r"\b(?:what\s+(?:happens|will\s+happen)\s+if\s+i\s+(?:don\s*t|dont|do\s+not|cannot|can\s*t|cant)\s+pay|"
+    r"(?:if|when)\s+i\s+(?:don\s*t|dont|do\s+not)\s+pay|(?:don\s*t|dont|didn\s*t|didnt|forgot\s+to)\s+pay\s+(?:on\s+time|in\s+time)|"
+    r"miss\w*\s+the\s+(?:deadline|payment|vervaldatum)|pay\w*\s+late|late\s+payment|not\s+paid\s+(?:on\s+)?time)\b",
+    re.I,
+)
+
+NON_PAYMENT_TEXT = (
+    "If you don't pay a Dutch tax bill on time, it usually escalates step by step and gets more expensive:\n"
+    "1. **Herinnering** (payment reminder) — sometimes free.\n"
+    "2. **Aanmaning** (formal reminder) — extra costs are added and you get a new short deadline (often 14 days).\n"
+    "3. **Dwangbevel** (writ of enforcement) — more costs; the debt can now be collected by force.\n"
+    "4. **Deurwaarder / belastingdeurwaarder** (bailiff) — can seize wages, benefits, or bank balances, with further fees.\n\n"
+    "**What you can do now:** contact the sender (number on the letter) to ask for a payment plan "
+    "(*betalingsregeling*), and if your income and savings are low, apply for **kwijtschelding** "
+    "(tax remission). For free debt help, contact your municipality (*schuldhulpverlening*) or Het Juridisch Loket."
+)
+
+
+_PAY_IN_PARTS_RE = re.compile(
+    r"\b(pay\w*\s+(?:it\s+|this\s+)?in\s+(?:parts|instal+ments?|terms|termijnen)|pay\w*\s+(?:it\s+)?(?:monthly|per\s+month|each\s+month)|"
+    r"spread\s+(?:the\s+)?payments?|split\s+(?:the\s+)?(?:payment|bill)|termijn\w*|payment\s+plan|"
+    r"betalingsregeling|direct\s+debit|automatische\s+incasso)\b",
+    re.I,
+)
+
+
+_VIOLENCE_RE = re.compile(
+    r"\b(hit|hits|hitting|beat|beats|beaten|punch\w*|kick\w*|slap\w*|assault\w*|attack\w*|hurt\w*|"
+    r"violen\w*|weapon|knife|gun|kill\w*|threaten\w*\s+(?:to\s+)?(?:hurt|kill|beat|hit)|"
+    r"threat\w*\s+(?:of\s+)?violence|in\s+danger|unsafe\s+for\s+me|scared\s+for\s+my\s+life|abus\w*)\b",
+    re.I,
+)
+
+VIOLENCE_SAFETY_TEXT = (
+    "I'm really sorry this is happening. **Violence or threats are a police matter:** if you are in "
+    "immediate danger, call **112** now. For non-urgent reports to the police, call **0900-8844**. "
+    "Veilig Thuis (**0800-2000**, free, 24/7) can also help if you feel unsafe where you live."
+)
+
+
+def mentions_violence(text: Optional[str]) -> bool:
+    return bool(_VIOLENCE_RE.search(normalise(text)))
+
+
+# --- Permit flow: pre-fill nationality, duration and city from the opening message ---
+
+_NON_NATIONALITY_COUNTRIES = {"Netherlands"}
+_COUNTRY_INTRO_RE = re.compile(
+    r"\b(?:i\s*m|i\s+am|im|from|citizen\s+of|nationality\s+is|passport\s+(?:is\s+)?from|come\s+from|coming\s+from|"
+    r"born\s+in|ich\s+bin)\s+(?:an?\s+|the\s+)?([a-z][a-z\s-]{2,30})",
+    re.I,
+)
+_DURATION_PHRASE_RE = re.compile(
+    r"\b(?:(?:\d+(?:[.,]\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half\s+a)\s*"
+    r"(?:years?|yrs?|months?|mnths?|weeks?|wks?|days?)(?:\s+and\s+a\s+half)?|"
+    r"permanen\w*|forever|indefinite\w*|long\s*term|short\s*term|short\s*stay)\b",
+    re.I,
+)
+_NUMBER_WORDS = {
+    "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
+    "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12",
+}
+
+
+def extract_country_from_text(text: Optional[str]) -> Tuple[Optional[str], Optional[bool]]:
+    """Find the user's own country/nationality inside a longer sentence (never the Netherlands)."""
+    norm = normalise(text)
+    if not norm or is_gibberish(text):
+        return None, None
+    tokens = norm.split()
+
+    # 1. Exact country/demonym n-grams anywhere in the message (e.g. "I'm Indian", "a US citizen").
+    for win in (3, 2, 1):
+        for start in range(0, max(0, len(tokens) - win + 1)):
+            chunk = " ".join(tokens[start : start + win])
+            if chunk in COUNTRY_STOPLIST or len(chunk) < 2:
+                continue
+            hit = COUNTRY_EXACT_MAP.get(chunk)
+            if hit and hit[0] not in _NON_NATIONALITY_COUNTRIES:
+                return hit[0], hit[1]
+
+    # "US citizen" / "US passport" ("us" alone is too ambiguous to be in the alias list)
+    if re.search(r"\bus\s+(?:citizen\w*|national|passport)\b", norm):
+        hit = COUNTRY_EXACT_MAP.get("usa")
+        if hit:
+            return hit[0], hit[1]
+
+    # 2. Fuzzy match right after carrier phrases ("from marocco", "i am from philipines").
+    for m in _COUNTRY_INTRO_RE.finditer(norm):
+        words = _strip_country_carriers(m.group(1)).split()
+        for win in (3, 2, 1):
+            if len(words) < win:
+                continue
+            cand = " ".join(words[:win])
+            if cand in COUNTRY_STOPLIST:
+                continue
+            # A Dutch city after "from" is a domestic origin, not a nationality.
+            _, _, is_city = _match_single_municipality(cand)
+            if is_city:
+                break
+            canon, is_eu, _ = _fuzzy_match_country_token(cand)
+            if canon and canon not in _NON_NATIONALITY_COUNTRIES:
+                return canon, is_eu
+
+    return None, None
+
+
+def extract_duration_from_text(text: Optional[str]) -> Optional[str]:
+    """Only use explicit durations from an opening message (not yes/no or job heuristics)."""
+    norm = normalise(text)
+    if not norm:
+        return None
+    m = _DURATION_PHRASE_RE.search(norm)
+    if not m:
+        return None
+    phrase = m.group(0)
+    for word, digit in _NUMBER_WORDS.items():
+        phrase = re.sub(rf"\b{word}\b", digit, phrase)
+    phrase = re.sub(r"\bhalf\s+a\s+year\b", "6 months", phrase)
+    phrase = re.sub(r"\ban?\s+(month|week|day)\b", r"1 \1", phrase)
+    return parse_stay_duration(phrase)
+
+
+_CITY_AFTER_PREP_RE = re.compile(r"\b(?:to|in|into|naar)\s+([a-z][a-z\s'-]{1,30})", re.I)
+
+
+def extract_dutch_city(text: Optional[str], preps: str = "to|in|into|naar") -> Optional[str]:
+    """Return a Dutch municipality named after 'to'/'in' (e.g. 'moving to Arnhem for a year')."""
+    norm = normalise(text)
+    if not norm:
+        return None
+    for m in re.finditer(rf"\b(?:{preps})\s+([a-z][a-z\s'-]{{1,30}})", norm):
+        words = m.group(1).split()
+        for win in (3, 2, 1):
+            if len(words) < win:
+                continue
+            cand = " ".join(words[:win])
+            display, info, valid = _match_single_municipality(cand)
+            if valid and display and info:
+                return display
+    return None
+
+
+def is_domestic_move(text: Optional[str]) -> bool:
+    """True for 'moving from <Dutch city> to <Dutch city>' style messages."""
+    norm = normalise(text)
+    m = re.search(r"\bfrom\s+([a-z][a-z\s'-]{1,30}?)\s+to\s+([a-z][a-z\s'-]{1,30})", norm)
+    if not m:
+        return False
+    origin_words = m.group(1).split()
+    for win in (3, 2, 1):
+        if len(origin_words) >= win:
+            _, _, valid = _match_single_municipality(" ".join(origin_words[:win]))
+            if valid:
+                return True
+    return False
+
+
+def tax_flow_redirect(text: Optional[str]) -> Optional[str]:
+    """Answer for messages that landed in the local-tax flow but are really about something else."""
+    clean = (text or "").strip()
+    norm = normalise(clean)
+    if not norm or is_gibberish(clean):
+        return None
+    if is_scam_report(clean):
+        return SCAM_WARNING_TEXT
+    referral = near_scope_referral(clean)
+    if referral:
+        return referral
+    if _NON_PAYMENT_RE.search(norm):
+        return NON_PAYMENT_TEXT
+    if _TOESLAGEN_CUE_RE.search(norm):
+        return TOESLAGEN_TEXT
+    for key in find_terms_in_text(clean):
+        if key in _TAX_LETTER_TERMS or GLOSSARY.get(key, {}).get("category") == "taxes":
+            continue
+        return GLOSSARY[key]["explanation"]
+    return None
+
+
+def user_messages(tracker: Any) -> List[str]:
+    """All user texts in this conversation (oldest first), falling back to the latest message."""
+    texts: List[str] = []
+    for ev in getattr(tracker, "events", None) or []:
+        if isinstance(ev, dict) and ev.get("event") == "user" and ev.get("text"):
+            texts.append(str(ev["text"]))
+    latest = ((getattr(tracker, "latest_message", None) or {}).get("text") or "").strip()
+    if latest and (not texts or texts[-1] != latest):
+        texts.append(latest)
+    return texts
+
+
+def city_mentioned_in(text: Optional[str], display: Optional[str]) -> bool:
+    """True if `display` (a validated municipality) is actually named in `text`, allowing typos."""
+    if not text or not display:
+        return False
+    tokens = normalise(text).split()
+    for win in (3, 2, 1):
+        for start in range(0, max(0, len(tokens) - win + 1)):
+            chunk = " ".join(tokens[start : start + win])
+            if len(chunk) < 3:
+                continue
+            found, _, valid = _match_single_municipality(chunk)
+            if valid and found == display:
+                return True
+    return False
+
+
+def bare_country_reply(text: Optional[str]) -> Optional[str]:
+    """Answer a bare country name (e.g. 'Canada') that arrived outside the permit flow."""
+    norm = normalise(text)
+    if not norm or len(norm.split()) > 4 or is_gibberish(text):
+        return None
+    canon, is_eu, _ = resolve_country(norm)
+    if not canon or canon in _NON_NATIONALITY_COUNTRIES or is_eu is None:
+        return None
+    if is_eu:
+        return (
+            f"Got it—{canon} is an EU/EEA country (or covered by the same free-movement rules), so you do "
+            "**not** need a Dutch residence permit. If you stay **longer than 4 months**, register in the "
+            "**BRP** at your municipality within 5 days of arrival; for **4 months or less**, you can "
+            "register in the **RNI** if you need a BSN. How long are you planning to stay?"
+        )
+    return (
+        f"Got it—{canon} is a non-EU/EEA country. If you stay **longer than 4 months**, you will likely "
+        "need a **residence permit** (and possibly an MVV entry visa) through the **IND**, and you must "
+        "register in the **BRP**. For **4 months or less**, you may need a short-stay visa and can register "
+        "in the **RNI** if you need a BSN. How long are you planning to stay?"
+    )
+
+
 
 
 _GOODBYE_SHORT_RE = re.compile(
-    r"^(?:bye|goodbye|bye bye|see you|see ya|cya|later|doei|dag|tot ziens|no thanks|that s all|thats all|no that s all|all good|i m done|im done)[!.\s]*$",
+    r"^(?:(?:no\s+|ok\s+|okay\s+)?(?:thanks?\s+)?(?:bye|goodbye|bye bye|see you|see ya|cya|later|doei|dag|tot ziens|no thanks|"
+    r"that\s?s all|that\s?s it|that\s?s it for now|that\s?s all for now|nothing else|all good|i m done|im done|i am done))[!.\s]*$",
     re.I,
 )
 
@@ -2026,6 +2494,17 @@ def _try_deterministic_in_scope_recovery(message: str) -> Optional[str]:
     if not norm or is_gibberish(clean):
         return None
     tokens = set(norm.split())
+
+    # 0. Safety first: scams and violence get a direct, deterministic answer.
+    if is_scam_report(clean):
+        return SCAM_WARNING_TEXT
+    if mentions_violence(clean):
+        return VIOLENCE_SAFETY_TEXT
+
+    # 0b. Common newcomer questions outside SettleNL's scope -> short referral.
+    referral = near_scope_referral(clean)
+    if referral:
+        return referral
 
     # 1. Pure greeting ("hi", "hello", "good morning")
     if _GREET_RE.match(norm) and len(tokens) <= 4 and not (tokens & OFF_TOPIC_KEYWORDS):
@@ -2081,6 +2560,17 @@ def _try_deterministic_in_scope_recovery(message: str) -> Optional[str]:
             "is from and I'll check for you!"
         )
 
+    # 6b. Payment questions that the LLM punted on ("what happens if I don't pay", "can I pay in parts")
+    if _NON_PAYMENT_RE.search(norm):
+        return NON_PAYMENT_TEXT
+    if _PAY_IN_PARTS_RE.search(norm):
+        return build_tax_answer("remission_payment", "how_to_pay_or_reduce")
+    if _TOESLAGEN_CUE_RE.search(norm):
+        return TOESLAGEN_TEXT
+    inferred_tax = infer_tax_type(clean)
+    if inferred_tax and not has_off_topic_override(clean):
+        return build_tax_answer(inferred_tax, infer_tax_question_type(clean))
+
     # 7. Known Dutch glossary term / procedural "how do I get [BSN/MVV/kwijtschelding/etc.]"
     if not has_off_topic_override(clean):
         terms = find_terms_in_text(clean)
@@ -2090,6 +2580,11 @@ def _try_deterministic_in_scope_recovery(message: str) -> Optional[str]:
             if _PROCEDURAL_TERM_RE.search(clean) and key in _PROCEDURAL_TERM_GUIDES:
                 expl = f"{expl}\n\n{_PROCEDURAL_TERM_GUIDES[key]}"
             return expl
+
+    # 8. Bare country name outside the permit flow (e.g. after an off-topic detour)
+    country_reply = bare_country_reply(clean)
+    if country_reply:
+        return country_reply
 
     return None
 
@@ -2136,7 +2631,13 @@ class ActionClassifyCannotHandle(Action):
                 SlotSet("cannot_handle_handled", True),
                 SlotSet("rephrase_count", 0),
             ]
-        if is_top_level_off_topic(message):
+        norm = normalise(message)
+        coherent_sentence = (
+            not is_gibberish(message)
+            and len(norm.split()) >= 4
+            and _has_real_words(norm, min_words=4)
+        )
+        if is_top_level_off_topic(message) or coherent_sentence:
             return [
                 SlotSet("cannot_handle_out_of_scope", True),
                 SlotSet("cannot_handle_handled", False),
@@ -2203,6 +2704,9 @@ class ActionExplainWozNotPayment(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         latest = (tracker.latest_message.get("text") or "").strip()
+        if latest and is_scam_report(latest):
+            dispatcher.utter_message(text=SCAM_WARNING_TEXT)
+            return []
         big_amt = re.search(r"(?:€\s?)?\d{2,3}\.\d{3}(?:,\d{2})?", latest)
         amt_text = f" (**{big_amt.group(0)}**)" if big_amt else ""
         msg = (
@@ -2231,19 +2735,7 @@ class ActionExplainToeslagen(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
-        msg = (
-            "In the Netherlands, income-based government allowances are called **toeslagen** and are "
-            "handled by **Dienst Toeslagen** (**toeslagen.nl**). The main ones for newcomers are:\n"
-            "• **Huurtoeslag (rent support / rent allowance):** helps pay rent if you are 18+, "
-            "registered in the BRP at the address, live in an **independent living space** "
-            "(*zelfstandige woonruimte* with its own entrance, kitchen, and toilet—not a shared room), "
-            "and meet income, savings, and rent limits (plus EU/EEA citizenship or a qualifying residence permit).\n"
-            "• **Zorgtoeslag (healthcare allowance):** helps pay mandatory Dutch basic health insurance "
-            "if you are 18+ and your income/savings are below the threshold.\n\n"
-            "**How to check if you qualify:**\n"
-            "1. Go to **toeslagen.nl** and run the free anonymous trial calculation (**Proefberekening toeslagen**).\n"
-            "2. If eligible, log in to **Mijn Toeslagen** with your **DigiD** to apply."
-        )
+        msg = TOESLAGEN_TEXT
         dispatcher.utter_message(text=msg)
         return []
 
@@ -2301,6 +2793,33 @@ class ActionGiveHousingSearchTips(Action):
             "If you ever run into a landlord dispute, deposit problem, or unsafe living conditions, I can point you to the right municipal reporting desk!"
         )
         dispatcher.utter_message(text=msg)
+        return []
+
+
+class ActionExtractTermContext(Action):
+    """Pre-fill `term` when the opening message already names a known glossary term.
+
+    Without this, "and what is the IND" sometimes reached the term flow with an empty slot and the
+    user was asked "Which Dutch word would you like me to explain?".
+    """
+
+    def name(self) -> str:
+        return "action_extract_term_context"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        if tracker.get_slot("term"):
+            return []
+        latest = (tracker.latest_message.get("text") or "").strip()
+        if not latest or is_gibberish(latest):
+            return []
+        terms = find_terms_in_text(latest)
+        if terms:
+            return [SlotSet("term", terms[0])]
         return []
 
 
@@ -2579,8 +3098,25 @@ class ActionExplainLetterActions(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
-        letter = (tracker.get_slot("letter_content") or "").strip()
         latest = (tracker.latest_message.get("text") or "").strip()
+        if latest and _NON_PAYMENT_RE.search(normalise(latest)):
+            dispatcher.utter_message(text=NON_PAYMENT_TEXT)
+            return []
+        if latest and is_scam_report(latest):
+            dispatcher.utter_message(text=SCAM_WARNING_TEXT)
+            return []
+        # The LLM sometimes overwrites letter_content with a short paraphrase; the uploaded
+        # screenshot text is kept separately in a controlled slot, so prefer the richer one.
+        candidates = [
+            (tracker.get_slot("letter_content") or "").strip(),
+            (tracker.get_slot("uploaded_letter_text") or "").strip(),
+        ]
+        candidates = [c for c in candidates if c]
+        letter = max(
+            candidates,
+            key=lambda c: (len(find_terms_in_text(c)) + len(AMOUNT_RE.findall(c)), len(c)),
+            default="",
+        )
         source_text = letter or latest
         dispatcher.utter_message(text=build_letter_action_steps(source_text))
         return []
@@ -2613,7 +3149,8 @@ def infer_tax_question_type(message: str) -> str:
     if re.search(
         r"\b(how to pay|how do i pay|how can i pay|pay in|pay monthly|pay at once|"
         r"remission|remision|waiver|kwijtscheld\w*|instalment\w*|installment\w*|"
-        r"incasso|direct debit|payment plan|betalings\w*|reduce|afford|cannot pay|cant pay|struggle to pay)\b",
+        r"incasso|direct debit|payment plan|betalings\w*|reduce|afford|cannot pay|cant pay|struggle to pay|"
+        r"in parts|termijn\w*)\b",
         norm,
     ):
         return "how_to_pay_or_reduce"
@@ -2662,8 +3199,15 @@ class ActionExtractTaxContext(Action):
                 SlotSet("tax_type", inferred),
                 SlotSet("tax_valid", True),
                 SlotSet("tax_attempts", 0),
+                SlotSet("tax_redirected", False),
             ]
-        return []
+        # Income tax returns, car registration, health insurance terms, toeslagen... are not
+        # local taxes: answer them directly and leave the tax flow instead of asking "which tax?".
+        redirect = tax_flow_redirect(latest)
+        if redirect:
+            dispatcher.utter_message(text=redirect)
+            return [SlotSet("tax_redirected", True)]
+        return [SlotSet("tax_redirected", False)]
 
 
 class ActionExplainRentalTaxes(Action):
@@ -2760,6 +3304,19 @@ class ActionValidateTaxFollowup(Action):
         # switch tax_type immediately and route to give_tax_details so we answer right away!
         current_tax = tracker.get_slot("tax_type")
         mentioned_tax = infer_tax_type(latest) if latest else None
+
+        # A follow-up about something that is not a local tax (e.g. "can I get money back for my
+        # rent?" -> huurtoeslag): answer it and leave the tax flow.
+        if latest and not mentioned_tax:
+            redirect = tax_flow_redirect(latest)
+            if redirect:
+                dispatcher.utter_message(text=redirect)
+                return [
+                    SlotSet("tax_redirected", True),
+                    SlotSet("tax_followup_valid", True),
+                    SlotSet("tax_followup_attempts", 0),
+                ]
+
         if mentioned_tax and mentioned_tax != current_tax:
             return [
                 SlotSet("tax_type", mentioned_tax),
@@ -2888,7 +3445,8 @@ class ActionGiveTaxDetails(Action):
 
 _EU_UNCERTAINTY_RE = re.compile(
     r"\b(idk|i\s*don\s*t\s*know|not\s*sure|unsure|what\s*s\s*in\s*the\s*eu|what\s*is\s*in\s*the\s*eu|"
-    r"which\s*countries\s*(?:are\s*)?in\s*the\s*eu|what\s*is\s*the\s*eu|what\s*is\s*eea)\b",
+    r"which\s*countries\s*(?:are\s*)?in\s*the\s*eu|what\s*is\s*the\s*eu|what\s*is\s*eea|"
+    r"what\s*(?:does|do|is|s)\s*(?:the\s*)?(?:eu|eea|eu\s*eea)(?:\s*mean\w*)?|(?:eu|eea)\s*means?|meaning\s*of\s*(?:eu|eea))\b",
     re.I,
 )
 
@@ -2982,6 +3540,13 @@ class ActionValidateNationality(Action):
 
         canonical, is_eu, _ = resolve_country(raw)
         if canonical is not None and is_eu is not None:
+            if canonical == "Switzerland":
+                note = "Got it—Switzerland is covered by the same EU/EEA free-movement rules."
+            elif is_eu:
+                note = f"Got it—{canonical} is an EU/EEA country."
+            else:
+                note = f"Got it—{canonical} is a non-EU/EEA country."
+            dispatcher.utter_message(text=note)
             return [
                 SlotSet("nationality", canonical),
                 SlotSet("eu_citizen", is_eu),
@@ -3022,6 +3587,41 @@ class ActionValidateStayDuration(Action):
                 SlotSet("duration_attempts", 0),
             ]
 
+        # Correction of nationality while we're asking about duration
+        # ("sorry I meant I'm from Ghana, not Germany").
+        if latest and tracker.get_slot("nationality_valid"):
+            corr_src = latest
+            m_meant = re.search(r"\b(?:meant|actually|correction|sorry)\b(.*)", normalise(latest))
+            if m_meant:
+                corr_src = m_meant.group(1)
+            new_country, new_eu = extract_country_from_text(corr_src)
+            old_country = tracker.get_slot("nationality")
+            if new_country and new_eu is not None and new_country != old_country:
+                label = "an EU/EEA country" if new_eu else "a non-EU/EEA country"
+                dispatcher.utter_message(text=f"Thanks for correcting that—{new_country} is {label}.")
+                return [
+                    SlotSet("nationality", new_country),
+                    SlotSet("citizenship_answer", new_country),
+                    SlotSet("eu_citizen", new_eu),
+                    SlotSet("nationality_valid", True),
+                    SlotSet("citizenship_valid", True),
+                    SlotSet("stay_duration", None),
+                    SlotSet("stay_duration_valid", False),
+                ]
+
+        # "not sure yet" -> explain how to answer instead of counting a failed attempt
+        if latest and re.search(r"\b(not\s+sure|unsure|don\s*t\s+know|dont\s+know|idk|no\s+idea|depends|undecided|maybe)\b", normalise(latest)):
+            dispatcher.utter_message(
+                text=(
+                    "No problem—just go by your current plan. The key threshold is **4 months**: "
+                    "longer than 4 months means BRP registration; 4 months or less means RNI if you need a BSN."
+                )
+            )
+            return [
+                SlotSet("stay_duration", None),
+                SlotSet("stay_duration_valid", False),
+            ]
+
         # Explicitly clarify ambiguous lower bounds like "longer than 2 months"
         # Keep this concise without repeating the question (utter_ask_stay_duration follows right after).
         if latest and _AMBIGUOUS_SHORT_LOWER_BOUND_RE.search(normalise(latest)):
@@ -3051,6 +3651,70 @@ class ActionValidateStayDuration(Action):
             SlotSet("stay_duration_valid", False),
             SlotSet("duration_attempts", attempts),
         ]
+
+
+class ActionExtractPermitContext(Action):
+    """Pre-fill nationality, stay duration and destination city from the user's opening message.
+
+    Without this, the permit flow always asked "Are you an EU/EEA citizen?" even when the user
+    had just said "I'm Indian" or "I'm from Spain for 3 months", and the next answer then
+    landed on the wrong question.
+    """
+
+    def name(self) -> str:
+        return "action_extract_permit_context"
+
+    def run(
+        self,
+        dispatcher: CollectingDispatcher,
+        tracker: Tracker,
+        domain: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        latest = (tracker.latest_message.get("text") or "").strip()
+        events: List[Dict[str, Any]] = [SlotSet("permit_domestic_move", False)]
+        if not latest or is_gibberish(latest):
+            return events
+
+        # "I'm moving from Zwolle to Den Haag" is a move inside NL -> hand over to check_digid_move.
+        if is_domestic_move(latest):
+            return [SlotSet("permit_domestic_move", True)]
+
+        canonical, is_eu = extract_country_from_text(latest)
+        if canonical is not None and is_eu is not None:
+            if canonical == "Switzerland":
+                note = "Got it—Switzerland is covered by the same EU/EEA free-movement rules."
+            elif is_eu:
+                note = f"Got it—{canonical} is an EU/EEA country."
+            else:
+                note = f"Got it—{canonical} is a non-EU/EEA country."
+            dispatcher.utter_message(text=note)
+            events.extend([
+                SlotSet("eu_citizen", is_eu),
+                SlotSet("nationality", canonical),
+                SlotSet("citizenship_answer", canonical),
+                SlotSet("citizenship_valid", True),
+                SlotSet("nationality_valid", True),
+            ])
+            duration = extract_duration_from_text(latest)
+            if duration:
+                events.extend([
+                    SlotSet("stay_duration", duration),
+                    SlotSet("stay_duration_valid", True),
+                ])
+
+        city = extract_dutch_city(latest)
+        if city:
+            display, info, valid = normalize_municipality(city)
+            if valid and display and info:
+                events.extend([
+                    SlotSet("municipality", display),
+                    SlotSet("last_municipality", display),
+                    SlotSet("municipality_valid", True),
+                    SlotSet("municipality_website", info["registration_url"]),
+                    SlotSet("municipality_housing_url", info["housing_url"]),
+                    SlotSet("municipality_phone", info["phone"]),
+                ])
+        return events
 
 
 class ActionEvaluatePermitRegistration(Action):
@@ -3614,6 +4278,14 @@ class ActionValidateHousingIssue(Action):
                 SlotSet("housing_issue_attempts", attempts),
             ]
 
+        latest = (tracker.latest_message.get("text") or "").strip()
+        if mentions_violence(raw) or mentions_violence(latest):
+            dispatcher.utter_message(text=VIOLENCE_SAFETY_TEXT)
+            return [
+                SlotSet("housing_issue_valid", True),
+                SlotSet("housing_issue_attempts", 0),
+            ]
+
         if _HOUSING_CUE_RE.search(norm):
             return [
                 SlotSet("housing_issue_valid", True),
@@ -3650,6 +4322,21 @@ class ActionHandleHousingIssue(Action):
     ) -> List[Dict[str, Any]]:
         raw_city = tracker.get_slot("housing_municipality") or tracker.get_slot("municipality")
         display, info, valid = normalize_municipality(raw_city)
+        latest = (tracker.latest_message.get("text") or "").strip()
+
+        # Guard against the LLM inventing a city (e.g. copying "Huissen" from an example) when the
+        # user never named one: only accept a city the user actually mentioned in this conversation
+        # or one we confirmed earlier.
+        user_texts = user_messages(tracker)
+        if valid and display and user_texts and not (
+            any(city_mentioned_in(t, display) for t in user_texts[-6:])
+            or normalise(tracker.get_slot("last_municipality")) == normalise(display)
+        ):
+            return [
+                SlotSet("housing_municipality", None),
+                SlotSet("municipality_valid", False),
+            ]
+
         housing_type = tracker.get_slot("housing_type")
         raw_issue = tracker.get_slot("housing_issue_type")
         if raw_issue and _HOUSING_CUE_RE.search(normalise(raw_issue)):
@@ -3674,11 +4361,22 @@ class ActionHandleHousingIssue(Action):
         if deduction and deduction.lower() not in context_bits.lower():
             context_bits = f"{context_bits}, with {deduction} deducted"
 
+        if mentions_violence(raw_issue) or mentions_violence(latest):
+            police_note = (
+                f"I'm sorry to hear that! Violence or threats should be reported to the police "
+                "(**112** in an emergency, **0900-8844** otherwise). For the housing side of "
+                f"{context_bits} in {display}:\n\n"
+            )
+        else:
+            police_note = (
+                f"I'm sorry to hear that! For {context_bits} in {display}, you normally do not go "
+                "to the police (unless there is immediate physical danger or threats, in which case "
+                "call 112).\n\n"
+            )
         msg = (
-            f"I'm sorry to hear that! For {context_bits} in {display}, you normally do not go "
-            "to the police (unless there is immediate physical danger or threats, in which case "
-            "call 112).\n\n"
-            f"Instead, it is best to start with {display}'s Good Landlordship desk (Meldpunt Goed "
+            police_note +
+            ("Contact " if mentions_violence(raw_issue) or mentions_violence(latest) else "Instead, it is best to start with ") +
+            f"{display}'s Good Landlordship desk (Meldpunt Goed "
             f"Verhuurderschap) at {info['housing_url']} or by calling {info['phone']}.\n"
             "• If your employer deducts housing costs from your wages or the room is unsafe/"
             "overcrowded, you can also report this to the Netherlands Labour Authority "

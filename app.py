@@ -102,7 +102,8 @@ def _sync_letter_slot_to_rasa(sender_id, extracted_text):
         requests.post(
             f"{rasa_base}/conversations/{sender_id}/tracker/events",
             json=[
-                {"event": "slot", "name": "letter_content", "value": extracted_text[:4000]}
+                {"event": "slot", "name": "letter_content", "value": extracted_text[:4000]},
+                {"event": "slot", "name": "uploaded_letter_text", "value": extracted_text[:4000]},
             ],
             timeout=5,
         )

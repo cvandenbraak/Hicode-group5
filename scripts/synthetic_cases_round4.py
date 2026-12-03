@@ -46,7 +46,9 @@ def build_round4_cases() -> List[ChatCase]:
         ]),
         ChatCase("J03", "persona_journeys", [  # Spanish au pair, short stay
             TurnSpec("Hola! I'm from Spain coming as an au pair for 3 months, do I need to register?", ["spain", "eu/eea", "rni", "4 months"]),
-            TurnSpec("3 months only", ["rni", "do not need a residence permit", "4 months or less"]),
+            # The opening message already gives country + duration, so the bot answers in turn 1
+            # and then offers the registration guide.
+            TurnSpec("no thanks", ["no problem", "anything else"]),
         ]),
         ChatCase("J04", "persona_journeys", [  # Student in Nijmegen: housing -> taxes -> toeslagen
             TurnSpec("im a student and need a room in nijmegen", ["kamernet", "pararius", "funda", "room"]),

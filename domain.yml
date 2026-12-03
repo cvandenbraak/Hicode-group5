@@ -361,6 +361,28 @@ slots:
     mappings:
       - type: controlled
 
+  cancel_mode:
+    type: text
+    mappings:
+      - type: controlled
+
+  permit_domestic_move:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  tax_redirected:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  uploaded_letter_text:
+    type: text
+    mappings:
+      - type: controlled
+
   rephrase_count:
     type: float
     initial_value: 0
@@ -593,6 +615,11 @@ responses:
     - text: >
         Alright! Good luck, and feel free to come back anytime if you have another question. Goodbye!
 
+  utter_flow_cancelled_rasa:
+    - text: "No problem—I've stopped that for now. If you have another question about a letter, local taxes, registration, DigiD, or housing, just ask!"
+      metadata:
+        rephrase: false
+
   utter_ask_rephrase:
     - text: "Sorry, I didn't quite catch that—could you rephrase it?"
 
@@ -625,6 +652,8 @@ responses:
 
 actions:
   - action_handle_greet
+  - action_extract_permit_context
+  - action_extract_term_context
   - action_handle_capabilities
   - action_handle_goodbye
   - action_check_cancel_off_topic

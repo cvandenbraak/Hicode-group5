@@ -158,6 +158,8 @@ flows:
           - confirm_suggestion: null
           - boolean_attempts: 0
 
+      - action: action_extract_term_context
+
       - id: ask_term
         collect: term
         description: |
@@ -290,8 +292,14 @@ flows:
           - tax_details_given: false
           - tax_attempts: 0
           - tax_followup_attempts: 0
+          - tax_redirected: false
 
-      - action: action_extract_tax_context
+      - id: extract_tax_context
+        action: action_extract_tax_context
+        next:
+          - if: slots.tax_redirected
+            then: cleanup_tax_end
+          - else: collect_tax_type
 
       - id: collect_tax_type
         collect: tax_type
@@ -354,6 +362,8 @@ flows:
       - id: route_tax_followup
         noop: true
         next:
+          - if: slots.tax_redirected
+            then: cleanup_tax
           - if: slots.tax_followup == "more_info"
             then: give_tax_details
           - if: slots.tax_followup == "another_tax"
@@ -418,6 +428,7 @@ flows:
           - tax_answer_text: null
           - tax_attempts: 0
           - tax_followup_attempts: 0
+          - tax_redirected: false
         next: END
 
       - id: tax_confirm
@@ -433,6 +444,7 @@ flows:
           - tax_answer_text: null
           - tax_attempts: 0
           - tax_followup_attempts: 0
+          - tax_redirected: false
         next: offer_help_after_tax
 
       - id: offer_help_after_tax
@@ -450,6 +462,7 @@ flows:
       - "I'm from Italy and moving to Nijmegen for a year."
 
       Do NOT start this flow for reporting a move within the Netherlands
+      (e.g. "I'm moving from Zwolle to Den Haag" or "moving from Delft to Utrecht"),
       or asking whether DigiD is required to report a move (use check_digid_move),
       or for unrelated off-topic requests such as ordering food.
     run_pattern_completed: false
@@ -469,6 +482,26 @@ flows:
           - duration_attempts: 0
           - want_registration_guide: null
           - boolean_attempts: 0
+          - permit_domestic_move: false
+
+      - id: extract_permit_context
+        action: action_extract_permit_context
+        next:
+          - if: slots.permit_domestic_move
+            then: handoff_domestic_move
+          - if: slots.nationality_valid and slots.stay_duration_valid
+            then: eval_permit
+          - if: slots.nationality_valid
+            then: ask_permit_duration
+          - else: ask_eu_status
+
+      - id: handoff_domestic_move
+        set_slots:
+          - permit_domestic_move: false
+        next: call_digid_move_from_permit
+
+      - id: call_digid_move_from_permit
+        link: check_digid_move
 
       - id: ask_eu_status
         collect: citizenship_answer
@@ -662,6 +695,7 @@ flows:
       - "I'm moving from Delft to Nijmegen for a job. Do I need DigiD to report it?"
       - "How do I report my change of address?"
       - "Can I report a move without DigiD?"
+      - "I'm moving from Zwolle to Den Haag"
 
       Do NOT start this flow when the user asks the chatbot to log in
       for them or offers to share their DigiD credentials (use
@@ -959,8 +993,12 @@ flows:
         collect: housing_municipality
         utter: utter_ask_municipality
         description: |
-          The Dutch city, town, or municipality where the housing is located
-          (e.g. "Huissen", "Nijmegen", "Delft"), even if slightly misspelled.
+          The Dutch city, town, or municipality where the housing is located,
+          exactly as the user wrote it (even if slightly misspelled). Leave UNSET
+          if the user has not named a place yet—never guess or copy an example city.
+          If the user names a place that is not a Dutch municipality (e.g. "Atlantis"
+          or "Paris"), still copy it into this slot so the action can ask again;
+          NEVER cancel the flow because of an unknown place.
           Do NOT set for unrelated off-topic requests.
         next: evaluate_housing_issue
 
