@@ -535,6 +535,11 @@ def load_cases(suite: str) -> List[ChatCase]:
         from synthetic_cases_round4 import build_round4_cases
 
         return build_round4_cases()
+    if suite == "round5":
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from synthetic_cases_round5 import build_round5_cases
+
+        return build_round5_cases()
     raise SystemExit(f"Unknown suite: {suite}")
 
 
@@ -543,7 +548,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="evaluations/synthetic_eval_round1.json")
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--suite", choices=["baseline", "round4"], default="baseline")
+    parser.add_argument("--suite", choices=["baseline", "round4", "round5"], default="baseline")
     parser.add_argument("--only", default="", help="Comma-separated case ids to run (e.g. J01,M02)")
     parser.add_argument("--base-url", default=BASE_URL)
     args = parser.parse_args()
