@@ -40,30 +40,59 @@ flows:
 
   pattern_cancel_flow:
     description: |
-      Handle a cancelled flow. If the user cancels while being asked
-      "Is there anything else I can help you with today?" (e.g. by saying
-      "no"), close politely with goodbye.
+      Handle a cancelled flow. Gibberish, off-topic detours and mid-flow "why?"
+      questions do NOT cancel the active flow: we answer and the flow continues.
+      Only a genuine "stop / never mind" cancels it. If the user cancels while
+      being asked "Is there anything else I can help you with today?" (e.g. by
+      saying "no"), close politely with goodbye.
     name: pattern cancel flow
     run_pattern_completed: false
     steps:
-      - action: action_cancel_flow
       - action: action_check_cancel_off_topic
         next:
-          - if: slots.cancel_was_off_topic
+          - if: slots.cancel_mode == "gibberish"
+            then:
+              - action: utter_ask_rephrase
+              - set_slots:
+                  - cancel_mode: null
+                next: END
+          - if: slots.cancel_mode == "handled"
+            then:
+              - set_slots:
+                  - cancel_mode: null
+                next: END
+          - if: slots.cancel_mode == "off_topic"
             then:
               - action: utter_settlenl_scope
               - set_slots:
+                  - cancel_mode: null
                   - cancel_was_off_topic: false
                 next: END
+          - else: do_cancel
+      - id: do_cancel
+        action: action_cancel_flow
+        next:
           - if: context.canceled_name == "offer more help"
             then:
+              - set_slots:
+                  - cancel_mode: null
               - action: utter_goodbye
                 next: END
-          - if: context.canceled_name == "refuse credentials action" or context.canceled_name == "check permit and registration"
+          - if: context.canceled_name == "refuse credentials action"
             then:
+              - set_slots:
+                  - cancel_mode: null
               - action: utter_decline_guide_ack
                 next: END
+          - if: slots.cancel_followup_text
+            then:
+              - set_slots:
+                  - cancel_mode: null
+              - action: action_utter_cancel_followup
+                next: END
           - else:
+              - set_slots:
+                  - cancel_mode: null
               - action: utter_flow_cancelled_rasa
                 next: END
 

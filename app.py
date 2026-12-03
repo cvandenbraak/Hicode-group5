@@ -102,7 +102,8 @@ def _sync_letter_slot_to_rasa(sender_id, extracted_text):
         requests.post(
             f"{rasa_base}/conversations/{sender_id}/tracker/events",
             json=[
-                {"event": "slot", "name": "letter_content", "value": extracted_text[:4000]}
+                {"event": "slot", "name": "letter_content", "value": extracted_text[:4000]},
+                {"event": "slot", "name": "uploaded_letter_text", "value": extracted_text[:4000]},
             ],
             timeout=5,
         )
@@ -233,6 +234,9 @@ def send_multimodal():
     rasa_message = analysis["rasa_message"]
     try:
         rasa_data = _post_to_rasa(sender_id, rasa_message, timeout=35)
+        # On a new conversation Rasa starts the session on this first message, which drops
+        # the slots synced above; sync again so follow-up turns still see the letter.
+        _sync_letter_slot_to_rasa(sender_id, extracted_text)
         result = process_rasa_response(rasa_data, {"session_id": sender_id})
 
         # If Rasa entered share_letter_content and asked the user to paste the letter,

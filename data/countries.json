@@ -41,7 +41,7 @@
   },
   "Germany": {
     "eu_eea": true,
-    "aliases": ["german", "duitsland", "deutschland"]
+    "aliases": ["german", "duitsland", "deutschland", "deutsch", "deutscher", "deutsche"]
   },
   "Greece": {
     "eu_eea": true,
