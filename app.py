@@ -115,7 +115,7 @@ def _sync_letter_slot_to_rasa(sender_id, extracted_text):
 def _local_letter_fallback(extracted_text):
     """Analyze the full untruncated OCR text with SettleNL's glossary, sender, amounts, dates & next steps."""
     try:
-        from actions.actions import explain_letter  # lazy import
+        from actions.content import explain_letter  # lazy import
         return explain_letter(extracted_text)
     except Exception as exc:
         logger.debug("Local letter fallback unavailable: %s", exc)
@@ -364,8 +364,8 @@ def send_message():
             and "didn't receive a proper response" in result["messages"][0].get("text", "").lower()
         ):
             try:
-                from actions.actions import _try_deterministic_in_scope_recovery
-                recovered = _try_deterministic_in_scope_recovery(message)
+                from actions.router import answer_free_text
+                recovered = answer_free_text(message)
                 if recovered:
                     result["messages"] = [{"text": recovered}]
             except Exception as exc:

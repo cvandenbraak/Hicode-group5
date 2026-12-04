@@ -57,7 +57,7 @@ def _install_rasa_sdk_stub() -> None:
 
 _install_rasa_sdk_stub()
 
-from actions import actions as act  # noqa: E402
+import actions as act  # noqa: E402
 from rasa_sdk import Action, Tracker  # noqa: E402
 from rasa_sdk.executor import CollectingDispatcher  # noqa: E402
 
