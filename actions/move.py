@@ -1,9 +1,14 @@
-"""Actions for the check_digid_move flow."""
+"""Actions for the check_digid_move flow.
+
+The flow asks where the user moves from and to, why, and (for moves from abroad) how long they
+stay, then explains whether DigiD is needed. Every validator reports through `answer_valid` /
+`attempts` (see state.accepted / state.rejected).
+"""
 
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, Optional
 
 from rasa_sdk import Action, Tracker
 from rasa_sdk.events import SlotSet
@@ -17,168 +22,122 @@ from .nlp import (
     is_gibberish,
     normalise,
 )
-from .knowledge import ORIGIN_ABROAD_PHRASES, normalize_municipality, resolve_country
+from .knowledge import ORIGIN_ABROAD_PHRASES, extract_dutch_city, normalize_municipality, resolve_country
 from .classify import MOVE_REASON_RE, is_clearly_off_topic
-from .content import SETTLENL_SCOPE_TEXT
+from .content import SETTLENL_SCOPE_TEXT, digid_move_text
+from .state import Events, accepted, failed_attempts, latest_text, rejected, remember_city, remember_topic
+
+_FROM_RE = re.compile(r"\bfrom\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:to|and|for|in|into|who|but|because|as)\b|$)")
+_TO_RE = re.compile(r"\bto\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:for|from|and|in|because|soon)\b|$)")
+
+
+def _origin(candidate: str) -> Optional[str]:
+    """'abroad', a Dutch municipality or a country named as the place the user moves from."""
+    cand = candidate.strip()
+    if cand in ORIGIN_ABROAD_PHRASES:
+        return "abroad"
+    display, _, valid = normalize_municipality(cand)
+    if valid and display:
+        return display
+    country, _, _ = resolve_country(cand)
+    return country
+
+
+def _destination_events(text: str) -> Events:
+    """Destination named in `text` ('to Leiden', 'in Leiden'), as slot events."""
+    norm = normalise(text)
+    m = _TO_RE.search(norm)
+    city = m.group(1).strip() if m else None
+    display, info, valid = normalize_municipality(city) if city else (None, None, False)
+    if not valid:
+        found = extract_dutch_city(text, preps="to|into|naar|in")
+        display, info, valid = normalize_municipality(found) if found else (None, None, False)
+    if valid and display and info:
+        return [SlotSet("destination_city", display), *remember_city(display, info)]
+    return []
+
+
+def _is_abroad(origin: Optional[str]) -> bool:
+    norm = normalise(origin)
+    if not norm or normalize_municipality(origin)[2]:
+        return False
+    country, _, _ = resolve_country(origin)
+    return norm in ORIGIN_ABROAD_PHRASES or (country is not None and country != "Netherlands")
+
+
+def _domestic_origin_events(display: str) -> Events:
+    """Already living in the Netherlands: no need to ask about the length of stay."""
+    return [SlotSet("origin_city", display), SlotSet("moving_from_abroad", False),
+            SlotSet("stay_duration", "more_than_4_months")]
 
 
 class ActionExtractMoveContext(Action):
-    """Pre-fill origin/destination from the opening message when clearly stated (e.g. 'from India')."""
+    """Pre-fill origin and destination from the opening message ('from India', 'to Leiden')."""
 
     def name(self) -> str:
         return "action_extract_move_context"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        latest = (tracker.latest_message.get("text") or "").strip()
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        latest = latest_text(tracker)
         norm = normalise(latest)
-        events: List[Dict[str, Any]] = []
+        events: Events = [SlotSet("moving_from_abroad", False)]
         if not norm:
             return events
 
-        # Guard against the LLM copying destination_city into origin_city when the user
-        # only said "I'm moving to Nijmegen" (without mentioning where they are moving FROM).
-        slot_origin = tracker.get_slot("origin_city")
-        slot_dest = tracker.get_slot("destination_city")
-        if slot_origin and slot_dest and normalise(slot_origin) == normalise(slot_dest):
-            if not re.search(r"\b(from|within|inside)\b", norm):
-                events.extend([
-                    SlotSet("origin_city", None),
-                    SlotSet("origin_valid", False),
-                ])
+        # The LLM sometimes copies the destination into origin_city ("I'm moving to Nijmegen").
+        slot_origin, slot_dest = tracker.get_slot("origin_city"), tracker.get_slot("destination_city")
+        origin_copied = bool(slot_origin and slot_dest and normalise(slot_origin) == normalise(slot_dest)
+                             and not re.search(r"\b(from|within|inside)\b", norm))
+        if origin_copied:
+            events.append(SlotSet("origin_city", None))
+            slot_origin = None
 
-        if not tracker.get_slot("origin_city"):
-            m_from = re.search(r"\bfrom\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:to|and|for|in|into|who|but|because)\b|$)", norm)
-            if m_from:
-                cand = m_from.group(1).strip()
-                muni_disp, _, muni_valid = normalize_municipality(cand)
-                if cand in ORIGIN_ABROAD_PHRASES:
-                    events.extend([
-                        SlotSet("origin_city", "abroad"),
-                        SlotSet("origin_valid", True),
-                    ])
-                elif muni_valid and muni_disp:
-                    events.extend([
-                        SlotSet("origin_city", muni_disp),
-                        SlotSet("origin_valid", True),
-                    ])
-                else:
-                    canon_c, _, _ = resolve_country(cand)
-                    if canon_c:
-                        events.extend([
-                            SlotSet("origin_city", canon_c),
-                            SlotSet("origin_valid", True),
-                        ])
+        if not slot_origin:
+            m = _FROM_RE.search(norm)
+            origin = _origin(m.group(1)) if m else None
+            if origin:
+                is_dutch = normalize_municipality(origin)[2]
+                events.extend(_domestic_origin_events(origin) if is_dutch else [SlotSet("origin_city", origin)])
 
-        if not tracker.get_slot("destination_city"):
-            m_to = re.search(r"\bto\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:for|from|and|in|because|soon)\b|$)", norm)
-            if m_to:
-                cand_to = m_to.group(1).strip()
-                muni_disp, info, muni_valid = normalize_municipality(cand_to)
-                if muni_valid and muni_disp and info:
-                    events.extend([
-                        SlotSet("destination_city", muni_disp),
-                        SlotSet("municipality", muni_disp),
-                        SlotSet("last_municipality", muni_disp),
-                        SlotSet("municipality_valid", True),
-                        SlotSet("municipality_website", info["registration_url"]),
-                        SlotSet("municipality_housing_url", info["housing_url"]),
-                        SlotSet("municipality_phone", info["phone"]),
-                    ])
-
+        if not slot_dest:
+            events.extend(_destination_events(latest))
         return events
 
 
 class ActionValidateOriginCity(Action):
-    """Validate origin city/country for reporting a move; reject off-topic/gibberish."""
+    """Validate where the user moves from: a Dutch city, a country, 'abroad' or a short foreign city."""
 
     def name(self) -> str:
         return "action_validate_origin_city"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
         raw = tracker.get_slot("origin_city")
-        latest = (tracker.latest_message.get("text") or "").strip()
+        latest = latest_text(tracker)
         norm = normalise(raw)
 
-        # Guard against placeholder strings or LLM copying destination_city into origin_city
-        dest_slot = tracker.get_slot("destination_city")
+        # Placeholders, or the destination copied into origin_city.
+        dest = tracker.get_slot("destination_city")
         if norm in INVALID_MUNICIPALITY_WORDS or (
-            dest_slot
-            and norm == normalise(dest_slot)
-            and not re.search(r"\b(from|within|inside)\b", normalise(latest))
+            dest and norm == normalise(dest) and not re.search(r"\b(from|within|inside)\b", normalise(latest))
         ):
-            return [
-                SlotSet("origin_city", None),
-                SlotSet("origin_valid", False),
-            ]
+            return [SlotSet("answer_valid", False), SlotSet("origin_city", None)]
 
-        # If the user replied with "from <origin> to <destination>" (e.g. "from amsterdam to arnhem"),
-        # immediately sync destination_city and municipality slots too so stale cities never linger!
-        extra_events: List[Dict[str, Any]] = []
-        m_to = re.search(
-            r"\bto\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:for|from|and|in|because|soon)\b|$)",
-            normalise(latest),
-        )
-        if m_to:
-            dest_disp, dest_info, dest_valid = normalize_municipality(m_to.group(1).strip())
-            if dest_valid and dest_disp and dest_info:
-                extra_events.extend([
-                    SlotSet("destination_city", dest_disp),
-                    SlotSet("municipality", dest_disp),
-                    SlotSet("last_municipality", dest_disp),
-                    SlotSet("municipality_valid", True),
-                    SlotSet("municipality_website", dest_info["registration_url"]),
-                    SlotSet("municipality_housing_url", dest_info["housing_url"]),
-                    SlotSet("municipality_phone", dest_info["phone"]),
-                ])
+        # "from Amsterdam to Arnhem": take the destination too, so a stale city never lingers.
+        dest_events = _destination_events(latest) if _TO_RE.search(normalise(latest)) else []
 
         if not norm or is_gibberish(raw):
-            attempts = (tracker.get_slot("origin_attempts") or 0) + 1
-            return extra_events + [
-                SlotSet("origin_city", None),
-                SlotSet("origin_valid", False),
-                SlotSet("origin_attempts", attempts),
-            ]
-
-        if norm in ORIGIN_ABROAD_PHRASES:
-            return extra_events + [
-                SlotSet("origin_city", "abroad"),
-                SlotSet("origin_valid", True),
-                SlotSet("origin_attempts", 0),
-            ]
-
-        muni_disp, _, muni_valid = normalize_municipality(raw)
-        if muni_valid and muni_disp:
-            # Domestic move between Dutch municipalities: already living in NL, so pre-fill
-            # stay_duration to avoid an unnecessary "> 4 months?" prompt.
-            return extra_events + [
-                SlotSet("origin_city", muni_disp),
-                SlotSet("origin_valid", True),
-                SlotSet("origin_attempts", 0),
-                SlotSet("moving_from_abroad", False),
-                SlotSet("stay_duration", "more_than_4_months"),
-                SlotSet("stay_duration_valid", True),
-            ]
-
-        canon_country, _, _ = resolve_country(raw)
-        if canon_country:
-            return extra_events + [
-                SlotSet("origin_city", canon_country),
-                SlotSet("origin_valid", True),
-                SlotSet("origin_attempts", 0),
-            ]
-
-        # Accept plausible short foreign city names (1-3 words, no sentence/off-topic verbs)
+            return dest_events + rejected(tracker, SlotSet("origin_city", None))
         cleaned = re.sub(r"^(?:from|in|city of)\s+", "", norm).strip()
+        cleaned = re.sub(r"\s*(?:,\s*)?(?:as\s+i\s+said|like\s+i\s+said)$", "", cleaned).strip()
+        origin = _origin(cleaned) or _origin(norm)
+        if origin == "abroad":
+            return dest_events + accepted(SlotSet("origin_city", "abroad"))
+        if origin and normalize_municipality(origin)[2]:
+            return dest_events + accepted(*_domestic_origin_events(origin))
+        if origin:
+            return dest_events + accepted(SlotSet("origin_city", origin))
+
+        # A plausible foreign city name (1-3 words, no verbs or off-topic words).
         tokens = cleaned.split()
         if (
             1 <= len(tokens) <= 3
@@ -187,214 +146,89 @@ class ActionValidateOriginCity(Action):
             and cleaned not in COUNTRY_STOPLIST
             and cleaned not in INVALID_MUNICIPALITY_WORDS
         ):
-            display = " ".join(part.capitalize() for part in tokens)
-            return [
-                SlotSet("origin_city", display),
-                SlotSet("origin_valid", True),
-                SlotSet("origin_attempts", 0),
-            ]
+            return dest_events + accepted(SlotSet("origin_city", " ".join(t.capitalize() for t in tokens)))
 
-        attempts = (tracker.get_slot("origin_attempts") or 0) + 1
-        if is_clearly_off_topic(raw) and attempts <= 2:
+        if is_clearly_off_topic(raw) and failed_attempts(tracker) <= 2:
             dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-        return [
-            SlotSet("origin_city", None),
-            SlotSet("origin_valid", False),
-            SlotSet("origin_attempts", attempts),
-        ]
+        return rejected(tracker, SlotSet("origin_city", None))
 
 
 class ActionValidateDestinationCity(Action):
-    """Validate destination Dutch municipality immediately upon collection."""
+    """Validate the Dutch municipality the user moves to."""
 
     def name(self) -> str:
         return "action_validate_destination_city"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
         raw = tracker.get_slot("destination_city")
         display, info, valid = normalize_municipality(raw)
-        if not valid or not display or not info:
-            attempts = (tracker.get_slot("municipality_attempts") or 0) + 1
-            if is_clearly_off_topic(raw) and attempts <= 2:
-                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-            return [
-                SlotSet("destination_city", None),
-                SlotSet("municipality_valid", False),
-                SlotSet("municipality_attempts", attempts),
-            ]
+        if valid and display and info:
+            return accepted(SlotSet("destination_city", display), *remember_city(display, info))
+        if is_clearly_off_topic(raw) and failed_attempts(tracker) <= 2:
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return rejected(tracker, SlotSet("destination_city", None))
 
-        return [
-            SlotSet("destination_city", display),
-            SlotSet("municipality", display),
-            SlotSet("last_municipality", display),
-            SlotSet("municipality_valid", True),
-            SlotSet("municipality_website", info["registration_url"]),
-            SlotSet("municipality_housing_url", info["housing_url"]),
-            SlotSet("municipality_phone", info["phone"]),
-            SlotSet("municipality_attempts", 0),
-        ]
+
+_REASON_LABELS = [
+    (r"\b(work|job|employ\w*|career)\b", "work"),
+    (r"\b(internship)\b", "an internship"),
+    (r"\b(research)\b", "research"),
+    (r"\b(study|studying|student|university|uni|college|master\w*|bachelor\w*|phd)\b", "study"),
+    (r"\b(family|partner|spouse|marriage|love)\b", "family"),
+]
 
 
 class ActionValidateMoveReason(Action):
-    """Validate and normalize move reason; reject off-topic/gibberish replies."""
+    """Validate the reason for moving; long answers are shortened to a label ('work', 'study')."""
 
     def name(self) -> str:
         return "action_validate_move_reason"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
         raw = tracker.get_slot("move_reason")
         norm = normalise(raw)
-
         if not norm or is_gibberish(raw):
-            attempts = (tracker.get_slot("move_reason_attempts") or 0) + 1
-            return [
-                SlotSet("move_reason", None),
-                SlotSet("move_reason_valid", False),
-                SlotSet("move_reason_attempts", attempts),
-            ]
+            return rejected(tracker, SlotSet("move_reason", None))
 
         tokens = norm.split()
-        if MOVE_REASON_RE.search(norm) and not (set(tokens) & OFF_TOPIC_KEYWORDS):
-            normalized_reason = raw
+        off_topic_words = bool(set(tokens) & OFF_TOPIC_KEYWORDS)
+        if MOVE_REASON_RE.search(norm) and not off_topic_words:
+            reason = raw
             if len(tokens) > 4:
-                if re.search(r"\b(work|job|employ\w*|career)\b", norm):
-                    normalized_reason = "work"
-                elif re.search(r"\b(internship)\b", norm):
-                    normalized_reason = "an internship"
-                elif re.search(r"\b(research)\b", norm):
-                    normalized_reason = "research"
-                elif re.search(r"\b(study|studying|student|university|uni|college|master\w*|bachelor\w*|phd)\b", norm):
-                    normalized_reason = "study"
-                elif re.search(r"\b(family|partner|spouse|marriage|love)\b", norm):
-                    normalized_reason = "family"
-                else:
-                    normalized_reason = "personal reasons"
-            return [
-                SlotSet("move_reason", normalized_reason),
-                SlotSet("move_reason_valid", True),
-                SlotSet("move_reason_attempts", 0),
-            ]
+                reason = next((label for rx, label in _REASON_LABELS if re.search(rx, norm)), "personal reasons")
+            return accepted(SlotSet("move_reason", reason))
+        if len(tokens) <= 5 and not is_clearly_off_topic(raw) and not off_topic_words:
+            return accepted()
 
-        if (
-            len(tokens) <= 5
-            and not is_clearly_off_topic(raw)
-            and not (set(tokens) & OFF_TOPIC_KEYWORDS)
-        ):
-            return [
-                SlotSet("move_reason_valid", True),
-                SlotSet("move_reason_attempts", 0),
-            ]
-
-        attempts = (tracker.get_slot("move_reason_attempts") or 0) + 1
-        if is_clearly_off_topic(raw) and attempts <= 2:
+        if is_clearly_off_topic(raw) and failed_attempts(tracker) <= 2:
             dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-        return [
-            SlotSet("move_reason", None),
-            SlotSet("move_reason_valid", False),
-            SlotSet("move_reason_attempts", attempts),
-        ]
+        return rejected(tracker, SlotSet("move_reason", None))
 
 
 class ActionEvaluateDigidMove(Action):
-    """Explain when DigiD is required to report a move and how to proceed."""
+    """Explain whether DigiD is needed to report the move, and where to start."""
 
     def name(self) -> str:
         return "action_evaluate_digid_move"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        destination = tracker.get_slot("destination_city") or tracker.get_slot("municipality")
-        stay_duration = tracker.get_slot("stay_duration") or "more_than_4_months"
-        origin = tracker.get_slot("origin_city")
-        reason = tracker.get_slot("move_reason")
-
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        destination = tracker.get_slot("destination_city") or tracker.get_slot("last_municipality")
         display, info, valid = normalize_municipality(destination)
         if not valid or not display or not info:
-            attempts = (tracker.get_slot("municipality_attempts") or 0) + 1
-            if is_clearly_off_topic(destination) and attempts <= 2:
+            if is_clearly_off_topic(destination) and failed_attempts(tracker) <= 2:
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-            return [
-                SlotSet("destination_city", None),
-                SlotSet("municipality_valid", False),
-                SlotSet("municipality_attempts", attempts),
-            ]
+            return rejected(tracker, SlotSet("destination_city", None))
 
-        place_text = f" to {display}"
-        if origin and not is_clearly_off_topic(origin) and not is_gibberish(origin):
-            place_text = f" from {origin} to {display}"
+        origin = tracker.get_slot("origin_city")
+        if origin and (is_clearly_off_topic(origin) or is_gibberish(origin)):
+            origin = None
+        reason = tracker.get_slot("move_reason")
+        if reason and (is_clearly_off_topic(reason) or is_gibberish(reason)
+                       or set(normalise(reason).split()) & OFF_TOPIC_KEYWORDS):
+            reason = None
+        stay = tracker.get_slot("stay_duration") or "more_than_4_months"
+        from_abroad = _is_abroad(origin)
 
-        reason_text = ""
-        if reason and not is_clearly_off_topic(reason) and not is_gibberish(reason):
-            if not (set(normalise(reason).split()) & OFF_TOPIC_KEYWORDS):
-                reason_text = f" for {reason}"
-
-        origin_norm = normalise(origin)
-        origin_is_dutch = bool(origin_norm and normalize_municipality(origin)[2])
-        origin_country, _, _ = resolve_country(origin) if origin_norm else (None, None, "none")
-        origin_is_abroad = bool(
-            origin_norm
-            and not origin_is_dutch
-            and (
-                origin_norm in ORIGIN_ABROAD_PHRASES
-                or (origin_country is not None and origin_country != "Netherlands")
-            )
-        )
-
-        if origin_is_abroad and stay_duration == "less_than_4_months":
-            msg = (
-                f"Since you are arriving{place_text}{reason_text} from abroad for 4 months or "
-                "less, you do not need DigiD beforehand and do not register as a resident in the "
-                "BRP. If you need a BSN, you register once in person at an RNI municipality; "
-                "afterwards you can apply for DigiD if needed."
-            )
-        elif origin_is_abroad:
-            msg = (
-                f"No—since you are moving{place_text}{reason_text} from abroad, you cannot use "
-                "DigiD yet for your first registration. Instead, you first need to book an "
-                f"in-person appointment at {display}'s city hall to register in the BRP (within "
-                "5 days of arrival) and receive your BSN. Once you have your BSN and Dutch "
-                "address, you can apply for DigiD at digid.nl to handle Dutch government "
-                "services online."
-            )
-        elif stay_duration == "less_than_4_months":
-            msg = (
-                f"If you are staying{place_text}{reason_text} for 4 months or less, you normally "
-                "do not register a residential move in the BRP. If you need a BSN, you register "
-                "once in person at an RNI municipality (no DigiD needed beforehand)."
-            )
-        else:
-            msg = (
-                f"Yes—if you are moving{place_text}{reason_text} within the Netherlands and "
-                "already have a BSN, the easiest way to report your move is online with DigiD on "
-                "your new municipality's website (from 4 weeks before until 5 days after moving). "
-                "If you are arriving from abroad or do not have a DigiD yet, you will need to "
-                "book an in-person appointment at the city hall instead."
-            )
-
-        msg += f" You can start on {display}'s page: {info['registration_url']}."
-        dispatcher.utter_message(text=msg)
-        return [
-            SlotSet("municipality", display),
-            SlotSet("last_municipality", display),
-            SlotSet("destination_city", display),
-            SlotSet("moving_from_abroad", origin_is_abroad),
-            SlotSet("municipality_valid", True),
-            SlotSet("municipality_website", info["registration_url"]),
-            SlotSet("municipality_housing_url", info["housing_url"]),
-            SlotSet("municipality_phone", info["phone"]),
-            SlotSet("municipality_attempts", 0),
-        ]
+        dispatcher.utter_message(text=digid_move_text(display, info, origin, reason, from_abroad, stay))
+        return accepted(SlotSet("destination_city", display), SlotSet("moving_from_abroad", from_abroad),
+                        *remember_city(display, info), *remember_topic("move"))

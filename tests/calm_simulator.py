@@ -256,44 +256,9 @@ def load_yaml_file(path: Path) -> Any:
 # ---------------------------------------------------------------------------
 
 CUSTOM_ACTIONS = {
-    action.name(): action
-    for action in [
-        act.ActionHandleGreet(),
-        act.ActionHandleCapabilities(),
-        act.ActionHandleGoodbye(),
-        act.ActionDeclineGuideAck(),
-        act.ActionGoodbyeUnlessAnswered(),
-        act.ActionHandleHumanHandoff(),
-        act.ActionCheckCancelOffTopic(),
-        act.ActionHandleChitchat(),
-        act.ActionClassifyCannotHandle(),
-        act.ActionExtractTermContext(),
-        act.ActionLookupTerm(),
-        act.ActionConfirmSuggestedTerm(),
-        act.ActionCheckLetterInMessage(),
-        act.ActionExplainLetter(),
-        act.ActionValidateTaxType(),
-        act.ActionValidateTaxFollowup(),
-        act.ActionAnswerTaxQuestion(),
-        act.ActionGiveTaxDetails(),
-        act.ActionValidateCitizenship(),
-        act.ActionValidateNationality(),
-        act.ActionValidateStayDuration(),
-        act.ActionExtractPermitContext(),
-        act.ActionEvaluatePermitRegistration(),
-        act.ActionLookupMunicipalityInfo(),
-        act.ActionExtractMoveContext(),
-        act.ActionValidateOriginCity(),
-        act.ActionValidateDestinationCity(),
-        act.ActionValidateMoveReason(),
-        act.ActionEvaluateDigidMove(),
-        act.ActionPrefillHousingIssue(),
-        act.ActionUtterCancelFollowup(),
-        act.ActionValidateHousingIssue(),
-        act.ActionHandleHousingIssue(),
-        act.ActionValidateBooleanReply(),
-        act.ActionCountFailedAttempt(),
-    ]
+    obj().name(): obj()
+    for obj in vars(act).values()
+    if isinstance(obj, type) and issubclass(obj, act.Action) and obj is not act.Action
 }
 
 
@@ -350,6 +315,9 @@ class CalmSimulator:
             "True": True,
             "False": False,
             "None": None,
+            "true": True,
+            "false": False,
+            "null": None,
         }
         return bool(eval(expr, {"__builtins__": {}}, env))  # noqa: S307
 
@@ -386,6 +354,8 @@ class CalmSimulator:
         if action_obj is None:
             raise KeyError(f"Unknown action: {action_name}")
         tracker = Tracker(slots=dict(self.slots), latest_text=self.latest_user_text)
+        tracker.stack = [{"type": "flow", "flow_id": f.flow_id.split("::")[0]} for f in self.stack]
+        tracker.events = [{"event": "user", "text": t} for who, t in self.transcript if who == "user"]
         dispatcher = CollectingDispatcher()
         events = action_obj.run(dispatcher, tracker, self.domain)
         for ev in events or []:
@@ -394,6 +364,34 @@ class CalmSimulator:
         for msg in dispatcher.messages:
             if msg.get("text"):
                 out_messages.append(msg["text"].strip())
+
+    def _end_frame(self) -> None:
+        """Pop the top frame; like Rasa, reset the slots the flow collected or set (unless persisted)."""
+        frame = self.stack.pop()
+        flow = self.flows.get(frame.flow_id.split("::")[0])
+        if not flow or "::" in frame.flow_id:
+            return
+        persisted = set(flow.get("persisted_slots") or [])
+        names = set()
+
+        def walk(steps):
+            for st in steps or []:
+                if not isinstance(st, dict):
+                    continue
+                if "collect" in st:
+                    names.add(st["collect"])
+                for entry in st.get("set_slots") or []:
+                    names.update(entry.keys())
+                nxt = st.get("next")
+                if isinstance(nxt, list):
+                    for br in nxt:
+                        for key in ("then", "else"):
+                            if isinstance(br.get(key), list):
+                                walk(br[key])
+
+        walk(flow.get("steps"))
+        for name in names - persisted:
+            self.slots[name] = (self.domain.get("slots", {}).get(name) or {}).get("initial_value", None)
 
     def _find_step_index(self, steps: List[Dict[str, Any]], step_id: str) -> int:
         for i, step in enumerate(steps):
@@ -417,7 +415,7 @@ class CalmSimulator:
 
             frame = self.stack[-1]
             if frame.step_idx >= len(frame.steps):
-                self.stack.pop()
+                self._end_frame()
                 continue
 
             step = frame.steps[frame.step_idx]
@@ -471,7 +469,7 @@ class CalmSimulator:
             # 6. link (replace current flow)
             if "link" in step:
                 target_flow = step["link"]
-                self.stack.pop()
+                self._end_frame()
                 self._push_flow(target_flow)
                 continue
 
@@ -484,7 +482,7 @@ class CalmSimulator:
             return
         if isinstance(nxt, str):
             if nxt == "END":
-                self.stack.pop()
+                self._end_frame()
             else:
                 frame.step_idx = self._find_step_index(frame.steps, nxt)
             return
@@ -502,7 +500,7 @@ class CalmSimulator:
     def _take_branch(self, frame: FlowFrame, target: Any, out_messages: List[str]) -> None:
         if isinstance(target, str):
             if target == "END":
-                self.stack.pop()
+                self._end_frame()
             else:
                 frame.step_idx = self._find_step_index(frame.steps, target)
             return

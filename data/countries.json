@@ -134,7 +134,7 @@
   },
   "Algeria": {
     "eu_eea": false,
-    "aliases": ["algerian", "algerije"]
+    "aliases": ["algerian", "algerije", "al jazair", "djazair"]
   },
   "Andorra": {
     "eu_eea": false,
@@ -314,7 +314,7 @@
   },
   "Egypt": {
     "eu_eea": false,
-    "aliases": ["egyptian", "egypte"]
+    "aliases": ["egyptian", "egypte", "masr", "misr", "masri"]
   },
   "El Salvador": {
     "eu_eea": false,
@@ -426,7 +426,7 @@
   },
   "Jordan": {
     "eu_eea": false,
-    "aliases": ["jordanian", "jordanie", "jordanië"]
+    "aliases": ["jordanian", "jordanie", "jordanië", "urdun"]
   },
   "Kazakhstan": {
     "eu_eea": false,
@@ -458,7 +458,7 @@
   },
   "Lebanon": {
     "eu_eea": false,
-    "aliases": ["lebanese", "libanon"]
+    "aliases": ["lebanese", "libanon", "lubnan"]
   },
   "Lesotho": {
     "eu_eea": false,
@@ -534,7 +534,7 @@
   },
   "Morocco": {
     "eu_eea": false,
-    "aliases": ["moroccan", "marokko", "maroc"]
+    "aliases": ["moroccan", "marokko", "maroc", "maghrib", "al maghrib"]
   },
   "Mozambique": {
     "eu_eea": false,
@@ -658,7 +658,7 @@
   },
   "Saudi Arabia": {
     "eu_eea": false,
-    "aliases": ["saudi", "saudi arabian", "saoedi-arabie", "saoedi arabie"]
+    "aliases": ["saudi", "saudi arabian", "saoedi-arabie", "saoedi arabie", "saudia"]
   },
   "Senegal": {
     "eu_eea": false,
@@ -718,7 +718,7 @@
   },
   "Syria": {
     "eu_eea": false,
-    "aliases": ["syrian", "syrie", "syrië"]
+    "aliases": ["syrian", "syrie", "syrië", "suriya", "souria"]
   },
   "Taiwan": {
     "eu_eea": false,

@@ -12,12 +12,6 @@ slots:
     mappings:
       - type: controlled
 
-  document:
-    type: text
-    initial_value: letter
-    mappings:
-      - type: controlled
-
   sender:
     type: text
     mappings:
@@ -31,18 +25,6 @@ slots:
 
   term_explanation:
     type: text
-    mappings:
-      - type: controlled
-
-  term_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
-
-  term_retry:
-    type: bool
-    initial_value: false
     mappings:
       - type: controlled
 
@@ -74,18 +56,6 @@ slots:
       - remission_payment
     mappings:
       - type: from_llm
-
-  tax_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  tax_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
 
   tax_question_type:
     type: categorical
@@ -121,36 +91,7 @@ slots:
     mappings:
       - type: from_llm
 
-  tax_followup_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  tax_followup_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
-
   # --- Moving to NL: permits & registration ---
-  citizenship_answer:
-    type: text
-    mappings:
-      - type: from_llm
-
-  citizenship_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  citizenship_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
-
   eu_citizen:
     type: bool
     mappings:
@@ -161,40 +102,11 @@ slots:
     mappings:
       - type: from_llm
 
-  nationality_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  nationality_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
-
   stay_duration:
     type: categorical
     values:
       - more_than_4_months
       - less_than_4_months
-    mappings:
-      - type: from_llm
-
-  stay_duration_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  duration_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
-
-  want_registration_guide:
-    type: bool
     mappings:
       - type: from_llm
 
@@ -211,18 +123,6 @@ slots:
 
   last_municipality:
     type: text
-    mappings:
-      - type: controlled
-
-  municipality_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  municipality_attempts:
-    type: float
-    initial_value: 0
     mappings:
       - type: controlled
 
@@ -247,18 +147,6 @@ slots:
     mappings:
       - type: from_llm
 
-  origin_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  origin_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
-
   destination_city:
     type: text
     mappings:
@@ -266,23 +154,6 @@ slots:
 
   move_reason:
     type: text
-    mappings:
-      - type: from_llm
-
-  move_reason_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  move_reason_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
-
-  want_move_guide:
-    type: bool
     mappings:
       - type: from_llm
 
@@ -303,63 +174,55 @@ slots:
     mappings:
       - type: from_llm
 
-  housing_issue_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  housing_issue_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
-
   housing_deduction:
     type: text
     mappings:
       - type: from_llm
 
-  want_housing_guide:
-    type: bool
-    mappings:
-      - type: from_llm
-
   # --- Conversation management & shared validation ---
-  anything_else:
-    type: bool
-    mappings:
-      - type: from_llm
-
-  boolean_reply_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  boolean_attempts:
+  # One counter and one flag for whatever question is being asked (see actions/state.py).
+  attempts:
     type: float
     initial_value: 0
     mappings:
       - type: controlled
 
-  cannot_handle_out_of_scope:
+  answer_valid:
     type: bool
     initial_value: false
     mappings:
       - type: controlled
 
-  cannot_handle_handled:
+  want_guide:
     type: bool
-    initial_value: false
+    mappings:
+      - type: from_llm
+
+  # --- Conversation memory: set only by actions, so it survives across flows ---
+  last_topic:
+    type: text
     mappings:
       - type: controlled
 
-  cancel_was_off_topic:
-    type: bool
-    initial_value: false
+  known_nationality:
+    type: text
     mappings:
       - type: controlled
+
+  known_eu_citizen:
+    type: bool
+    mappings:
+      - type: controlled
+
+  known_stay_duration:
+    type: text
+    mappings:
+      - type: controlled
+
+  anything_else:
+    type: bool
+    mappings:
+      - type: from_llm
 
   cancel_mode:
     type: text
@@ -389,12 +252,6 @@ slots:
     mappings:
       - type: controlled
 
-  tax_redirected:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
   uploaded_letter_text:
     type: text
     mappings:
@@ -407,30 +264,12 @@ slots:
       - type: controlled
 
 responses:
-  utter_greet:
-    - text: >
-        Hi! I'm SettleNL. I help newcomers to the Netherlands understand
-        official Dutch letters and terms, local taxes, permits and municipal
-        registration, DigiD and reporting a move, and where to report housing
-        issues. What can I help you with today?
-
-  utter_capabilities:
-    - text: >
-        Here is what I can help you with:
-        1. **Official letters & Dutch terms**: explain terms like 'aanslag gemeentelijke belastingen', 'BRP', or 'kwijtschelding', or read a letter you paste here.
-        2. **Local taxes**: answer questions about waste tax, sewage tax, property tax (OZB), water board tax, payment plans, and tax remission.
-        3. **Moving to the Netherlands**: check whether you likely need a residence permit and whether to register in the BRP or RNI.
-        4. **Reporting a move & DigiD**: check when you need DigiD to report a move and guide you through the steps (without ever asking for your login details).
-        5. **Housing & landlord issues**: point you to the right municipal reporting desk instead of the police for issues like overcrowding or employer deductions.
-
-        Which of these would you like help with?
-
   utter_ask_term:
-    - condition: "slots.term_retry"
+    - condition: "slots.attempts > 0"
       text: >
         Sorry, I didn't recognise that term. Could you check the spelling,
-        share the exact Dutch phrase, or paste part of the {document}?
-    - text: "Which Dutch word or phrase from the {document} would you like me to explain?"
+        share the exact Dutch phrase, or paste part of the letter?
+    - text: "Which Dutch word or phrase from the letter would you like me to explain?"
 
   utter_ask_confirm_suggestion:
     - text: "I'm not completely sure—did you mean '{suggested_term}'?"
@@ -445,7 +284,7 @@ responses:
     - condition: 'slots.sender == "municipality"'
       text: >
         I'm sorry, I still don't recognise that term, and I don't want to guess about
-        something official. Your municipality can explain your {document}—for example
+        something official. Your municipality can explain your letter—for example
         in Nijmegen you can call 14 024 or use the contact form on nijmegen.nl.
     - condition: 'slots.sender == "belastingdienst"'
       text: >
@@ -456,14 +295,14 @@ responses:
       text: >
         I'm sorry, I still don't recognise that term, and I don't want to guess.
         Your regional water authority (waterschap) can explain the assessment—check
-        the contact number printed on your {document}.
+        the contact number printed on your letter.
     - text: >
         I'm sorry, I still don't recognise that term, and I don't want to guess about
-        something official. The organisation that sent the {document} can explain it to
+        something official. The organisation that sent the letter can explain it to
         you—their phone number is usually printed at the top or bottom.
 
   utter_ask_tax_type:
-    - condition: "slots.tax_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: >
         Sorry, I didn't recognise that local tax. Which local tax would you like to ask
         about (for example waste tax, sewage tax, property tax / OZB, water board tax, or
@@ -472,24 +311,20 @@ responses:
         Which local tax would you like to ask about (for example waste tax,
         sewage tax, property tax / OZB, water board tax, or tax remission)?
 
-  utter_ask_tax_question_type:
-    - text: "What would you like to know about this tax (for example what it is, who pays it, or how rates are set)?"
-
   utter_ask_tax_followup:
-    - condition: "slots.tax_followup_attempts > 0"
+    - condition: "slots.attempts > 0 and slots.tax_details_given"
+      text: "Would you like to ask about another tax, share your letter, or is everything clear now?"
+    - condition: "slots.attempts > 0"
       text: "Would you like more details about this tax, ask about another tax, or share your letter?"
+    - condition: "slots.tax_details_given"
+      text: >
+        {tax_answer_text}
+
+        Would you like to ask about another tax, share your letter, or is everything clear now?
     - text: >
         {tax_answer_text}
 
         Would you like more details about this tax, ask about another tax, or share your letter?
-
-  utter_ask_tax_followup_after_details:
-    - condition: "slots.tax_followup_attempts > 0"
-      text: "Would you like to ask about another tax, share your letter, or is everything clear now?"
-    - text: >
-        {tax_answer_text}
-
-        Would you like to ask about another tax, share your letter, or is everything clear now?
 
   utter_glad_to_hear:
     - text: "Glad that helped!"
@@ -500,21 +335,21 @@ responses:
         Leave out personal details like your name, BSN, address, or bank account number.
 
   utter_ask_eu_citizen:
-    - condition: "slots.citizenship_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: >
         Sorry, I didn't recognise a yes/no answer or a country name. Are you a citizen
         of an EU/EEA country or Switzerland (you can answer yes, no, or name your country)?
     - text: "Are you a citizen of an EU/EEA country (the 27 EU countries plus Norway, Iceland and Liechtenstein) or Switzerland? You can also just tell me your country."
 
   utter_ask_nationality:
-    - condition: "slots.nationality_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: >
         Sorry, I didn't recognise that country name. Could you check the spelling and tell
         me which country you are from (for example Poland, Italy, or Morocco)?
     - text: "Could you tell me which country you are from?"
 
   utter_ask_stay_duration:
-    - condition: "slots.duration_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: >
         Sorry, I didn't catch how long you plan to stay. Will you be in the Netherlands
         for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)
@@ -532,13 +367,8 @@ responses:
         or call 1400 for general Dutch government information, or ask me another question
         whenever you're ready.
 
-  utter_ask_want_registration_guide:
-    - condition: "slots.municipality_website"
-      text: "Would you like a step-by-step checklist of what to bring for your registration in {municipality}?"
-    - text: "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
-
   utter_ask_municipality:
-    - condition: "slots.municipality_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: "Sorry, I didn't catch a Dutch city or municipality name. Could you name the city you live in or are moving to (for example Nijmegen, Delft, or Huissen)?"
     - text: "Which Dutch city or municipality do you live in (or are moving to)?"
 
@@ -548,79 +378,34 @@ responses:
         your local municipality's contact details at rijksoverheid.nl or call 1400
         (general Dutch government information).
 
-  utter_registration_steps:
-    - text: >
-        To register in {municipality}:
-        1. Book a registration appointment via {municipality_website} (or call {municipality_phone}).
-        2. Bring a valid passport or ID card, proof of address (rental contract, purchase contract, or signed permission from the main resident), and—if applicable—your residence permit and legalised birth/marriage certificate.
-        3. After the appointment, you will receive your BSN and proof of registration (bewijs van inschrijving).
-
   utter_ask_origin_city:
-    - condition: "slots.origin_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: "Sorry, I didn't catch a city or country name. Where are you moving from (for example Delft, Poland, or abroad)?"
     - text: "Where are you moving from (city or country)?"
 
   utter_ask_destination_city:
-    - condition: "slots.municipality_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: "Sorry, I didn't catch a valid Dutch city or municipality name. Which city are you moving to (for example Nijmegen, Delft, or Utrecht)?"
     - text: "Which city or municipality are you moving to?"
 
   utter_ask_move_reason:
-    - condition: "slots.move_reason_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: "Sorry, I didn't catch your reason for moving. What is the main reason for your move (for example work, study, or personal)?"
     - text: "What is the main reason for your move (for example work, study, or personal)?"
 
-  utter_ask_want_move_guide:
-    - text: "Would you like me to walk you through the steps for reporting your move?"
-
-  utter_move_guide_steps:
-    - condition: "slots.moving_from_abroad and slots.municipality_website"
-      text: >
-        Here is how to register after arriving from abroad and then get DigiD:
-        1. **Register in person first**: book a BRP registration appointment at {municipality}'s city hall via {municipality_website} (or call {municipality_phone}) within 5 days of arrival, bringing your passport/ID, proof of address, and—if applicable—your residence permit and legalised birth/marriage certificate.
-        2. **Receive your BSN**: once your registration is processed, the municipality gives you your Burgerservicenummer (BSN).
-        3. **Apply for DigiD**: go to digid.nl, apply using your BSN and Dutch address, and activate your account with the code mailed to your home (never share your DigiD login or codes with anyone).
-    - condition: "slots.moving_from_abroad"
-      text: >
-        Here is how to register after arriving from abroad and then get DigiD:
-        1. **Register in person first**: book a BRP registration appointment at your new municipality's city hall within 5 days of arrival, bringing your passport/ID, proof of address, and—if applicable—your residence permit and legalised certificates.
-        2. **Receive your BSN**: once registered, the municipality gives you your Burgerservicenummer (BSN).
-        3. **Apply for DigiD**: go to digid.nl, apply with your BSN and Dutch address, and activate it with the letter mailed to your home (never share your DigiD login or codes with anyone).
-    - condition: "slots.municipality_website"
-      text: >
-        Here is how to report your move:
-        1. **If you already have DigiD**: log in on your new municipality's website ({municipality_website}) up to 4 weeks before or within 5 days after moving, enter your new address, and upload your rental contract or main resident's permission.
-        2. **If you don't have DigiD yet**: book an in-person appointment at your municipality's city hall via {municipality_website} (or call {municipality_phone}) and bring your ID and proof of address.
-        3. Once processed, the municipality updates the BRP automatically—you don't need to deregister at your old Dutch municipality.
-    - text: >
-        Here is how to report your move:
-        1. **If you already have DigiD**: go to your new municipality's website, log in with DigiD (up to 4 weeks before or within 5 days after moving), enter your new address, and attach your rental contract or main resident's permission.
-        2. **If you don't have DigiD yet**: book an in-person appointment at the city hall of your new municipality with your ID and proof of address.
-        3. Your BRP address is updated automatically—you don't need to deregister at your previous Dutch municipality.
-
-  utter_refuse_credentials:
-    - text: >
-        I can't log in or submit forms on your behalf, and **please never share your
-        DigiD username, password, SMS codes, or personal banking credentials with anyone—including me**.
-        I can, however, walk you through the steps so you can complete it safely yourself.
-
   utter_ask_housing_issue_type:
-    - condition: "slots.housing_issue_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: "Sorry, I didn't catch the housing issue. Briefly, what landlord or housing problem are you experiencing (for example overcrowding, wage deductions, or a deposit dispute)?"
     - text: "Briefly, what kind of housing or landlord issue are you experiencing (for example overcrowding, unfair wage deductions, intimidation, or a deposit/rent dispute)?"
 
-  utter_ask_want_housing_guide:
-    - text: "Would you like a step-by-step checklist of what to prepare before submitting your report?"
-
-  utter_housing_guide_steps:
-    - text: >
-        Here is what to prepare for your report in {housing_municipality}:
-        1. **Gather evidence**: your rental or employment contract, payslips showing deductions, photos of living conditions, and messages with your landlord or agency.
-        2. **Submit to the municipality**: report via {municipality_housing_url} or call {municipality_phone} and ask for the *Meldpunt Goed Verhuurderschap*.
-        3. **If employer wage deductions or exploitation are involved**: also report to the Netherlands Labour Authority (nlarbeidsinspectie.nl) or contact Het Juridisch Loket (0800-8020) for free legal help.
-
-  utter_decline_guide_ack:
-    - text: "No problem! You can check the website whenever you're ready."
+  utter_ask_want_guide:
+    - condition: 'slots.last_topic == "registration" and slots.last_municipality'
+      text: "Would you like a step-by-step checklist of what to bring for your registration in {last_municipality}?"
+    - condition: 'slots.last_topic == "registration"'
+      text: "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+    - condition: 'slots.last_topic == "housing"'
+      text: "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+    - text: "Would you like me to walk you through the steps for reporting your move?"
 
   utter_ask_anything_else:
     - text: "Is there anything else I can help you with today?"
@@ -628,85 +413,45 @@ responses:
   utter_how_else_can_i_help:
     - text: "Sure! What else would you like to ask about (for example a letter term, local taxes, registration, DigiD, or housing)?"
 
-  utter_goodbye:
-    - text: >
-        Alright! Good luck, and feel free to come back anytime if you have another question. Goodbye!
-
-  utter_flow_cancelled_rasa:
-    - text: "No problem—I've stopped that for now. If you have another question about a letter, local taxes, registration, DigiD, or housing, just ask!"
-      metadata:
-        rephrase: false
-
-  utter_ask_rephrase:
-    - text: "Sorry, I didn't quite catch that—could you rephrase it?"
-
-  utter_rephrase_referral:
-    - condition: "slots.last_municipality"
-      text: >
-        I'm sorry, I'm still having trouble understanding. You can contact the
-        Municipality of {last_municipality} ({municipality_phone} or {municipality_website}),
-        or try asking your question in another way.
-    - text: >
-        I'm sorry, I'm still having trouble understanding. For personal help, you can
-        contact your local municipality (for example Nijmegen on 14 024 or nijmegen.nl)
-        or call 1400 for general government information. You can also try asking me
-        in a different way.
-
-  utter_settlenl_scope:
-    - text: >
-        Sorry, I can't help with that specific request. Right now I can help you with:
-        • Explaining terms from official Dutch letters and summarising pasted letters
-        • Questions about local taxes (waste, sewage, property, water board, remission)
-        • Residence permit and BRP/RNI registration requirements when moving to the Netherlands
-        • DigiD requirements and steps for reporting a move
-        • Where to report landlord or employer-housing issues
-
-  utter_free_chitchat_response:
-    - text: >
-        Thanks! I'm here whenever you have a question about official Dutch
-        letters or terms, local taxes, permits and registration, DigiD/moving,
-        or housing reporting.
 
 actions:
-  - action_handle_greet
-  - action_extract_permit_context
-  - action_extract_term_context
-  - action_handle_capabilities
-  - action_handle_goodbye
-  - action_check_cancel_off_topic
-  - action_handle_chitchat
-  - action_handle_search_fallback
-  - action_classify_cannot_handle
-  - action_lookup_term
-  - action_confirm_suggested_term
+  - action_after_cancel
+  - action_answer_free_text
+  - action_answer_tax_question
+  - action_check_cancel
   - action_check_letter_in_message
+  - action_confirm_suggested_term
+  - action_decline_guide_ack
+  - action_evaluate_digid_move
+  - action_evaluate_permit_registration
+  - action_explain_digid_setup
   - action_explain_letter
   - action_explain_letter_actions
-  - action_explain_digid_setup
-  - action_explain_woz_not_payment
   - action_explain_toeslagen
-  - action_give_housing_search_tips
-  - action_extract_tax_context
-  - action_utter_cancel_followup
-  - action_decline_guide_ack
-  - action_goodbye_unless_answered
-  - action_handle_human_handoff
-  - action_prefill_housing_issue
-  - action_validate_tax_type
-  - action_validate_tax_followup
-  - action_answer_tax_question
-  - action_give_tax_details
-  - action_validate_citizenship
-  - action_validate_nationality
-  - action_validate_stay_duration
-  - action_evaluate_permit_registration
-  - action_lookup_municipality_info
+  - action_explain_woz_not_payment
   - action_extract_move_context
-  - action_validate_origin_city
-  - action_validate_destination_city
-  - action_validate_move_reason
-  - action_evaluate_digid_move
-  - action_validate_housing_issue
+  - action_extract_permit_context
+  - action_extract_tax_context
+  - action_extract_term_context
+  - action_give_housing_search_tips
+  - action_goodbye_unless_answered
+  - action_handle_capabilities
+  - action_handle_goodbye
+  - action_handle_greet
   - action_handle_housing_issue
+  - action_handle_human_handoff
+  - action_handle_tax_followup
+  - action_lookup_municipality_info
+  - action_lookup_term
+  - action_prefill_housing_issue
+  - action_recheck_after_correction
+  - action_refuse_credentials
+  - action_show_guide
   - action_validate_boolean_reply
-  - action_count_failed_attempt
+  - action_validate_destination_city
+  - action_validate_housing_issue
+  - action_validate_move_reason
+  - action_validate_nationality
+  - action_validate_origin_city
+  - action_validate_stay_duration
+  - action_validate_tax_type

@@ -20,7 +20,8 @@ from .content import (
     build_tax_answer,
     explain_letter,
 )
-from .router import near_scope_referral, richest_letter_text
+from .router import near_scope_referral
+from .state import latest_text, remember_topic, richest_letter_text
 
 
 class ActionCheckLetterInMessage(Action):
@@ -35,7 +36,7 @@ class ActionCheckLetterInMessage(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
-        message = (tracker.latest_message.get("text") or "").strip()
+        message = latest_text(tracker)
         is_meta_question = message.endswith("?") and len(message) < 150 and not AMOUNT_RE.search(message)
         looks_like_letter = not is_meta_question and (
             len(message) >= 150
@@ -63,7 +64,7 @@ class ActionExplainLetter(Action):
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
         slot_letter = (tracker.get_slot("letter_content") or "").strip()
-        latest = (tracker.latest_message.get("text") or "").strip()
+        latest = latest_text(tracker)
         # Preserve the full raw user message if the LLM shortened it while filling the slot
         letter = latest if len(latest) > len(slot_letter) else slot_letter
 
@@ -97,6 +98,7 @@ class ActionExplainLetter(Action):
                 )
         else:
             dispatcher.utter_message(text=explanation)
+            events += remember_topic("letter")
         return events
 
 
@@ -112,21 +114,22 @@ class ActionExplainLetterActions(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
-        latest = (tracker.latest_message.get("text") or "").strip()
+        latest = latest_text(tracker)
         if latest and NON_PAYMENT_RE.search(normalise(latest)):
             dispatcher.utter_message(text=NON_PAYMENT_TEXT)
-            return []
+            return remember_topic("remission")
         if latest and is_scam_report(latest):
             dispatcher.utter_message(text=SCAM_WARNING_TEXT)
             return []
         user_typed = re.split(r"\bscreenshot\s+text\s*:", latest, maxsplit=1, flags=re.I)[0]
         if user_typed and not AMOUNT_RE.search(user_typed):
             other = near_scope_referral(user_typed)
+            topic = None
             if other is None and REMISSION_CUE_RE.search(normalise(user_typed)):
-                other = build_tax_answer("remission_payment", "how_to_pay_or_reduce")
+                other, topic = build_tax_answer("remission_payment", "how_to_pay_or_reduce"), "remission"
             if other:
                 dispatcher.utter_message(text=other)
-                return []
+                return remember_topic(topic) if topic else []
         # The LLM sometimes overwrites letter_content with a short paraphrase; the uploaded
         # screenshot text is kept separately in a controlled slot, so prefer the richer one.
         letter = richest_letter_text(tracker)
@@ -146,7 +149,7 @@ class ActionExplainLetterActions(Action):
                     "(termijnen) via direct debit (automatische incasso)."
                 )
             dispatcher.utter_message(text=answer)
-            return []
+            return remember_topic("remission")
         source_text = letter or latest
         dispatcher.utter_message(text=build_letter_action_steps(source_text))
-        return []
+        return remember_topic("letter")

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from rasa_sdk import Action, Tracker
 from rasa_sdk.events import SlotSet
@@ -11,8 +11,28 @@ from rasa_sdk.executor import CollectingDispatcher
 from .nlp import has_strong_off_topic, is_gibberish
 from .knowledge import GLOSSARY, detect_sender, find_terms_in_text, log_unrecognised_term, lookup_term_match
 from .classify import PROCEDURAL_TERM_RE, is_clearly_off_topic
-from .content import GOODBYE_TEXT, GREET_TEXT, PROCEDURAL_TERM_GUIDES, SETTLENL_SCOPE_TEXT
+from .content import GOODBYE_TEXT, GREET_TEXT, NO_YES_NO_TEXT, PROCEDURAL_TERM_GUIDES, REPHRASE_TEXT, SETTLENL_SCOPE_TEXT
 from .router import answer_free_text
+from .state import Events, accepted, failed_attempts, latest_text, rejected
+
+
+def _explained(explanation: str, term: Optional[str] = None) -> Events:
+    """The term (or the question asked instead) is answered: utter_explain_term says `explanation`."""
+    events: Events = [SlotSet("term_known", True), SlotSet("term_explanation", explanation),
+                      SlotSet("suggested_term", None), SlotSet("confirm_suggestion", None)]
+    if term:
+        events += [SlotSet("term", term), SlotSet("last_term", term)]
+    return accepted(*events)
+
+
+def _not_found(tracker: Tracker) -> Events:
+    """Unknown term: count a failed attempt; utter_ask_term asks again (or the flow refers after three)."""
+    return rejected(tracker, SlotSet("term_known", False), SlotSet("suggested_term", None),
+                    SlotSet("confirm_suggestion", None), SlotSet("term", None))
+
+
+def _sender_events(tracker: Tracker, hint: Optional[str]) -> Events:
+    return [SlotSet("sender", hint)] if hint and not tracker.get_slot("sender") else []
 
 
 class ActionExtractTermContext(Action):
@@ -33,7 +53,7 @@ class ActionExtractTermContext(Action):
     ) -> List[Dict[str, Any]]:
         if tracker.get_slot("term"):
             return []
-        latest = (tracker.latest_message.get("text") or "").strip()
+        latest = latest_text(tracker)
         if not latest or is_gibberish(latest):
             return []
         terms = find_terms_in_text(latest)
@@ -47,207 +67,84 @@ class ActionExtractTermContext(Action):
 
 
 class ActionLookupTerm(Action):
-    """Look up Dutch official term(s) using alias, compound, and fuzzy matching."""
+    """Look up the Dutch term(s) with alias, compound and fuzzy matching; suggest a close match."""
 
     def name(self) -> str:
         return "action_lookup_term"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        events: List[Dict[str, Any]] = []
-        message = tracker.latest_message.get("text") or ""
-
-        if not tracker.get_slot("sender"):
-            detected_sender = detect_sender(message)
-            if detected_sender:
-                events.append(SlotSet("sender", detected_sender))
-
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        message = latest_text(tracker)
+        events: Events = [] if tracker.get_slot("sender") else _sender_events(tracker, detect_sender(message))
         term_value = tracker.get_slot("term")
+
         # "Can you order a pizza to my BRP address?": the in-scope word is not the question.
         if has_strong_off_topic(message):
-            return events + [
-                SlotSet("term_known", True),
-                SlotSet("term_explanation", SETTLENL_SCOPE_TEXT),
-                SlotSet("suggested_term", None),
-                SlotSet("confirm_suggestion", None),
-                SlotSet("term_retry", False),
-            ]
+            return events + _explained(SETTLENL_SCOPE_TEXT)
         key, _, match_type = lookup_term_match(term_value)
 
-        # Support explaining 2-3 distinct terms when a user asks about multiple at once
+        # Two or three terms asked at once.
         terms_in_slot = find_terms_in_text(term_value or "")
         terms_in_msg = find_terms_in_text(message)
-        multi_keys: List[str] = []
-        if len(terms_in_slot) >= 2:
-            multi_keys = terms_in_slot[:3]
-        elif len(terms_in_msg) >= 2 and key in terms_in_msg:
-            multi_keys = terms_in_msg[:3]
-
-        if len(multi_keys) >= 2:
-            bullets = "\n".join(f"• {GLOSSARY[k]['explanation']}" for k in multi_keys)
-            combined = f"Here is what those terms mean:\n{bullets}"
-            first_entry = GLOSSARY[multi_keys[0]]
-            if not tracker.get_slot("sender") and first_entry.get("sender_hint"):
-                events.append(SlotSet("sender", first_entry["sender_hint"]))
-            return events + [
-                SlotSet("term", ", ".join(multi_keys)),
-                SlotSet("last_term", multi_keys[0]),
-                SlotSet("term_known", True),
-                SlotSet("term_explanation", combined),
-                SlotSet("suggested_term", None),
-                SlotSet("confirm_suggestion", None),
-                SlotSet("term_retry", False),
-            ]
+        multi = terms_in_slot[:3] if len(terms_in_slot) >= 2 else (
+            terms_in_msg[:3] if len(terms_in_msg) >= 2 and key in terms_in_msg else []
+        )
+        if len(multi) >= 2:
+            bullets = "\n".join(f"• {GLOSSARY[k]['explanation']}" for k in multi)
+            return (events + _sender_events(tracker, GLOSSARY[multi[0]].get("sender_hint"))
+                    + _explained(f"Here is what those terms mean:\n{bullets}", multi[0])
+                    + [SlotSet("term", ", ".join(multi))])
 
         if key and match_type in {"exact", "phrase", "fuzzy", "ngram_fuzzy"}:
             entry = GLOSSARY[key]
             explanation = entry["explanation"]
             if PROCEDURAL_TERM_RE.search(message) and key in PROCEDURAL_TERM_GUIDES:
                 explanation = f"{explanation}\n\n{PROCEDURAL_TERM_GUIDES[key]}"
-            if not tracker.get_slot("sender") and entry.get("sender_hint"):
-                events.append(SlotSet("sender", entry["sender_hint"]))
-            return events + [
-                SlotSet("term", key),
-                SlotSet("last_term", key),
-                SlotSet("term_known", True),
-                SlotSet("term_explanation", explanation),
-                SlotSet("suggested_term", None),
-                SlotSet("confirm_suggestion", None),
-                SlotSet("term_retry", False),
-            ]
+            return events + _sender_events(tracker, entry.get("sender_hint")) + _explained(explanation, key)
 
         if key and match_type == "suggestion":
-            return events + [
-                SlotSet("term_known", False),
-                SlotSet("suggested_term", key),
-                SlotSet("confirm_suggestion", None),
-                SlotSet("boolean_attempts", 0),
-            ]
+            return events + [SlotSet("term_known", False), SlotSet("suggested_term", key),
+                             SlotSet("confirm_suggestion", None)]
 
-        # Not a glossary term, but the message is a question we can answer
-        # (e.g. "how do I know if a letter is really from the gemeente?", "translate ...").
+        # Not a glossary term, but a question we can answer ("how do I know a letter is real?").
         recovered = answer_free_text(message)
         if recovered and recovered not in (GREET_TEXT, GOODBYE_TEXT):
-            return events + [
-                SlotSet("term_known", True),
-                SlotSet("term_explanation", recovered),
-                SlotSet("suggested_term", None),
-                SlotSet("confirm_suggestion", None),
-                SlotSet("term_retry", False),
-            ]
+            return events + _explained(recovered)
 
-        # Coherent multi-word off-topic request (e.g. "I would like to order a pizza")
-        # gets clear scope guidance instead of logging as a missing Dutch term.
         if is_clearly_off_topic(term_value):
-            attempts = (tracker.get_slot("term_attempts") or 0) + 1
-            if attempts <= 2:
+            if failed_attempts(tracker) <= 2:
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-            return events + [
-                SlotSet("term_known", False),
-                SlotSet("suggested_term", None),
-                SlotSet("confirm_suggestion", None),
-                SlotSet("term_attempts", attempts),
-                SlotSet("term_retry", False),
-                SlotSet("term", None),
-            ]
-
-        # Pure gibberish (e.g. "zxcvbnm") routed to term lookup -> ask to rephrase instead of treating as a Dutch word
+            return events + _not_found(tracker)
         if is_gibberish(term_value) and is_gibberish(message):
-            attempts = (tracker.get_slot("term_attempts") or 0) + 1
-            if attempts <= 2:
-                dispatcher.utter_message(text="Sorry, I didn't quite catch that—could you rephrase it?")
-            return events + [
-                SlotSet("term_known", False),
-                SlotSet("suggested_term", None),
-                SlotSet("confirm_suggestion", None),
-                SlotSet("term_attempts", attempts),
-                SlotSet("term_retry", False),
-                SlotSet("term", None),
-            ]
+            if failed_attempts(tracker) <= 2:
+                dispatcher.utter_message(text=REPHRASE_TEXT)
+            return events + _not_found(tracker)
 
         log_unrecognised_term(term_value, message)
-        attempts = (tracker.get_slot("term_attempts") or 0) + 1
-        return events + [
-            SlotSet("term_known", False),
-            SlotSet("suggested_term", None),
-            SlotSet("confirm_suggestion", None),
-            SlotSet("term_attempts", attempts),
-            SlotSet("term_retry", True),
-            SlotSet("term", None),
-        ]
+        return events + _not_found(tracker)
 
 
 class ActionConfirmSuggestedTerm(Action):
-    """Handle user confirmation or rejection of a fuzzy term suggestion."""
+    """Handle yes/no to 'did you mean X?'. Off-topic or gibberish replies are not read as 'no'."""
 
     def name(self) -> str:
         return "action_confirm_suggested_term"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        latest = (tracker.latest_message.get("text") or "").strip()
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        latest = latest_text(tracker)
         suggested = tracker.get_slot("suggested_term")
 
-        # Guard against off-topic/gibberish replies being silently misread as "No"
         if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
-            b_attempts = (tracker.get_slot("boolean_attempts") or 0) + 1
-            if b_attempts <= 2:
-                if is_clearly_off_topic(latest):
-                    dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-                else:
-                    dispatcher.utter_message(text="Sorry, I didn't catch a yes or no answer.")
-                return [
-                    SlotSet("boolean_reply_valid", False),
-                    SlotSet("boolean_attempts", b_attempts),
-                    SlotSet("confirm_suggestion", None),
-                ]
-            # Exceeded retries -> exit suggestion cleanly to ask_term/referral
-            attempts = (tracker.get_slot("term_attempts") or 0) + 1
-            return [
-                SlotSet("boolean_reply_valid", True),
-                SlotSet("boolean_attempts", 0),
-                SlotSet("term_known", False),
-                SlotSet("suggested_term", None),
-                SlotSet("confirm_suggestion", None),
-                SlotSet("term_attempts", attempts),
-                SlotSet("term_retry", True),
-                SlotSet("term", None),
-            ]
+            if failed_attempts(tracker) <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT if is_clearly_off_topic(latest) else NO_YES_NO_TEXT)
+                return rejected(tracker, SlotSet("confirm_suggestion", None))
+            return _drop_suggestion(tracker)
 
-        confirmed = bool(tracker.get_slot("confirm_suggestion"))
-        if confirmed and suggested and suggested in GLOSSARY:
+        if tracker.get_slot("confirm_suggestion") and suggested in GLOSSARY:
             entry = GLOSSARY[suggested]
-            events = [
-                SlotSet("boolean_reply_valid", True),
-                SlotSet("boolean_attempts", 0),
-                SlotSet("term", suggested),
-                SlotSet("last_term", suggested),
-                SlotSet("term_known", True),
-                SlotSet("term_explanation", entry["explanation"]),
-                SlotSet("suggested_term", None),
-                SlotSet("confirm_suggestion", None),
-                SlotSet("term_retry", False),
-            ]
-            if not tracker.get_slot("sender") and entry.get("sender_hint"):
-                events.append(SlotSet("sender", entry["sender_hint"]))
-            return events
+            return _sender_events(tracker, entry.get("sender_hint")) + _explained(entry["explanation"], suggested)
+        return _drop_suggestion(tracker)
 
-        attempts = (tracker.get_slot("term_attempts") or 0) + 1
-        return [
-            SlotSet("boolean_reply_valid", True),
-            SlotSet("boolean_attempts", 0),
-            SlotSet("term_known", False),
-            SlotSet("suggested_term", None),
-            SlotSet("confirm_suggestion", None),
-            SlotSet("term_attempts", attempts),
-            SlotSet("term_retry", True),
-            SlotSet("term", None),
-        ]
+
+def _drop_suggestion(tracker: Tracker) -> Events:
+    """'No' (or no usable answer after three tries): ask for the term again, apologising."""
+    return [SlotSet("answer_valid", True), *_not_found(tracker)[1:]]

@@ -800,3 +800,285 @@ REFUSE_PAYMENT_TEXT = (
     "tax, use the IBAN and payment reference (betalingskenmerk) printed on your tax letter, or set up "
     "direct debit (automatische incasso) via your municipality's website."
 )
+
+
+# ---------------------------------------------------------------------------
+# Short conversational replies
+# ---------------------------------------------------------------------------
+
+REPHRASE_TEXT = "Sorry, I didn't quite catch that—could you rephrase it?"
+
+REPHRASE_REFERRAL_TEXT = (
+    "I'm sorry, I'm still having trouble understanding. For personal help, you can contact your local "
+    "municipality (for example Nijmegen on 14 024 or nijmegen.nl) or call 1400 for general government "
+    "information. You can also try asking me in a different way."
+)
+
+
+def rephrase_referral_text(city: Optional[str], phone: Optional[str], website: Optional[str]) -> str:
+    if city and phone and website:
+        return (
+            f"I'm sorry, I'm still having trouble understanding. You can contact the Municipality of {city} "
+            f"({phone} or {website}), or try asking your question in another way."
+        )
+    return REPHRASE_REFERRAL_TEXT
+
+
+NOT_RECOGNISED_TEXT = "Sorry, I didn't recognise that answer."
+NO_YES_NO_TEXT = "Sorry, I didn't catch a yes or no answer."
+NEW_QUESTION_TEXT = "Sure! What would you like to ask?"
+
+GRATITUDE_TEXT = (
+    "You're welcome! I'm here whenever you have a question about official Dutch letters or terms, "
+    "local taxes, permits and registration, DigiD/moving, or housing issues."
+)
+
+IDENTITY_TEXT = (
+    "I'm SettleNL, an assistant that helps newcomers in the Netherlands with official Dutch letters and "
+    "terms, local taxes, permits and registration, DigiD/moving, and housing issues."
+)
+
+FLOW_CANCELLED_TEXT = (
+    "No problem—I've stopped that for now. If you have another question about a letter, local taxes, "
+    "registration, DigiD, or housing, just ask!"
+)
+
+REFUSE_CREDENTIALS_TEXT = (
+    "I can't log in or submit forms on your behalf, and **please never share your DigiD username, password, "
+    "SMS codes, or personal banking credentials with anyone—including me**. I can, however, walk you through "
+    "the steps so you can complete it safely yourself."
+)
+
+DECLINE_GUIDE_TEXT = "No problem! You can check the website whenever you're ready."
+
+HANDOFF_TEXT = (
+    "I can't connect you to a person, but here is who can help: your **municipality** (phone **14 + area "
+    "code**) for registration and local taxes, Het Juridisch Loket (**0800-8020**, free) for legal questions, "
+    "and **113** (0800-0113) if you are struggling emotionally. In an emergency call **112**."
+)
+
+WHY_EU_TEXT = (
+    "I ask because EU/EEA and Swiss citizens do not need a Dutch residence permit, whereas non-EU citizens "
+    "staying longer than 4 months usually do."
+)
+WHY_STAY_TEXT = (
+    "I ask because stays longer than 4 months require resident registration in the BRP, while stays of "
+    "4 months or less use the non-residents register (RNI) if you need a BSN."
+)
+WHY_CITY_TEXT = (
+    "I ask because local taxes, registration links, and landlord reporting desks depend on your specific "
+    "Dutch municipality."
+)
+WHY_GENERIC_TEXT = (
+    "I only ask for basic details needed to give you the right Dutch rules and local municipality "
+    "links—please never share personal details like your name, BSN, or DigiD login."
+)
+
+EU_COUNTRIES_TEXT = (
+    "No problem! The EU/EEA includes the 27 EU countries (such as France, Germany, Italy, Spain, Poland, "
+    "Belgium, etc.) plus Norway, Iceland, Liechtenstein, and Switzerland. You don't need to know—just tell "
+    "me which country your passport is from and I'll check for you!"
+)
+
+STAY_UNSURE_TEXT = (
+    "No problem—just go by your current plan. The key threshold is **4 months**: longer than 4 months "
+    "means BRP registration; 4 months or less means RNI if you need a BSN."
+)
+
+STAY_AMBIGUOUS_TEXT = (
+    "Got it—in the Netherlands the key threshold is **4 months** (more than 4 months requires BRP "
+    "registration; 4 months or less uses RNI)."
+)
+
+FOUR_MONTH_RULE_TEXT = (
+    "The **4-month rule**: if you will live in the Netherlands for **longer than 4 months**, you register as a "
+    "resident in the **BRP** at your municipality (within 5 days of arrival) and get a BSN. For **4 months or "
+    "less**, you don't register as a resident; if you need a BSN (for example for work), you register once in "
+    "the **RNI** (non-residents register). Non-EU citizens staying longer than 4 months usually also need a "
+    "residence permit from the **IND**."
+)
+
+PERMIT_AUTHORITY_TEXT = (
+    "Residence permits (*verblijfsvergunning*) are issued by the **IND** (Immigration and Naturalisation "
+    "Service, **ind.nl**). Usually your sponsor (employer, university, or partner) starts the application, "
+    "and you collect the permit card at an IND desk after approval. EU/EEA and Swiss citizens don't need one."
+)
+
+
+def country_note(country: str, is_eu: bool, correction: bool = False) -> str:
+    """'Got it—Poland is an EU/EEA country.' (or the correction / Swiss variant)."""
+    if country == "Switzerland":
+        return "Got it—Switzerland is covered by the same EU/EEA free-movement rules."
+    label = "an EU/EEA country" if is_eu else "a non-EU/EEA country"
+    if correction:
+        return f"Thanks for correcting that—{country} is {label}."
+    return f"Got it—{country} is {label}."
+
+
+def bare_country_text(country: str, is_eu: bool) -> str:
+    """Permit rules for a country named outside the permit flow."""
+    if is_eu:
+        return (
+            f"Got it—{country} is an EU/EEA country (or covered by the same free-movement rules), so you do "
+            "**not** need a Dutch residence permit. If you stay **longer than 4 months**, register in the "
+            "**BRP** at your municipality within 5 days of arrival; for **4 months or less**, you can "
+            "register in the **RNI** if you need a BSN. How long are you planning to stay?"
+        )
+    return (
+        f"Got it—{country} is a non-EU/EEA country. If you stay **longer than 4 months**, you will likely "
+        "need a **residence permit** (and possibly an MVV entry visa) through the **IND**, and you must "
+        "register in the **BRP**. For **4 months or less**, you may need a short-stay visa and can register "
+        "in the **RNI** if you need a BSN. How long are you planning to stay?"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Permit, move and housing results, and the step-by-step guides offered after them
+# ---------------------------------------------------------------------------
+
+
+def permit_result_text(nationality: Optional[str], eu_citizen: bool, stay: str) -> str:
+    """Residence permit and BRP/RNI rules for an EU status and length of stay."""
+    if eu_citizen and stay == "more_than_4_months":
+        core = (
+            "since you are an EU/EEA/Swiss citizen staying longer than 4 months, you do not need a residence "
+            "permit. However, you must register in the municipal personal records database (BRP) within 5 "
+            "days of arrival to get your BSN."
+        )
+    elif eu_citizen:
+        core = (
+            "since you are an EU/EEA/Swiss citizen staying 4 months or less, you do not need a residence "
+            "permit and you do not have to register as a resident in the BRP. If you need a BSN (for example "
+            "for work), you can register in the RNI (non-residents register) at an RNI municipality."
+        )
+    elif stay == "more_than_4_months":
+        core = (
+            "since you are a non-EU/EEA citizen staying longer than 4 months, you will likely need a residence "
+            "permit (verblijfsvergunning, and possibly an MVV entry visa) through the IND. After arriving, you "
+            "must also register in the BRP at your municipality."
+        )
+    else:
+        core = (
+            "for a stay of 4 months or less as a non-EU/EEA citizen, you do not register as a resident in the "
+            "BRP (though you may need a short-stay visa or work permit depending on your nationality and "
+            "purpose). If you are allowed to work and need a BSN, you can register in the RNI."
+        )
+    if nationality:
+        return f"As a citizen of {nationality}, {core}"
+    return core[0].upper() + core[1:]
+
+
+def city_registration_note(display: str, info: Dict[str, Any]) -> str:
+    return (
+        f"For {display}, you can check registration steps and book an appointment at "
+        f"{info['registration_url']} (or call {info['phone']})."
+    )
+
+
+def stay_upgrade_text(eu_citizen: bool) -> str:
+    """The user first said <= 4 months and now says longer."""
+    if eu_citizen:
+        return (
+            "Good catch! If you stay **longer than 4 months** as an EU/EEA/Swiss citizen, you still don't need "
+            "a residence permit, **but you must register in the BRP** at your municipality within 5 days of "
+            "arrival to get your BSN."
+        )
+    return (
+        "Good catch! If you stay **longer than 4 months** as a non-EU/EEA citizen, you will likely need a "
+        "residence permit through the **IND** (`ind.nl`) and must register in the **BRP** at your municipality "
+        "after arriving."
+    )
+
+
+def registration_steps_text(display: str, info: Dict[str, Any]) -> str:
+    return (
+        f"To register in {display}:\n"
+        f"1. Book a registration appointment via {info['registration_url']} (or call {info['phone']}).\n"
+        "2. Bring a valid passport or ID card, proof of address (rental contract, purchase contract, or signed "
+        "permission from the main resident), and—if applicable—your residence permit and legalised "
+        "birth/marriage certificate.\n"
+        "3. After the appointment, you will receive your BSN and proof of registration (bewijs van inschrijving)."
+    )
+
+
+def move_guide_text(from_abroad: bool, display: Optional[str], info: Optional[Dict[str, Any]]) -> str:
+    if from_abroad:
+        where = (
+            f"at {display}'s city hall via {info['registration_url']} (or call {info['phone']})"
+            if display and info else "at your new municipality's city hall"
+        )
+        return (
+            "Here is how to register after arriving from abroad and then get DigiD:\n"
+            f"1. **Register in person first**: book a BRP registration appointment {where} within 5 days of "
+            "arrival, bringing your passport/ID, proof of address, and—if applicable—your residence permit and "
+            "legalised birth/marriage certificate.\n"
+            "2. **Receive your BSN**: once your registration is processed, the municipality gives you your "
+            "Burgerservicenummer (BSN).\n"
+            "3. **Apply for DigiD**: go to digid.nl, apply using your BSN and Dutch address, and activate your "
+            "account with the code mailed to your home (never share your DigiD login or codes with anyone)."
+        )
+    if display and info:
+        online = f"log in on your new municipality's website ({info['registration_url']})"
+        in_person = f"book an in-person appointment at your municipality's city hall via {info['registration_url']} (or call {info['phone']})"
+    else:
+        online = "go to your new municipality's website and log in with DigiD"
+        in_person = "book an in-person appointment at the city hall of your new municipality"
+    return (
+        "Here is how to report your move:\n"
+        f"1. **If you already have DigiD**: {online} up to 4 weeks before or within 5 days after moving, enter "
+        "your new address, and upload your rental contract or main resident's permission.\n"
+        f"2. **If you don't have DigiD yet**: {in_person} and bring your ID and proof of address.\n"
+        "3. Once processed, the municipality updates the BRP automatically—you don't need to deregister at "
+        "your old Dutch municipality."
+    )
+
+
+def housing_guide_text(display: Optional[str], info: Optional[Dict[str, Any]]) -> str:
+    place = f" in {display}" if display else ""
+    desk = (
+        f"report via {info['housing_url']} or call {info['phone']}" if info
+        else "contact your municipality"
+    )
+    return (
+        f"Here is what to prepare for your report{place}:\n"
+        "1. **Gather evidence**: your rental or employment contract, payslips showing deductions, photos of "
+        "living conditions, and messages with your landlord or agency.\n"
+        f"2. **Submit to the municipality**: {desk} and ask for the *Meldpunt Goed Verhuurderschap*.\n"
+        "3. **If employer wage deductions or exploitation are involved**: also report to the Netherlands Labour "
+        "Authority (nlarbeidsinspectie.nl) or contact Het Juridisch Loket (0800-8020) for free legal help."
+    )
+
+
+def digid_move_text(display: str, info: Dict[str, Any], origin: Optional[str], reason: Optional[str],
+                    from_abroad: bool, stay: str) -> str:
+    """Whether DigiD is needed to report a move, and where to start."""
+    place = f" from {origin} to {display}" if origin else f" to {display}"
+    why = f" for {reason}" if reason else ""
+    if from_abroad and stay == "less_than_4_months":
+        msg = (
+            f"Since you are arriving{place}{why} from abroad for 4 months or less, you do not need DigiD "
+            "beforehand and do not register as a resident in the BRP. If you need a BSN, you register once in "
+            "person at an RNI municipality; afterwards you can apply for DigiD if needed."
+        )
+    elif from_abroad:
+        msg = (
+            f"No—since you are moving{place}{why} from abroad, you cannot use DigiD yet for your first "
+            "registration. Instead, you first need to book an in-person appointment at "
+            f"{display}'s city hall to register in the BRP (within 5 days of arrival) and receive your BSN. "
+            "Once you have your BSN and Dutch address, you can apply for DigiD at digid.nl to handle Dutch "
+            "government services online."
+        )
+    elif stay == "less_than_4_months":
+        msg = (
+            f"If you are staying{place}{why} for 4 months or less, you normally do not register a residential "
+            "move in the BRP. If you need a BSN, you register once in person at an RNI municipality (no DigiD "
+            "needed beforehand)."
+        )
+    else:
+        msg = (
+            f"Yes—if you are moving{place}{why} within the Netherlands and already have a BSN, the easiest way "
+            "to report your move is online with DigiD on your new municipality's website (from 4 weeks before "
+            "until 5 days after moving). If you are arriving from abroad or do not have a DigiD yet, you will "
+            "need to book an in-person appointment at the city hall instead."
+        )
+    return msg + f" You can start on {display}'s page: {info['registration_url']}."

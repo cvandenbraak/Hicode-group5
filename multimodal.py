@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
@@ -533,6 +534,61 @@ def condense_text_for_rasa(extracted_text: str, max_chars: int = 340) -> str:
     return clean[: max(20, max_chars - 3)].rsplit(" ", 1)[0] + "..."
 
 
+_SPACED_LINE_RE = re.compile(r"(?:\b\w\b ){3,}")
+
+
+def despace_ocr(text: str) -> str:
+    """Join letters that OCR read with spaces between them ("G e m e e n t e" -> "Gemeente").
+
+    Only lines with a run of single characters are touched; gaps of 2+ spaces stay word breaks.
+    """
+    lines = []
+    for line in (text or "").splitlines():
+        if _SPACED_LINE_RE.search(line):
+            chunks = re.split(r"\s{2,}", line.strip())
+            fixed = []
+            for chunk in chunks:
+                chunk = re.sub(r"(\d) (?=\d)", r"\1", chunk)
+                prev = None
+                while prev != chunk:
+                    prev, chunk = chunk, re.sub(r"\b([A-Za-z]) (?=[A-Za-z]\b)", r"\1", chunk)
+                fixed.append(chunk)
+            line = " ".join(fixed)
+        # "EUR 1 6 8,00" -> "EUR 168,00"
+        line = re.sub(r"\b\d(?: \d)+(?=,\d\d\b)", lambda m: m.group(0).replace(" ", ""), line)
+        lines.append(_join_split_words(line))
+    return "\n".join(lines)
+
+
+def _ocr_vocabulary() -> set:
+    try:
+        from actions.knowledge import GLOSSARY
+    except Exception:  # noqa: BLE001 - the vocabulary is only a nicety
+        return set()
+    return {w for key in GLOSSARY for w in key.lower().split() if len(w) >= 6}
+
+
+_VOCAB: Optional[set] = None
+
+
+def _join_split_words(line: str) -> str:
+    """Re-join a known Dutch word that OCR split in two ("Rioolhef fing" -> "Rioolheffing")."""
+    global _VOCAB
+    if _VOCAB is None:
+        _VOCAB = _ocr_vocabulary()
+    tokens = line.split(" ")
+    out = []
+    i = 0
+    while i < len(tokens):
+        if i + 1 < len(tokens) and tokens[i] and tokens[i + 1] and (tokens[i] + tokens[i + 1]).lower() in _VOCAB:
+            out.append(tokens[i] + tokens[i + 1])
+            i += 2
+        else:
+            out.append(tokens[i])
+            i += 1
+    return " ".join(out)
+
+
 def build_rasa_message_from_ocr(
     user_message: str,
     extracted_text: str,
@@ -540,7 +596,7 @@ def build_rasa_message_from_ocr(
 ) -> str:
     """Turn OCR text + optional user prompt into a concise Rasa message (<= max_chars)."""
     clean_user = (user_message or "").strip()
-    clean_ocr = (extracted_text or "").strip()
+    clean_ocr = despace_ocr((extracted_text or "").strip())
     is_generic = is_generic_screenshot_prompt(clean_user)
 
     if clean_user and not is_generic:

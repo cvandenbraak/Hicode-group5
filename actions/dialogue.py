@@ -1,9 +1,13 @@
-"""Shared yes/no handling and closing actions."""
+"""The shared closing flows: the guide offer (offer_guide) and 'anything else?' (offer_more_help).
+
+Every topic flow ends by linking to offer_guide, which offers the step-by-step guide for the
+conversation's `last_topic` (registration, move or housing) and then links to offer_more_help.
+"""
 
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from rasa_sdk import Action, Tracker
 from rasa_sdk.events import SlotSet
@@ -12,8 +16,122 @@ from rasa_sdk.executor import CollectingDispatcher
 from .nlp import is_gibberish, normalise
 from .knowledge import normalize_municipality, parse_stay_duration
 from .classify import GUIDE_INTENT_RE, is_clearly_off_topic
-from .content import GOODBYE_TEXT, SETTLENL_SCOPE_TEXT
+from .content import (
+    DECLINE_GUIDE_TEXT,
+    GOODBYE_TEXT,
+    NO_YES_NO_TEXT,
+    SETTLENL_SCOPE_TEXT,
+    housing_guide_text,
+    move_guide_text,
+    registration_steps_text,
+    stay_upgrade_text,
+)
+from .permit import recheck_permit
 from .router import new_question_answer
+from .state import (
+    Events,
+    Memory,
+    accepted,
+    active_flow,
+    failed_attempts,
+    latest_text,
+    rejected,
+    remember_city,
+    remember_permit_facts,
+    remember_topic,
+)
+
+_NO_START_RE = re.compile(r"^(?:no|nope|nah|not)\b")
+
+
+class ActionValidateBooleanReply(Action):
+    """Validate the answer to a yes/no question (the guide offer, or 'anything else?').
+
+    Besides yes/no it understands:
+    * a correction of the permit facts ("I said 3 months but actually it will be 6"): updated answer;
+    * a new question instead of yes/no: answer it, take the question as "no";
+    * on the guide offer: a Dutch city ("I'll live in Nijmegen"), "how do I register?" or a longer
+      stay ("yes, if I stay longer than 4 months") count as yes.
+    """
+
+    def name(self) -> str:
+        return "action_validate_boolean_reply"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        latest = latest_text(tracker)
+        norm = normalise(latest)
+        memory = Memory(tracker)
+        asking = "want_guide" if active_flow(tracker) == "offer_guide" else "anything_else"
+        on_guide = asking == "want_guide"
+
+        recheck = recheck_permit(latest, memory)
+        if recheck:
+            text, events = recheck
+            dispatcher.utter_message(text=text)
+            return [SlotSet("answer_valid", False), SlotSet(asking, None), *events]
+
+        is_city = bool(latest and normalize_municipality(latest)[2])
+        new_answer = None if is_city else new_question_answer(latest, memory)
+        if new_answer:
+            dispatcher.utter_message(text=new_answer)
+            topic = getattr(new_answer, "topic", None)
+            return accepted(SlotSet(asking, False), SlotSet("new_question_answered", True),
+                            *(remember_topic(topic) if topic else []))
+
+        if on_guide and latest and GUIDE_INTENT_RE.search(norm) and not _NO_START_RE.match(norm):
+            return accepted(SlotSet("want_guide", True))
+
+        if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
+            if failed_attempts(tracker) <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT if is_clearly_off_topic(latest) else NO_YES_NO_TEXT)
+            return rejected(tracker, SlotSet(asking, None))
+
+        events: Events = []
+        if on_guide and is_city:
+            display, info, _ = normalize_municipality(latest)
+            events += [SlotSet("want_guide", True), *remember_city(display, info)]
+        if on_guide and memory.stay_duration == "less_than_4_months" and parse_stay_duration(latest) == "more_than_4_months":
+            dispatcher.utter_message(text=stay_upgrade_text(bool(memory.eu_citizen)))
+            events += [SlotSet("want_guide", True),
+                       *remember_permit_facts(memory.nationality, memory.eu_citizen, "more_than_4_months")]
+        return accepted(*events)
+
+
+class ActionShowGuide(Action):
+    """The step-by-step guide for the conversation's topic, in the remembered city."""
+
+    def name(self) -> str:
+        return "action_show_guide"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        memory = Memory(tracker)
+        info = memory.city_info()
+        display = memory.city if info else None
+        topic = memory.topic
+        if topic == "registration" and display:
+            text = registration_steps_text(display, info)
+        elif topic == "housing":
+            text = housing_guide_text(display, info)
+        else:
+            text = move_guide_text(bool(tracker.get_slot("moving_from_abroad")), display, info)
+        dispatcher.utter_message(text=text)
+        return []
+
+
+class ActionLookupMunicipalityInfo(Action):
+    """Validate the city asked for by the registration guide and remember it."""
+
+    def name(self) -> str:
+        return "action_lookup_municipality_info"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        raw = tracker.get_slot("municipality")
+        display, info, valid = normalize_municipality(raw)
+        if valid and display and info:
+            return accepted(SlotSet("municipality", display), *remember_city(display, info))
+        if is_clearly_off_topic(raw) and failed_attempts(tracker) <= 2:
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        return rejected(tracker, SlotSet("municipality", None))
 
 
 class ActionDeclineGuideAck(Action):
@@ -22,10 +140,10 @@ class ActionDeclineGuideAck(Action):
     def name(self) -> str:
         return "action_decline_guide_ack"
 
-    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
         if tracker.get_slot("new_question_answered"):
             return [SlotSet("new_question_answered", False)]
-        dispatcher.utter_message(text="No problem! You can check the website whenever you're ready.")
+        dispatcher.utter_message(text=DECLINE_GUIDE_TEXT)
         return []
 
 
@@ -35,104 +153,8 @@ class ActionGoodbyeUnlessAnswered(Action):
     def name(self) -> str:
         return "action_goodbye_unless_answered"
 
-    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
         if tracker.get_slot("new_question_answered"):
             return [SlotSet("new_question_answered", False)]
         dispatcher.utter_message(text=GOODBYE_TEXT)
         return []
-
-
-class ActionValidateBooleanReply(Action):
-    """Conservative guard rejecting clear off-topic/gibberish on yes/no prompts,
-    while smartly accepting a Dutch city name or duration update on the registration guide prompt."""
-
-    def name(self) -> str:
-        return "action_validate_boolean_reply"
-
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        latest = (tracker.latest_message.get("text") or "").strip()
-        # A new question instead of a yes/no ("a year later he won't return the deposit",
-        # "what if I ignore this one too?"): answer it and close the yes/no step quietly.
-        new_answer = new_question_answer(latest)
-        if new_answer and not normalize_municipality(latest)[2]:
-            dispatcher.utter_message(text=new_answer)
-            answered: List[Dict[str, Any]] = [SlotSet("boolean_reply_valid", True), SlotSet("boolean_attempts", 0)]
-            for slot in ("want_housing_guide", "want_registration_guide", "want_move_guide", "anything_else"):
-                if tracker.get_slot(slot) is not None:
-                    answered.append(SlotSet(slot, False))
-            answered.append(SlotSet("new_question_answered", True))
-            return answered
-        # "so do I need to register in the BRP?" on the guide offer means yes.
-        guide_yes: List[Dict[str, Any]] = []
-        norm_latest = normalise(latest)
-        if latest and GUIDE_INTENT_RE.search(norm_latest) and not re.match(r"^(?:no|nope|nah|not)\b", norm_latest):
-            for slot in ("want_housing_guide", "want_registration_guide", "want_move_guide"):
-                if tracker.get_slot(slot) is False:
-                    guide_yes.append(SlotSet(slot, True))
-        if guide_yes:
-            return [SlotSet("boolean_reply_valid", True), SlotSet("boolean_attempts", 0)] + guide_yes
-        if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
-            attempts = (tracker.get_slot("boolean_attempts") or 0) + 1
-            if attempts <= 2:
-                if is_clearly_off_topic(latest):
-                    dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-                else:
-                    dispatcher.utter_message(text="Sorry, I didn't catch a yes or no answer.")
-            return [
-                SlotSet("boolean_reply_valid", False),
-                SlotSet("boolean_attempts", attempts),
-            ]
-
-        events: List[Dict[str, Any]] = [
-            SlotSet("boolean_reply_valid", True),
-            SlotSet("boolean_attempts", 0),
-        ]
-
-        # If we're in check_permit_and_registration asking whether they want the guide,
-        # handle two natural user replies smoothly:
-        # 1) Naming their Dutch city directly (e.g. "I want to live in Nijmegen") -> treat as Yes + fill city!
-        # 2) Updating stay duration to > 4 months (e.g. "yes, if I stay longer than 4 months") -> clarify BRP rule!
-        if latest and tracker.get_slot("eu_citizen") is not None:
-            city_disp, city_info, city_valid = normalize_municipality(latest)
-            if city_valid and city_disp and city_info:
-                events.extend([
-                    SlotSet("want_registration_guide", True),
-                    SlotSet("municipality", city_disp),
-                    SlotSet("last_municipality", city_disp),
-                    SlotSet("municipality_valid", True),
-                    SlotSet("municipality_website", city_info["registration_url"]),
-                    SlotSet("municipality_housing_url", city_info["housing_url"]),
-                    SlotSet("municipality_phone", city_info["phone"]),
-                ])
-            if (
-                tracker.get_slot("stay_duration") == "less_than_4_months"
-                and parse_stay_duration(latest) == "more_than_4_months"
-            ):
-                eu_flag = bool(tracker.get_slot("eu_citizen"))
-                if eu_flag:
-                    dispatcher.utter_message(
-                        text=(
-                            "Good catch! If you stay **longer than 4 months** as an EU/EEA/Swiss citizen, "
-                            "you still don't need a residence permit, **but you must register in the BRP** "
-                            "at your municipality within 5 days of arrival to get your BSN."
-                        )
-                    )
-                else:
-                    dispatcher.utter_message(
-                        text=(
-                            "Good catch! If you stay **longer than 4 months** as a non-EU/EEA citizen, "
-                            "you will likely need a residence permit through the **IND** (`ind.nl`) and "
-                            "must register in the **BRP** at your municipality after arriving."
-                        )
-                    )
-                events.extend([
-                    SlotSet("stay_duration", "more_than_4_months"),
-                    SlotSet("want_registration_guide", True),
-                ])
-
-        return events

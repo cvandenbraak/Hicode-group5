@@ -1,16 +1,24 @@
-"""Deterministic free-text router: answers clear in-scope questions when the LLM punts."""
+"""Deterministic free-text router.
+
+`answer_free_text` is the single place that answers a message without the LLM's help. Every
+action that receives a message it can't use (patterns, validators, flow entry guards) asks it
+first, so the bot gives the same answer to the same question wherever it arrives.
+
+Answers are `Reply` strings that also carry the topic they are about, so the action that utters
+them can remember it for later back-references ("where do I ask for that in that city?").
+"""
 
 from __future__ import annotations
 
 import re
-from typing import Any, List, Optional
+from typing import Optional
 
 from .nlp import OFF_TOPIC_KEYWORDS, has_strong_off_topic, is_gibberish, normalise
 from .knowledge import (
-    AMOUNT_RE,
     GLOSSARY,
     NON_NATIONALITY_COUNTRIES,
     TAX_LETTER_TERMS,
+    extract_country_from_text,
     extract_dutch_city,
     find_terms_in_text,
     infer_tax_question_type,
@@ -25,6 +33,7 @@ from .classify import (
     GREET_RE,
     GUIDE_INTENT_RE,
     HOUSING_PROBLEM_RE,
+    MOVE_REPORT_RE,
     NEW_QUESTION_RE,
     NON_PAYMENT_RE,
     OBJECTION_CUE_RE,
@@ -42,42 +51,81 @@ from .classify import (
 )
 from .content import (
     DISTRESS_SUPPORT_TEXT,
+    EU_COUNTRIES_TEXT,
+    explain_letter,
+    FOUR_MONTH_RULE_TEXT,
     GOODBYE_TEXT,
+    GRATITUDE_TEXT,
     GREET_TEXT,
     HOUSING_GENERAL_TEXT,
+    IDENTITY_TEXT,
     NEAR_SCOPE_RULES,
+    NEW_QUESTION_TEXT,
     NON_PAYMENT_TEXT,
+    PERMIT_AUTHORITY_TEXT,
     PROCEDURAL_TERM_GUIDES,
     SCAM_WARNING_TEXT,
     SETTLENL_SCOPE_TEXT,
     SHORT_SCOPE_TAIL,
+    STAY_UNSURE_TEXT,
     TOESLAGEN_TEXT,
     VERIFY_LETTER_TEXT,
     VIOLENCE_SAFETY_TEXT,
+    WHY_CITY_TEXT,
+    WHY_EU_TEXT,
+    WHY_GENERIC_TEXT,
+    WHY_STAY_TEXT,
+    bare_country_text,
     build_housing_desk_text,
+    build_letter_action_steps,
     build_tax_answer,
     housing_issue_label,
+    move_guide_text,
+    registration_steps_text,
+)
+from .state import Memory
+
+
+class Reply(str):
+    """An answer text that remembers which topic it was about (or None)."""
+
+    topic: Optional[str]
+
+    def __new__(cls, text: str, topic: Optional[str] = None) -> "Reply":
+        obj = super().__new__(cls, text)
+        obj.topic = topic
+        return obj
+
+
+SCREENSHOT_MARKER_RE = re.compile(r"\bscreenshot\s+text\s*:", re.I)
+
+_WHY_RE = re.compile(r"\bwhy\b", re.I)
+_WHY_CUES = {"need", "ask", "asking", "want", "know", "eu", "eea", "citizen", "country", "nationality",
+             "stay", "month", "months", "city", "municipality", "location", "reason"}
+_STAY_UNSURE_RE = re.compile(
+    r"\b(not\s+sure|unsure|don\s*t\s+know|dont\s+know|idk|no\s+idea|depends|undecided|maybe)\b", re.I
 )
 
+# Back-references to something said earlier in the conversation.
+_FOUR_MONTH_RULE_RE = re.compile(r"\b(?:4|four)[\s-]*months?\b.*\b(?:rule|thing|mentioned|said|again|mean\w*)\b|"
+                                 r"\b(?:rule|thing)\b.*\b(?:4|four)[\s-]*months?\b", re.I)
+_PERMIT_AUTHORITY_RE = re.compile(
+    r"\bwho\s+(?:issues|gives|grants|decides|handles|makes)\b|\b(?:back\s+to|about)\s+the\s+permit\b.*\bwho\b", re.I
+)
+_THAT_CITY_RE = re.compile(r"\b(?:that|this|the\s+same|my|our)\s+(?:city|town|municipality|gemeente)\b|\bthere\b", re.I)
+_WHERE_TO_DO_RE = re.compile(
+    r"\b(?:where|how)\s+(?:do|can|should)\s+i\s+(?:do|ask|apply|request|register|report|go|file|arrange)\b|"
+    r"\bwhere\s+(?:to|is|are)\b|\bwhich\s+(?:office|desk|counter|website)\b",
+    re.I,
+)
+_REFERS_BACK_RE = re.compile(r"\b(?:that|it|this|them|those|for\s+that)\b", re.I)
 
-def richest_letter_text(tracker: Any) -> str:
-    """The richer of letter_content / uploaded_letter_text (the LLM sometimes overwrites letter_content)."""
-    candidates = [
-        (tracker.get_slot("letter_content") or "").strip(),
-        (tracker.get_slot("uploaded_letter_text") or "").strip(),
-    ]
-    candidates = [c for c in candidates if c]
-    return max(
-        candidates,
-        key=lambda c: (len(find_terms_in_text(c)) + len(AMOUNT_RE.findall(c)), len(c)),
-        default="",
-    )
-
-
-def llm_started_flow(tracker: Any) -> bool:
-    """True if the command generator also started a new flow this turn (that flow will answer)."""
-    commands = (getattr(tracker, "latest_message", None) or {}).get("commands") or []
-    return any(isinstance(c, dict) and c.get("command") == "start flow" for c in commands)
+# Short permit questions in other languages ("hal ahtaj iqama", "oturma izni", "aufenthaltstitel").
+_PERMIT_WORDS_RE = re.compile(
+    r"\b(permit|visa|residence|verblijf\w*|iqama|ikama|izin\w*|aufenthalt\w*|vergunning|permis|permesso|"
+    r"residencia|pozwolenie|karta\s+pobytu)\b",
+    re.I,
+)
 
 
 def near_scope_referral(text: Optional[str]) -> Optional[str]:
@@ -113,18 +161,6 @@ def tax_flow_redirect(text: Optional[str]) -> Optional[str]:
     return None
 
 
-def user_messages(tracker: Any) -> List[str]:
-    """All user texts in this conversation (oldest first), falling back to the latest message."""
-    texts: List[str] = []
-    for ev in getattr(tracker, "events", None) or []:
-        if isinstance(ev, dict) and ev.get("event") == "user" and ev.get("text"):
-            texts.append(str(ev["text"]))
-    latest = ((getattr(tracker, "latest_message", None) or {}).get("text") or "").strip()
-    if latest and (not texts or texts[-1] != latest):
-        texts.append(latest)
-    return texts
-
-
 def bare_country_reply(text: Optional[str]) -> Optional[str]:
     """Answer a bare country name (e.g. 'Canada') that arrived outside the permit flow."""
     norm = normalise(text)
@@ -133,28 +169,16 @@ def bare_country_reply(text: Optional[str]) -> Optional[str]:
     canon, is_eu, _ = resolve_country(norm)
     if not canon or canon in NON_NATIONALITY_COUNTRIES or is_eu is None:
         return None
-    if is_eu:
-        return (
-            f"Got it—{canon} is an EU/EEA country (or covered by the same free-movement rules), so you do "
-            "**not** need a Dutch residence permit. If you stay **longer than 4 months**, register in the "
-            "**BRP** at your municipality within 5 days of arrival; for **4 months or less**, you can "
-            "register in the **RNI** if you need a BSN. How long are you planning to stay?"
-        )
-    return (
-        f"Got it—{canon} is a non-EU/EEA country. If you stay **longer than 4 months**, you will likely "
-        "need a **residence permit** (and possibly an MVV entry visa) through the **IND**, and you must "
-        "register in the **BRP**. For **4 months or less**, you may need a short-stay visa and can register "
-        "in the **RNI** if you need a BSN. How long are you planning to stay?"
-    )
+    return bare_country_text(canon, is_eu)
 
 
-def housing_problem_reply(text: Optional[str]) -> Optional[str]:
-    """Deterministic answer for a described landlord/housing problem (with the local desk if a city is named)."""
+def housing_problem_reply(text: Optional[str], memory: Optional[Memory] = None) -> Optional[str]:
+    """Answer a described landlord/housing problem, with the local desk if we know the city."""
     clean = (text or "").strip()
     norm = normalise(clean)
     if not norm or not HOUSING_PROBLEM_RE.search(norm):
         return None
-    city = extract_dutch_city(clean, preps="in|to")
+    city = extract_dutch_city(clean, preps="in|to") or (memory.city if memory else None)
     if city:
         display, info, valid = normalize_municipality(city)
         if valid and display and info:
@@ -162,108 +186,162 @@ def housing_problem_reply(text: Optional[str]) -> Optional[str]:
     return HOUSING_GENERAL_TEXT
 
 
-def answer_free_text(message: str) -> Optional[str]:
-    """Recover clear in-scope turns when the LLM punts to CannotHandle or SearchAndReply."""
+_WHAT_IS_THIS_RE = re.compile(r"\bwhat\s+(?:is|s|does)\s+(?:this|it|that)\b|\bwhat\s+is\s+this\s+(?:one|letter)\b")
+
+
+def screenshot_reply(message: Optional[str]) -> Optional[str]:
+    """A newly uploaded screenshot always gets the letter treatment, whatever flow is active."""
+    parts = SCREENSHOT_MARKER_RE.split(message or "", maxsplit=1)
+    if len(parts) < 2 or not parts[1].strip():
+        return None
+    # "what is this one?" gets the explanation of the letter; other questions get the steps.
+    if _WHAT_IS_THIS_RE.search(normalise(parts[0])):
+        explained = explain_letter(parts[1])
+        if explained:
+            return explained
+    return build_letter_action_steps(parts[1])
+
+
+def why_answer(norm: str) -> Optional[str]:
+    """Answer 'why do you need to know that?' questions asked in the middle of a flow."""
+    tokens = set(norm.split())
+    if not _WHY_RE.search(norm) or not (tokens & _WHY_CUES):
+        return None
+    if tokens & {"eu", "eea", "citizen", "country", "nationality"}:
+        return WHY_EU_TEXT
+    if tokens & {"stay", "month", "months", "long", "duration"}:
+        return WHY_STAY_TEXT
+    if tokens & {"city", "municipality", "location"}:
+        return WHY_CITY_TEXT
+    return WHY_GENERIC_TEXT
+
+
+def followup_reply(message: str, memory: Optional[Memory]) -> Optional[Reply]:
+    """Answer back-references to earlier topics ('where do I do that in Den Haag?', 'who issues it again?')."""
+    norm = normalise(message)
+    if not norm:
+        return None
+    if _FOUR_MONTH_RULE_RE.search(norm):
+        return Reply(FOUR_MONTH_RULE_TEXT, "registration")
+    if _PERMIT_AUTHORITY_RE.search(norm) and (
+        re.search(r"\b(permit|visa|verblijfsvergunning)\b", norm) or (memory and memory.topic == "registration")
+    ):
+        return Reply(PERMIT_AUTHORITY_TEXT, "registration")
+    if not memory or not _WHERE_TO_DO_RE.search(norm):
+        return None
+
+    named = extract_dutch_city(message, preps="in|to|at|for")
+    if not named and not _THAT_CITY_RE.search(norm):
+        return None
+    display, info, valid = normalize_municipality(named or memory.city)
+    if not (valid and display and info):
+        return None
+    topic = memory.topic
+    if re.search(r"\b(register\w*|registration|brp|inschrijv\w*)\b", norm):
+        topic = "registration"
+    elif MOVE_REPORT_RE.search(norm):
+        topic = "move"
+    if not _REFERS_BACK_RE.search(norm) and topic not in {"registration", "move"}:
+        return None
+
+    if topic == "registration":
+        return Reply(registration_steps_text(display, info), "registration")
+    if topic == "move":
+        return Reply(move_guide_text(False, display, info), "move")
+    if topic == "housing":
+        return Reply(build_housing_desk_text(display, info, "your housing issue"), "housing")
+    if topic in {"remission", "tax"}:
+        return Reply(
+            f"You apply for **kwijtschelding** (tax remission) or a payment plan (*betalingsregeling*) with the "
+            f"**Municipality of {display}** (gemeente {display}): look for 'kwijtschelding' on {info['website']} or "
+            f"call {info['phone']}. You usually apply online with DigiD and add proof of your income, savings and "
+            "fixed costs. For water board tax, ask your regional water board (waterschap) instead.",
+            "remission",
+        )
+    return Reply(
+        f"For that in {display}, contact the **Municipality of {display}**: {info['website']} or call {info['phone']}.",
+        topic,
+    )
+
+
+def answer_free_text(
+    message: str, memory: Optional[Memory] = None, asking: Optional[str] = None
+) -> Optional[Reply]:
+    """Answer clear in-scope messages deterministically, or return None.
+
+    `memory` lets back-references use earlier context; `asking` is the slot the bot is
+    currently asking for, so an "I'm not sure" can be answered for that question.
+    """
     clean = (message or "").strip()
     norm = normalise(clean)
     if not norm or is_gibberish(clean):
         return None
     tokens = set(norm.split())
 
-    # 0. Safety first: scams and violence get a direct, deterministic answer.
+    # Safety first: scams, distress and violence get a direct answer.
     if is_scam_report(clean):
-        return SCAM_WARNING_TEXT
+        return Reply(SCAM_WARNING_TEXT)
     if mentions_distress(clean):
-        return DISTRESS_SUPPORT_TEXT
+        return Reply(DISTRESS_SUPPORT_TEXT)
     if mentions_violence(clean):
-        return VIOLENCE_SAFETY_TEXT
+        return Reply(VIOLENCE_SAFETY_TEXT)
     if has_strong_off_topic(clean):
         return None
-    if VERIFY_LETTER_RE.search(normalise(clean)):
-        return VERIFY_LETTER_TEXT
+    if VERIFY_LETTER_RE.search(norm):
+        return Reply(VERIFY_LETTER_TEXT)
 
-    # 0b. Common newcomer questions outside SettleNL's scope -> short referral.
+    # Common newcomer questions outside SettleNL's scope get a short referral.
     referral = near_scope_referral(clean)
     if referral:
-        return referral
+        return Reply(referral)
 
-    # 0c. "ok new question" / "I have another question"
     if NEW_QUESTION_RE.match(norm):
-        return "Sure! What would you like to ask?"
-
-    # 1. Pure greeting ("hi", "hello", "good morning")
+        return Reply(NEW_QUESTION_TEXT)
     if GREET_RE.match(norm) and len(tokens) <= 4 and not (tokens & OFF_TOPIC_KEYWORDS):
-        return GREET_TEXT
-
-    # 2. Pure goodbye ("bye", "goodbye")
+        return Reply(GREET_TEXT)
     if GOODBYE_SHORT_RE.match(norm):
-        return GOODBYE_TEXT
-
-    # 3. Genuine gratitude ("thanks!", "thank you")
+        return Reply(GOODBYE_TEXT)
     if GRATITUDE_RE.search(norm) and len(tokens) <= 8 and not (tokens & OFF_TOPIC_KEYWORDS):
-        return (
-            "You're welcome! I'm here whenever you have a question about official Dutch "
-            "letters or terms, local taxes, permits and registration, DigiD/moving, "
-            "or housing issues."
-        )
-
-    # 4. Bot identity / small talk ("Who are you?")
+        return Reply(GRATITUDE_TEXT)
     if SMALL_TALK_RE.search(norm) and not (tokens & OFF_TOPIC_KEYWORDS):
-        return (
-            "I'm SettleNL, an assistant that helps newcomers in the Netherlands with "
-            "official Dutch letters and terms, local taxes, permits and registration, "
-            "DigiD/moving, and housing issues."
-        )
+        return Reply(IDENTITY_TEXT)
 
-    # 5. Mid-flow "why do you need to know..." clarification
-    if re.search(r"\bwhy\b", norm) and (
-        tokens & {"need", "ask", "asking", "want", "know", "eu", "eea", "citizen", "country", "nationality", "stay", "month", "months", "city", "municipality"}
-    ):
-        if tokens & {"eu", "eea", "citizen", "country", "nationality"}:
-            return (
-                "I ask because EU/EEA and Swiss citizens do not need a Dutch residence "
-                "permit, whereas non-EU citizens staying longer than 4 months usually do."
-            )
-        if tokens & {"stay", "month", "months", "long", "duration"}:
-            return (
-                "I ask because stays longer than 4 months require resident registration "
-                "in the BRP, while stays of 4 months or less use the non-residents "
-                "register (RNI) if you need a BSN."
-            )
-        return (
-            "I only ask for basic details needed to give you the right Dutch rules "
-            "and local municipality links—please never share personal details like "
-            "your name, BSN, or DigiD login."
-        )
-
-    # 6. EU/EEA country list uncertainty ("idk what's in the eu?")
+    why = why_answer(norm)
+    if why:
+        return Reply(why)
+    if asking == "stay_duration" and _STAY_UNSURE_RE.search(norm) and not (tokens & {"eu", "eea", "country", "countries"}):
+        return Reply(STAY_UNSURE_TEXT)
     if EU_UNCERTAINTY_RE.search(norm):
-        return (
-            "No problem! The EU/EEA includes the 27 EU countries (such as France, Germany, "
-            "Italy, Spain, Poland, Belgium, etc.) plus Norway, Iceland, Liechtenstein, and "
-            "Switzerland. You don't need to know—just tell me which country your passport "
-            "is from and I'll check for you!"
-        )
+        return Reply(EU_COUNTRIES_TEXT)
 
-    # 6b. Payment questions that the LLM punted on ("what happens if I don't pay", "can I pay in parts")
+    followup = followup_reply(clean, memory)
+    if followup:
+        return followup
+
+    # Payment questions ("what happens if I don't pay", "can I pay in parts").
     if NON_PAYMENT_RE.search(norm):
-        return NON_PAYMENT_TEXT
+        return Reply(NON_PAYMENT_TEXT, "remission")
     if PAY_IN_PARTS_RE.search(norm) or REMISSION_CUE_RE.search(norm):
-        return build_tax_answer("remission_payment", "how_to_pay_or_reduce")
+        return Reply(build_tax_answer("remission_payment", "how_to_pay_or_reduce"), "remission")
     if OBJECTION_CUE_RE.search(norm):
-        return GLOSSARY["bezwaar"]["explanation"]
+        return Reply(GLOSSARY["bezwaar"]["explanation"], "tax")
     if TOESLAGEN_CUE_RE.search(norm):
-        return TOESLAGEN_TEXT
+        return Reply(TOESLAGEN_TEXT)
     inferred_tax = infer_tax_type(clean)
     if inferred_tax and not has_off_topic_override(clean):
-        return build_tax_answer(inferred_tax, infer_tax_question_type(clean))
+        return Reply(build_tax_answer(inferred_tax, infer_tax_question_type(clean)), "tax")
 
-    # 6c. A described landlord/housing problem ("my landlord in Breda won't fix the heating")
-    housing = housing_problem_reply(clean)
+    housing = housing_problem_reply(clean, memory)
     if housing:
-        return housing
+        return Reply(housing, "housing")
 
-    # 7. Known Dutch glossary term / procedural "how do I get [BSN/MVV/kwijtschelding/etc.]"
+    # "how do I report the move to Leiden?"
+    if MOVE_REPORT_RE.search(norm):
+        city = extract_dutch_city(clean, preps="in|to|into|naar")
+        display, info, valid = normalize_municipality(city) if city else (None, None, False)
+        return Reply(move_guide_text(False, display if valid else None, info if valid else None), "move")
+
+    # A known Dutch term, or "how do I get [BSN/MVV/...]".
     if not has_off_topic_override(clean):
         terms = find_terms_in_text(clean)
         if terms:
@@ -271,33 +349,40 @@ def answer_free_text(message: str) -> Optional[str]:
             expl = GLOSSARY[key]["explanation"]
             if PROCEDURAL_TERM_RE.search(clean) and key in PROCEDURAL_TERM_GUIDES:
                 expl = f"{expl}\n\n{PROCEDURAL_TERM_GUIDES[key]}"
-            return expl
+            return Reply(expl, "term")
 
-    # 8. Bare country name outside the permit flow (e.g. after an off-topic detour)
+    # A country, alone or in a short permit question in another language.
     country_reply = bare_country_reply(clean)
     if country_reply:
-        return country_reply
-
+        return Reply(country_reply, "registration")
+    if _PERMIT_WORDS_RE.search(norm):
+        canon, is_eu = extract_country_from_text(clean)
+        if canon and is_eu is not None:
+            return Reply(bare_country_text(canon, is_eu), "registration")
     return None
 
 
 def is_tax_payment_answer(answer: str) -> bool:
+    """True for answers that are still about the same tax bill (pay, object, remission)."""
     return answer in (NON_PAYMENT_TEXT, GLOSSARY["bezwaar"]["explanation"]) or answer == build_tax_answer(
         "remission_payment", "how_to_pay_or_reduce"
     )
 
 
-def new_question_answer(text: Optional[str]) -> Optional[str]:
-    """Answer for a message that is a new question rather than a yes/no reply, else None."""
+def new_question_answer(text: Optional[str], memory: Optional[Memory] = None) -> Optional[Reply]:
+    """Answer for a message that is a new question rather than a reply to a yes/no prompt, else None."""
+    screenshot = screenshot_reply(text)
+    if screenshot:
+        return Reply(screenshot, "letter")
     norm = normalise(text)
     if not norm or len(norm.split()) < 4 or YES_NO_START_RE.match(norm):
         return None
     # "how do I register?", "send me the steps": that is a yes to the guide, not a new question.
-    if GUIDE_INTENT_RE.search(norm):
+    if GUIDE_INTENT_RE.search(norm) and not followup_reply(text or "", memory):
         return None
-    recovered = answer_free_text(text or "")
+    recovered = answer_free_text(text or "", memory)
     if not recovered or recovered in (GOODBYE_TEXT, GREET_TEXT, SETTLENL_SCOPE_TEXT):
         return None
-    if recovered.startswith(("You're welcome!", "No problem! The EU/EEA")):
+    if recovered in (GRATITUDE_TEXT, EU_COUNTRIES_TEXT):
         return None
     return recovered

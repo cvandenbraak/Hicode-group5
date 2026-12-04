@@ -2,37 +2,59 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from rasa_sdk import Action, Tracker
 from rasa_sdk.events import SlotSet
 from rasa_sdk.executor import CollectingDispatcher
 
 from .nlp import OFF_TOPIC_KEYWORDS, is_gibberish, normalise
-from .knowledge import city_mentioned_in, extract_dutch_city, normalize_municipality
+from .knowledge import CORRECTION_SPLIT_RE, city_mentioned_in, extract_dutch_city, normalize_municipality
 from .classify import HOUSING_CUE_RE, HOUSING_PROBLEM_RE, is_clearly_off_topic, mentions_violence
 from .content import SETTLENL_SCOPE_TEXT, VIOLENCE_SAFETY_TEXT, build_housing_desk_text, housing_issue_label
-from .router import user_messages
+from .state import (
+    Events,
+    accepted,
+    failed_attempts,
+    latest_text,
+    rejected,
+    remember_city,
+    remember_topic,
+    user_messages,
+)
+
+
+def housing_city_in(text: str) -> str:
+    """The city the housing is in, preferring the corrected part ('not Utrecht, Amersfoort').
+
+    "I actually live in Nieuwegein, the landlord just lives in Utrecht" names the user's own city first.
+    """
+    norm = normalise(text)
+    parts = CORRECTION_SPLIT_RE.split(norm)
+    for candidate in ([parts[-1]] if len(parts) > 1 else []) + [norm]:
+        live = extract_dutch_city(candidate, preps="live in|living in|lives in|stay in|is in|in|to")
+        if live:
+            return live
+        # A bare city after a correction: "sorry, not Utrecht, Amersfoort".
+        tail = candidate.split(",")[-1].strip()
+        display, _, valid = normalize_municipality(tail) if tail else (None, None, False)
+        if valid and display:
+            return display
+    return None
 
 
 class ActionPrefillHousingIssue(Action):
-    """Pre-fill the housing issue (and city) from the opening message so we don't ask for what was just said."""
+    """Pre-fill the issue and city from the opening message so we don't ask for what was just said."""
 
     def name(self) -> str:
         return "action_prefill_housing_issue"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        latest = (tracker.latest_message.get("text") or "").strip()
-        norm = normalise(latest)
-        events: List[Dict[str, Any]] = []
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        latest = latest_text(tracker)
         if not latest or is_gibberish(latest):
-            return events
-        if not tracker.get_slot("housing_issue_type") and HOUSING_PROBLEM_RE.search(norm):
+            return []
+        events: Events = [SlotSet("attempts", 0)]
+        if not tracker.get_slot("housing_issue_type") and HOUSING_PROBLEM_RE.search(normalise(latest)):
             events.append(SlotSet("housing_issue_type", housing_issue_label(latest)))
         if not tracker.get_slot("housing_municipality"):
             city = extract_dutch_city(latest, preps="in|to")
@@ -42,120 +64,80 @@ class ActionPrefillHousingIssue(Action):
 
 
 class ActionValidateHousingIssue(Action):
-    """Validate housing issue description; reject off-topic/gibberish inputs."""
+    """Validate the issue description; a correction of the city while we ask is taken too."""
 
     def name(self) -> str:
         return "action_validate_housing_issue"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
         raw = tracker.get_slot("housing_issue_type")
+        latest = latest_text(tracker)
         norm = normalise(raw)
 
-        if not norm or is_gibberish(raw):
-            attempts = (tracker.get_slot("housing_issue_attempts") or 0) + 1
-            return [
-                SlotSet("housing_issue_type", None),
-                SlotSet("housing_issue_valid", False),
-                SlotSet("housing_issue_attempts", attempts),
-            ]
+        # "sorry, not Utrecht, Amersfoort" while we ask for the issue: update the city, ask again.
+        city = housing_city_in(latest) if latest else None
+        current = tracker.get_slot("housing_municipality")
+        if city and normalise(city) != normalise(current) and not HOUSING_CUE_RE.search(normalise(latest)):
+            dispatcher.utter_message(text=f"Got it, {city}.")
+            return [SlotSet("answer_valid", False), SlotSet("housing_municipality", city),
+                    SlotSet("housing_issue_type", None)]
+        city_events = [SlotSet("housing_municipality", city)] if city and normalise(city) != normalise(current) else []
 
-        latest = (tracker.latest_message.get("text") or "").strip()
+        if not norm or is_gibberish(raw):
+            return rejected(tracker, SlotSet("housing_issue_type", None))
         if mentions_violence(raw) or mentions_violence(latest):
             dispatcher.utter_message(text=VIOLENCE_SAFETY_TEXT)
-            return [
-                SlotSet("housing_issue_valid", True),
-                SlotSet("housing_issue_attempts", 0),
-            ]
-
+            return accepted(*city_events)
         if HOUSING_CUE_RE.search(norm):
-            return [
-                SlotSet("housing_issue_valid", True),
-                SlotSet("housing_issue_attempts", 0),
-            ]
-
+            return accepted(*city_events)
         if is_clearly_off_topic(raw) or (set(norm.split()) & OFF_TOPIC_KEYWORDS):
-            attempts = (tracker.get_slot("housing_issue_attempts") or 0) + 1
-            if attempts <= 2:
+            if failed_attempts(tracker) <= 2:
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-            return [
-                SlotSet("housing_issue_type", None),
-                SlotSet("housing_issue_valid", False),
-                SlotSet("housing_issue_attempts", attempts),
-            ]
-
-        return [
-            SlotSet("housing_issue_valid", True),
-            SlotSet("housing_issue_attempts", 0),
-        ]
+            return rejected(tracker, SlotSet("housing_issue_type", None))
+        return accepted(*city_events)
 
 
 class ActionHandleHousingIssue(Action):
-    """Guide users with landlord or employer-housing issues to the right municipal desk."""
+    """Point the user to the right municipal desk for a landlord or employer-housing issue."""
 
     def name(self) -> str:
         return "action_handle_housing_issue"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        raw_city = tracker.get_slot("housing_municipality") or tracker.get_slot("municipality")
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        raw_city = tracker.get_slot("housing_municipality")
+        # The most recent city the user stated wins over a slot the LLM filled from an older message.
+        stated = next((c for c in map(housing_city_in, reversed(user_messages(tracker)[-4:])) if c), None)
+        from_user = bool(stated and raw_city and normalize_municipality(raw_city)[2])
+        if from_user:
+            raw_city = stated
         display, info, valid = normalize_municipality(raw_city)
-        latest = (tracker.latest_message.get("text") or "").strip()
+        latest = latest_text(tracker)
 
-        # Guard against the LLM inventing a city (e.g. copying "Huissen" from an example) when the
-        # user never named one: only accept a city the user actually mentioned in this conversation
-        # or one we confirmed earlier.
-        user_texts = user_messages(tracker)
-        if valid and display and user_texts and not (
-            any(city_mentioned_in(t, display) for t in user_texts[-6:])
+        # The LLM may invent a city (e.g. copy "Huissen" from an example): accept only a city the
+        # user named in this conversation, or one we confirmed earlier.
+        texts = user_messages(tracker)
+        if valid and display and texts and not from_user and not (
+            any(city_mentioned_in(t, display) for t in texts[-6:])
             or normalise(tracker.get_slot("last_municipality")) == normalise(display)
         ):
-            return [
-                SlotSet("housing_municipality", None),
-                SlotSet("municipality_valid", False),
-            ]
-
-        housing_type = tracker.get_slot("housing_type")
-        raw_issue = tracker.get_slot("housing_issue_type")
-        if raw_issue and HOUSING_CUE_RE.search(normalise(raw_issue)):
-            issue = raw_issue
-        else:
-            issue = "this landlord or employer housing issue"
-        deduction = tracker.get_slot("housing_deduction")
+            return [SlotSet("answer_valid", False), SlotSet("housing_municipality", None)]
 
         if not valid or not display or not info:
-            attempts = (tracker.get_slot("municipality_attempts") or 0) + 1
-            if is_clearly_off_topic(raw_city) and attempts <= 2:
+            if is_clearly_off_topic(raw_city) and failed_attempts(tracker) <= 2:
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-            return [
-                SlotSet("housing_municipality", None),
-                SlotSet("municipality_valid", False),
-                SlotSet("municipality_attempts", attempts),
-            ]
+            return rejected(tracker, SlotSet("housing_municipality", None))
 
-        context_bits = issue
-        if housing_type and housing_type.lower() not in context_bits.lower():
-            context_bits = f"{housing_type} ({context_bits})"
-        if deduction and deduction.lower() not in context_bits.lower():
-            context_bits = f"{context_bits}, with {deduction} deducted"
+        raw_issue = tracker.get_slot("housing_issue_type")
+        issue = raw_issue if raw_issue and HOUSING_CUE_RE.search(normalise(raw_issue)) else (
+            "this landlord or employer housing issue"
+        )
+        housing_type, deduction = tracker.get_slot("housing_type"), tracker.get_slot("housing_deduction")
+        if housing_type and housing_type.lower() not in issue.lower():
+            issue = f"{housing_type} ({issue})"
+        if deduction and deduction.lower() not in issue.lower():
+            issue = f"{issue}, with {deduction} deducted"
 
         violent = mentions_violence(raw_issue) or mentions_violence(latest)
-        msg = build_housing_desk_text(display, info, context_bits, violent)
-        dispatcher.utter_message(text=msg)
-        return [
-            SlotSet("housing_municipality", display),
-            SlotSet("last_municipality", display),
-            SlotSet("municipality_valid", True),
-            SlotSet("municipality_website", info["website"]),
-            SlotSet("municipality_housing_url", info["housing_url"]),
-            SlotSet("municipality_phone", info["phone"]),
-            SlotSet("municipality_attempts", 0),
-        ]
+        dispatcher.utter_message(text=build_housing_desk_text(display, info, issue, violent))
+        return accepted(SlotSet("housing_municipality", display), *remember_city(display, info),
+                        *remember_topic("housing"))

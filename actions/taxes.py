@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, Optional, Tuple
 
 from rasa_sdk import Action, Tracker
 from rasa_sdk.events import SlotSet
@@ -14,6 +14,7 @@ from .knowledge import GLOSSARY, find_terms_in_text, infer_tax_question_type, in
 from .classify import DEFINITION_Q_RE, GRATITUDE_RE, IBAN_RE, PAY_FOR_ME_RE, is_clearly_off_topic
 from .content import REFUSE_PAYMENT_TEXT, SETTLENL_SCOPE_TEXT, build_tax_answer, build_tax_details
 from .router import is_tax_payment_answer, new_question_answer, tax_flow_redirect
+from .state import Events, Memory, accepted, failed_attempts, latest_text, rejected, remember_topic
 
 
 class ActionExtractTaxContext(Action):
@@ -27,164 +28,49 @@ class ActionExtractTaxContext(Action):
         dispatcher: CollectingDispatcher,
         tracker: Tracker,
         domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        latest = (tracker.latest_message.get("text") or "").strip()
+    ) -> Events:
+        latest = latest_text(tracker)
         # "Here is my IBAN ..., please pay my tax" -> never handle payments or bank details.
         if IBAN_RE.search(latest) or PAY_FOR_ME_RE.search(normalise(latest)):
             dispatcher.utter_message(text=REFUSE_PAYMENT_TEXT)
-            return [SlotSet("tax_redirected", True)]
+            return [SlotSet("handled_elsewhere", True)]
         # "What is automatische incasso?" is a term question, not a request for payment options.
         if DEFINITION_Q_RE.search(normalise(latest)):
             for key in find_terms_in_text(latest):
                 if GLOSSARY.get(key, {}).get("category") != "taxes" and key not in {"kwijtschelding", "betalingsregeling"}:
                     dispatcher.utter_message(text=GLOSSARY[key]["explanation"])
-                    return [SlotSet("tax_redirected", True)]
+                    return [SlotSet("handled_elsewhere", True)]
                 break
         inferred = infer_tax_type(latest)
         if inferred:
-            return [
-                SlotSet("tax_type", inferred),
-                SlotSet("tax_valid", True),
-                SlotSet("tax_attempts", 0),
-                SlotSet("tax_redirected", False),
-            ]
+            return [SlotSet("tax_type", inferred)]
         # Income tax returns, car registration, health insurance terms, toeslagen... are not
         # local taxes: answer them directly and leave the tax flow instead of asking "which tax?".
         redirect = tax_flow_redirect(latest)
         if redirect:
             dispatcher.utter_message(text=redirect)
-            return [SlotSet("tax_redirected", True)]
-        return [SlotSet("tax_redirected", False)]
+            return [SlotSet("handled_elsewhere", True)]
+        return []
 
 
 class ActionValidateTaxType(Action):
-    """Validate and typo-correct local tax type; reject off-topic/gibberish inputs."""
+    """Validate and typo-correct the tax type; reject off-topic or gibberish answers."""
 
     def name(self) -> str:
         return "action_validate_tax_type"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        latest = (tracker.latest_message.get("text") or "").strip()
-        slot_val = tracker.get_slot("tax_type")
-
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        latest = latest_text(tracker)
         inferred = infer_tax_type(latest)
         if inferred:
-            return [
-                SlotSet("tax_type", inferred),
-                SlotSet("tax_valid", True),
-                SlotSet("tax_attempts", 0),
-            ]
-
+            return accepted(SlotSet("tax_type", inferred))
         if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
-            attempts = (tracker.get_slot("tax_attempts") or 0) + 1
-            if is_clearly_off_topic(latest) and attempts <= 2:
+            if is_clearly_off_topic(latest) and failed_attempts(tracker) <= 2:
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-            return [
-                SlotSet("tax_type", None),
-                SlotSet("tax_valid", False),
-                SlotSet("tax_attempts", attempts),
-            ]
-
-        if slot_val:
-            return [
-                SlotSet("tax_valid", True),
-                SlotSet("tax_attempts", 0),
-            ]
-
-        attempts = (tracker.get_slot("tax_attempts") or 0) + 1
-        return [
-            SlotSet("tax_type", None),
-            SlotSet("tax_valid", False),
-            SlotSet("tax_attempts", attempts),
-        ]
-
-
-class ActionValidateTaxFollowup(Action):
-    """Reject off-topic/gibberish replies and seamlessly switch taxes when asked directly."""
-
-    def name(self) -> str:
-        return "action_validate_tax_followup"
-
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        latest = (tracker.latest_message.get("text") or "").strip()
-        # A new question that is not about another local tax ("can I object?", "what happens
-        # if I still don't pay?"): answer it and leave the tax flow.
-        if latest and not infer_tax_type(latest):
-            new_answer = new_question_answer(latest)
-            if new_answer and is_tax_payment_answer(new_answer):
-                # Still about this tax bill (objection, paying, remission): answer and stay in
-                # the tax flow, so the next follow-up still lands here.
-                dispatcher.utter_message(text=new_answer)
-                return [
-                    SlotSet("tax_followup", None),
-                    SlotSet("tax_followup_valid", False),
-                ]
-            if new_answer:
-                dispatcher.utter_message(text=new_answer)
-                return [
-                    SlotSet("tax_redirected", True),
-                    SlotSet("tax_followup_valid", True),
-                    SlotSet("tax_followup_attempts", 0),
-                ]
-        if latest and GRATITUDE_RE.search(normalise(latest)) and len(normalise(latest).split()) <= 7:
-            return [
-                SlotSet("tax_followup", "confirm_understanding"),
-                SlotSet("tax_followup_valid", True),
-                SlotSet("tax_followup_attempts", 0),
-            ]
-        if latest and not infer_tax_type(latest) and (is_gibberish(latest) or is_clearly_off_topic(latest)):
-            attempts = (tracker.get_slot("tax_followup_attempts") or 0) + 1
-            if attempts <= 2:
-                if is_clearly_off_topic(latest):
-                    dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
-                else:
-                    dispatcher.utter_message(text="Sorry, I didn't catch that.")
-            return [
-                SlotSet("tax_followup", None),
-                SlotSet("tax_followup_valid", False),
-                SlotSet("tax_followup_attempts", attempts),
-            ]
-
-        # If the user asked directly about another tax (e.g. "how often do I pay water tax?"),
-        # switch tax_type immediately and route to give_tax_details so we answer right away!
-        current_tax = tracker.get_slot("tax_type")
-        mentioned_tax = infer_tax_type(latest) if latest else None
-
-        # A follow-up about something that is not a local tax (e.g. "can I get money back for my
-        # rent?" -> huurtoeslag): answer it and leave the tax flow.
-        if latest and not mentioned_tax:
-            redirect = tax_flow_redirect(latest)
-            if redirect:
-                dispatcher.utter_message(text=redirect)
-                return [
-                    SlotSet("tax_redirected", True),
-                    SlotSet("tax_followup_valid", True),
-                    SlotSet("tax_followup_attempts", 0),
-                ]
-
-        if mentioned_tax and mentioned_tax != current_tax:
-            return [
-                SlotSet("tax_type", mentioned_tax),
-                SlotSet("tax_details_given", False),
-                SlotSet("tax_followup", "more_info"),
-                SlotSet("tax_followup_valid", True),
-                SlotSet("tax_followup_attempts", 0),
-            ]
-
-        return [
-            SlotSet("tax_followup_valid", True),
-            SlotSet("tax_followup_attempts", 0),
-        ]
+            return rejected(tracker, SlotSet("tax_type", None))
+        if tracker.get_slot("tax_type"):
+            return accepted()
+        return rejected(tracker, SlotSet("tax_type", None))
 
 
 class ActionAnswerTaxQuestion(Action):
@@ -198,8 +84,8 @@ class ActionAnswerTaxQuestion(Action):
         dispatcher: CollectingDispatcher,
         tracker: Tracker,
         domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        latest_msg = tracker.latest_message.get("text") or ""
+    ) -> Events:
+        latest_msg = latest_text(tracker)
         tax_type = tracker.get_slot("tax_type") or infer_tax_type(latest_msg)
         inferred = infer_tax_question_type(latest_msg)
         # Prefer the current message's intent unless it is generic and a slot was set
@@ -208,86 +94,88 @@ class ActionAnswerTaxQuestion(Action):
         municipality = tracker.get_slot("municipality") or tracker.get_slot("last_municipality")
 
         answer = build_tax_answer(tax_type, question_type, municipality=municipality)
-        return [
-            SlotSet("tax_question_type", None),
-            SlotSet("tax_answer_text", answer),
-            SlotSet("tax_details_given", False),
-            SlotSet("tax_followup_attempts", 0),
-        ]
+        return [SlotSet("tax_question_type", None), SlotSet("tax_answer_text", answer),
+                SlotSet("tax_details_given", False), SlotSet("attempts", 0)] + remember_topic("tax")
 
 
-class ActionGiveTaxDetails(Action):
-    """Provide deeper details for the currently discussed tax, or answer a specific follow-up directly."""
+_TOESLAGEN_RE = re.compile(r"\b(rent\s*support|rent\s*allowance|rent\s*subsidy|huurtoeslag|zorgtoeslag|toeslag\w*)\b")
+_SPECIFIC_QUESTIONS = {"payment_frequency", "whats_included", "same_for_everyone", "who_pays", "how_to_pay_or_reduce"}
+_TOESLAGEN_ANSWER = (
+    "Rent support in the Netherlands is called **huurtoeslag** (part of **toeslagen**, handled by Dienst "
+    "Toeslagen at **toeslagen.nl**). To qualify, you must be 18+, registered in the BRP, rent an independent "
+    "living space (*zelfstandige woonruimte*), and meet income/rent limits. You can check your eligibility "
+    "with a free **Proefberekening** at **toeslagen.nl** and apply with DigiD."
+)
+
+
+def tax_details(message: str, tax_type: Optional[str], details_given: bool, switched: bool,
+                municipality: Optional[str]) -> Tuple[str, bool]:
+    """Text for 'tell me more': a specific follow-up answer, the details, or 'that is all I know'.
+
+    Returns (text, details_given).
+    """
+    if message and _TOESLAGEN_RE.search(normalise(message)):
+        return _TOESLAGEN_ANSWER, details_given
+    if message:
+        specific = infer_tax_question_type(message)
+        if specific in _SPECIFIC_QUESTIONS:
+            return build_tax_answer(tax_type, specific, municipality=municipality), details_given
+        if switched:
+            return build_tax_answer(tax_type, specific, municipality=municipality), False
+    if details_given:
+        contact = (f"the Municipality of {municipality}" if municipality
+                   else "your municipality (for example Nijmegen on 14 024 or nijmegen.nl)")
+        return ("That is all the general information I have on this tax. For questions about your personal "
+                f"bill, please contact {contact}."), True
+    return build_tax_details(tax_type), True
+
+
+class ActionHandleTaxFollowup(Action):
+    """Handle the reply to 'more details, another tax, or share your letter?'.
+
+    * A new question outside this tax: answer it and leave the flow (`handled_elsewhere`).
+    * A question still about this bill (paying, objecting, remission), "more info", or another named
+      tax: put the answer in `tax_answer_text` and set `tax_followup` to "more_info", so the flow asks
+      the follow-up question again under that answer.
+    * Off-topic or gibberish: a failed attempt.
+    """
 
     def name(self) -> str:
-        return "action_give_tax_details"
+        return "action_handle_tax_followup"
 
-    def run(
-        self,
-        dispatcher: CollectingDispatcher,
-        tracker: Tracker,
-        domain: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        latest_msg = (tracker.latest_message.get("text") or "").strip()
-        tax_type = tracker.get_slot("tax_type")
-        municipality = tracker.get_slot("municipality") or tracker.get_slot("last_municipality")
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        latest = latest_text(tracker)
+        norm = normalise(latest)
+        current = tracker.get_slot("tax_type")
+        mentioned = infer_tax_type(latest) if latest else None
+        municipality = tracker.get_slot("last_municipality")
 
-        # If the user asks about rent support / toeslagen during a tax follow-up, answer directly!
-        if latest_msg and re.search(
-            r"\b(rent\s*support|rent\s*allowance|rent\s*subsidy|huurtoeslag|zorgtoeslag|toeslag\w*)\b",
-            normalise(latest_msg),
-        ):
-            toeslagen_ans = (
-                "Rent support in the Netherlands is called **huurtoeslag** (part of **toeslagen**, "
-                "handled by Dienst Toeslagen at **toeslagen.nl**). To qualify, you must be 18+, "
-                "registered in the BRP, rent an independent living space (*zelfstandige woonruimte*), "
-                "and meet income/rent limits. You can check your eligibility with a free "
-                "**Proefberekening** at **toeslagen.nl** and apply with DigiD."
-            )
-            return [
-                SlotSet("tax_answer_text", toeslagen_ans),
-                SlotSet("tax_followup_attempts", 0),
-            ]
+        if latest and not mentioned:
+            new_answer = new_question_answer(latest, Memory(tracker))
+            if new_answer and is_tax_payment_answer(new_answer):
+                return accepted(SlotSet("tax_followup", "more_info"), SlotSet("tax_answer_text", new_answer))
+            if new_answer:
+                dispatcher.utter_message(text=new_answer)
+                topic = getattr(new_answer, "topic", None)
+                return accepted(SlotSet("handled_elsewhere", True), *(remember_topic(topic) if topic else []))
+        if latest and GRATITUDE_RE.search(norm) and len(norm.split()) <= 7:
+            return accepted(SlotSet("tax_followup", "confirm_understanding"))
+        if latest and not mentioned and (is_gibberish(latest) or is_clearly_off_topic(latest)):
+            if failed_attempts(tracker) <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT if is_clearly_off_topic(latest)
+                                         else "Sorry, I didn't catch that.")
+            return rejected(tracker, SlotSet("tax_followup", None))
+        if latest and not mentioned:
+            redirect = tax_flow_redirect(latest)
+            if redirect:
+                dispatcher.utter_message(text=redirect)
+                return accepted(SlotSet("handled_elsewhere", True))
 
-        # If the user asked a specific clarifying question (e.g. "are those included or not?"
-        # or "how often do I pay water tax?") answer that specific question directly.
-        if latest_msg:
-            specific_q = infer_tax_question_type(latest_msg)
-            if specific_q in {
-                "payment_frequency",
-                "whats_included",
-                "same_for_everyone",
-                "who_pays",
-                "how_to_pay_or_reduce",
-            }:
-                specific_ans = build_tax_answer(tax_type, specific_q, municipality=municipality)
-                return [
-                    SlotSet("tax_answer_text", specific_ans),
-                    SlotSet("tax_followup_attempts", 0),
-                ]
-            # If we just switched directly to a new tax (tax_details_given is False and user named it)
-            if infer_tax_type(latest_msg) == tax_type and not tracker.get_slot("tax_details_given"):
-                ans = build_tax_answer(tax_type, specific_q, municipality=municipality)
-                return [
-                    SlotSet("tax_answer_text", ans),
-                    SlotSet("tax_followup_attempts", 0),
-                ]
-
-        if tracker.get_slot("tax_details_given"):
-            contact = (
-                f"the Municipality of {municipality}"
-                if municipality
-                else "your municipality (for example Nijmegen on 14 024 or nijmegen.nl)"
-            )
-            no_more = (
-                f"That is all the general information I have on this tax. For questions about "
-                f"your personal bill, please contact {contact}."
-            )
-            return [SlotSet("tax_answer_text", no_more), SlotSet("tax_followup_attempts", 0)]
-
-        details = build_tax_details(tax_type)
-        return [
-            SlotSet("tax_answer_text", details),
-            SlotSet("tax_details_given", True),
-            SlotSet("tax_followup_attempts", 0),
-        ]
+        switched = bool(mentioned and mentioned != current)
+        if switched or tracker.get_slot("tax_followup") == "more_info":
+            tax_type = mentioned if switched else current
+            given = False if switched else bool(tracker.get_slot("tax_details_given"))
+            text, given = tax_details(latest, tax_type, given, switched, municipality)
+            return accepted(SlotSet("tax_type", tax_type), SlotSet("tax_followup", "more_info"),
+                            SlotSet("tax_answer_text", text), SlotSet("tax_details_given", given))
+        return accepted()

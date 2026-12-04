@@ -7,6 +7,7 @@ Layout (lower layers never import higher ones):
     knowledge  glossary, countries and municipalities, plus parsers built on them
     classify   regex intent cues (scam, violence, payment questions, greetings, ...)
     content    every long user-facing text and the builders that assemble answers
+    state      reading the tracker, answer validation (attempts / answer_valid), conversation memory
     router     the deterministic free-text router used whenever the LLM punts
     general, fallbacks, terms, letters, taxes, permit, move, housing, dialogue
                the actions, one module per flow or pattern
@@ -24,5 +25,6 @@ from .move import *  # noqa: F401,F403
 from .nlp import *  # noqa: F401,F403
 from .permit import *  # noqa: F401,F403
 from .router import *  # noqa: F401,F403
+from .state import *
 from .taxes import *  # noqa: F401,F403
 from .terms import *  # noqa: F401,F403

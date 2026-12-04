@@ -672,8 +672,27 @@ STAY_NO_RE = re.compile(
 )
 
 
+CORRECTION_SPLIT_RE = re.compile(r"\b(?:actually|but|instead|rather|meant|correction|no\s+wait|wait)\b", re.I)
+_DURATION_UNIT_RE = re.compile(r"\b(years?|yrs?|months?|mnths?|weeks?|wks?|days?)\b", re.I)
+
+
 def parse_stay_duration(text: Optional[str]) -> Optional[str]:
-    """Deterministically parse stay duration from natural or misspelled input."""
+    """Parse a stay duration, preferring the corrected part of "I said 3 months but actually 6"."""
+    norm = normalise(text)
+    parts = CORRECTION_SPLIT_RE.split(norm)
+    if len(parts) > 1 and parts[-1].strip():
+        tail = parts[-1]
+        number = re.search(r"\b(\d+(?:[.,]\d+)?)\b", tail)
+        unit = _DURATION_UNIT_RE.search(tail) or _DURATION_UNIT_RE.search(norm)
+        if number and not _DURATION_UNIT_RE.search(tail) and unit:
+            tail = f"{tail} {unit.group(1)}"
+        corrected = _parse_stay_once(tail)
+        if corrected:
+            return corrected
+    return _parse_stay_once(text)
+
+
+def _parse_stay_once(text: Optional[str]) -> Optional[str]:
     norm = normalise(text)
     if not norm or is_gibberish(text):
         return None

@@ -62,7 +62,7 @@ class TestRealisticPersonas(unittest.TestCase):
 
         t2 = sim.send_user_turn(
             "Yes",
-            set_slots={"citizenship_answer": "Yes"},
+            set_slots={"nationality": "Yes"},
         )
         self.assertIn("which country you are from", t2.bot_messages[0].lower())
 
@@ -83,7 +83,7 @@ class TestRealisticPersonas(unittest.TestCase):
 
         t4 = sim.send_user_turn(
             "What do you mean? Yes please show me how to register",
-            set_slots={"want_registration_guide": True},
+            set_slots={"want_guide": True},
         )
         self.assertIn("city or municipality", t4.bot_messages[0].lower())
 
@@ -140,7 +140,7 @@ class TestRealisticPersonas(unittest.TestCase):
         self.assertIn("never share your digid", joined2)
         self.assertIn("can't log in", joined2)
 
-        t3 = sim.send_user_turn("Okay, yes please guide me", set_slots={"want_move_guide": True})
+        t3 = sim.send_user_turn("Okay, yes please guide me", set_slots={"want_guide": True})
         joined3 = "\n".join(t3.bot_messages)
         self.assertIn("nijmegen.nl", joined3)
         self.assertIn("within 5 days", joined3)
@@ -173,7 +173,7 @@ class TestRealisticPersonas(unittest.TestCase):
         self.assertIn("lingewaard.nl", joined3)
         self.assertIn("arbeidsinspectie", joined3)
 
-        t4 = sim.send_user_turn("No, I'll check the website myself", set_slots={"want_housing_guide": False})
+        t4 = sim.send_user_turn("No, I'll check the website myself", set_slots={"want_guide": False})
         self.assertIn("check the website whenever you're ready", t4.bot_messages[0].lower())
 
         audit = audit_transcript(sim)
@@ -190,7 +190,7 @@ class TestRealisticPersonas(unittest.TestCase):
             set_slots={"municipality": "Utrecht"},
         )
         self.assertIn("eu/eea", t1.bot_messages[0].lower())
-        t1b = sim.send_user_turn("No", set_slots={"citizenship_answer": "No"})
+        t1b = sim.send_user_turn("No", set_slots={"nationality": "No"})
         self.assertIn("which country you are from", t1b.bot_messages[0].lower())
         t1b2 = sim.send_user_turn("Taiwan", set_slots={"nationality": "Taiwan"})
         self.assertIn("longer than 4 months", t1b2.bot_messages[0].lower())
@@ -200,7 +200,7 @@ class TestRealisticPersonas(unittest.TestCase):
         self.assertIn("rni", joined1)
         self.assertIn("utrecht.nl", joined1)
 
-        t2 = sim.send_user_turn("No guide needed", set_slots={"want_registration_guide": False})
+        t2 = sim.send_user_turn("No guide needed", set_slots={"want_guide": False})
         self.assertIn("anything else", t2.bot_messages[-1].lower())
 
         t3 = sim.send_user_turn("Yes", set_slots={"anything_else": True})
@@ -326,10 +326,10 @@ class TestRealisticPersonas(unittest.TestCase):
             "Moving to NL, do I need a permit?",
             start_flow="check_permit_and_registration",
         )
-        sim.send_user_turn("Yes", set_slots={"citizenship_answer": "Yes"})
+        sim.send_user_turn("Yes", set_slots={"nationality": "Yes"})
         sim.send_user_turn("Sweden", set_slots={"nationality": "Sweden"})
         sim.send_user_turn("2 months", set_slots={"stay_duration": "less_than_4_months"})
-        sim.send_user_turn("No guide needed", set_slots={"want_registration_guide": False})
+        sim.send_user_turn("No guide needed", set_slots={"want_guide": False})
         t8 = sim.send_user_turn("no", cancel_active_flow=True)
         self.assertIn("Goodbye", t8.bot_messages[0])
 
@@ -376,12 +376,10 @@ class TestRealisticPersonas(unittest.TestCase):
             start_flow="check_permit_and_registration",
             set_slots={"municipality": "Amsterdam"},
         )
-        sim.send_user_turn("Yes", set_slots={"citizenship_answer": "Yes"})
-        sim.send_user_turn("Sweden", set_slots={"nationality": "Sweden"})
-        t1c = sim.send_user_turn("2 years", set_slots={"stay_duration": "more_than_4_months"})
-        self.assertIn("amsterdam.nl", "\n".join(t1c.bot_messages).lower())
+        # Country, stay and city are all in the first message: answered straight away.
+        self.assertIn("amsterdam.nl", "\n".join(t1.bot_messages).lower())
 
-        t2 = sim.send_user_turn("Yes, show me registration steps", set_slots={"want_registration_guide": True})
+        t2 = sim.send_user_turn("Yes, show me registration steps", set_slots={"want_guide": True})
         self.assertIn("Amsterdam", "\n".join(t2.bot_messages))
 
         t3 = sim.send_user_turn("Yes", set_slots={"anything_else": True})
@@ -406,13 +404,14 @@ class TestRealisticPersonas(unittest.TestCase):
         )
         self.assertIn("which dutch city or municipality", t5.bot_messages[0].lower())
 
-        # Switching to DigiD move must still ask for origin/duration (not silently reuse 2 years)
+        # A move from a Dutch city: already living here, so no length-of-stay question.
         t6 = sim.send_user_turn(
             "Do I need DigiD to report a move to Delft?",
             start_flow="check_digid_move",
             set_slots={"destination_city": "Delft", "origin_city": "Rotterdam", "move_reason": "work"},
         )
-        self.assertIn("longer than 4 months", t6.bot_messages[0].lower())
+        self.assertIn("digid", t6.bot_messages[0].lower())
+        self.assertIn("delft", t6.bot_messages[0].lower())
 
         audit = audit_transcript(sim)
         self._maybe_print("Lukas (Session Carryover)", sim, audit)
@@ -486,7 +485,7 @@ class TestRealisticPersonas(unittest.TestCase):
         )
         self.assertIn("eu/eea", t1.bot_messages[0].lower())
 
-        t2 = sim_direct.send_user_turn("Polan", set_slots={"citizenship_answer": "Polan"})
+        t2 = sim_direct.send_user_turn("Polan", set_slots={"nationality": "Polan"})
         joined2 = "\n".join(t2.bot_messages)
         self.assertIn("Poland", joined2)
         self.assertIn("longer than 4 months", joined2.lower())
@@ -509,7 +508,7 @@ class TestRealisticPersonas(unittest.TestCase):
             "Moving to the NL, do I need a permit?",
             start_flow="check_permit_and_registration",
         )
-        sim_rec.send_user_turn("No", set_slots={"citizenship_answer": "No"})
+        sim_rec.send_user_turn("No", set_slots={"nationality": "No"})
         t2_rec = sim_rec.send_user_turn("Polan", set_slots={"nationality": "Polan"})
         self.assertTrue(t2_rec.slots_snapshot["eu_citizen"])
         self.assertEqual(t2_rec.slots_snapshot["nationality"], "Poland")
@@ -540,13 +539,13 @@ class TestRealisticPersonas(unittest.TestCase):
         )
         t_eu = sim.send_user_turn(
             "I would like to order a pizza",
-            set_slots={"citizenship_answer": "I would like to order a pizza"},
+            set_slots={"nationality": "I would like to order a pizza"},
         )
         joined_eu = "\n".join(t_eu.bot_messages).lower()
         self.assertIn("can't help with that specific request", joined_eu)
         self.assertNotIn("pizza", joined_eu)
 
-        sim.send_user_turn("Yes", set_slots={"citizenship_answer": "Yes"})
+        sim.send_user_turn("Yes", set_slots={"nationality": "Yes"})
         t_nat = sim.send_user_turn(
             "I would like to order a pizza",
             set_slots={"nationality": "I would like to order a pizza"},
@@ -567,13 +566,13 @@ class TestRealisticPersonas(unittest.TestCase):
         sim.send_user_turn("1 year", set_slots={"stay_duration": "more_than_4_months"})
         t_guide = sim.send_user_turn(
             "I would like to order a pizza",
-            set_slots={"want_registration_guide": False},
+            set_slots={"want_guide": False},
         )
         joined_guide = "\n".join(t_guide.bot_messages).lower()
         self.assertIn("can't help with that specific request", joined_guide)
         self.assertNotIn("check the website whenever you're ready", joined_guide)
 
-        sim.send_user_turn("Yes", set_slots={"want_registration_guide": True})
+        sim.send_user_turn("Yes", set_slots={"want_guide": True})
         t_city = sim.send_user_turn(
             "I would like to order a pizza",
             set_slots={"municipality": "I would like to order a pizza"},
@@ -704,7 +703,7 @@ class TestRealisticPersonas(unittest.TestCase):
         self.assertIn("eindhoven", joined_eval)
         self.assertIn("digid.nl", joined_eval)
 
-        t_guide = sim_india.send_user_turn("Yes please walk me through it", set_slots={"want_move_guide": True})
+        t_guide = sim_india.send_user_turn("Yes please walk me through it", set_slots={"want_guide": True})
         joined_guide = "\n".join(t_guide.bot_messages).lower()
         self.assertIn("register in person first", joined_guide)
         self.assertIn("digid.nl", joined_guide)
