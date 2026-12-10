@@ -74,14 +74,15 @@ flows:
     name: pattern correction
     steps:
       - action: action_correct_flow_slot
-        next:
-          - if: not context.is_reset_only
-            then:
-              - action: utter_corrected_previous_input
-                next: recheck
-          - else: recheck
-      - id: recheck
-        action: action_recheck_after_correction
+      - action: action_recheck_after_correction
+
+  pattern_skip_question:
+    description: |
+      The user did not answer the open question but said something else.
+      Answer it (or ask them to rephrase) and keep the conversation going.
+    name: pattern skip question
+    steps:
+      - action: action_answer_free_text
 
   pattern_cannot_handle:
     description: |

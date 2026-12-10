@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from rasa_sdk import Action, Tracker
 from rasa_sdk.events import SlotSet
 from rasa_sdk.executor import CollectingDispatcher
 
 from .nlp import OFF_TOPIC_KEYWORDS, is_gibberish, normalise
-from .knowledge import CORRECTION_SPLIT_RE, city_mentioned_in, extract_dutch_city, normalize_municipality
-from .classify import HOUSING_CUE_RE, HOUSING_PROBLEM_RE, is_clearly_off_topic, mentions_violence
-from .content import SETTLENL_SCOPE_TEXT, VIOLENCE_SAFETY_TEXT, build_housing_desk_text, housing_issue_label
+from .knowledge import CORRECTION_SPLIT_RE, match_single_municipality, city_mentioned_in, extract_dutch_city, normalize_municipality
+from .classify import DEPOSIT_QUESTION_RE, HOUSING_CUE_RE, HOUSING_PROBLEM_RE, is_clearly_off_topic, mentions_violence
+from .content import DEPOSIT_RULES_TEXT, SETTLENL_SCOPE_TEXT, VIOLENCE_SAFETY_TEXT, build_housing_desk_text, housing_issue_label
 from .state import (
     Events,
     accepted,
@@ -24,7 +24,7 @@ from .state import (
 )
 
 
-def housing_city_in(text: str) -> str:
+def housing_city_in(text: str) -> Optional[str]:
     """The city the housing is in, preferring the corrected part ('not Utrecht, Amersfoort').
 
     "I actually live in Nieuwegein, the landlord just lives in Utrecht" names the user's own city first.
@@ -35,11 +35,13 @@ def housing_city_in(text: str) -> str:
         live = extract_dutch_city(candidate, preps="live in|living in|lives in|stay in|is in|in|to")
         if live:
             return live
-        # A bare city after a correction: "sorry, not Utrecht, Amersfoort".
-        tail = candidate.split(",")[-1].strip()
-        display, _, valid = normalize_municipality(tail) if tail else (None, None, False)
-        if valid and display:
-            return display
+        # A bare city after a correction: "sorry, not Utrecht, Amersfoort" (never a whole sentence:
+        # fuzzy matching would read "landlord issue" as Lisse).
+        words = candidate.split()
+        if 1 <= len(words) <= 5:
+            display, _, valid = match_single_municipality(words[-1])
+            if valid and display:
+                return display
     return None
 
 
@@ -56,10 +58,16 @@ class ActionPrefillHousingIssue(Action):
         events: Events = [SlotSet("attempts", 0)]
         if not tracker.get_slot("housing_issue_type") and HOUSING_PROBLEM_RE.search(normalise(latest)):
             events.append(SlotSet("housing_issue_type", housing_issue_label(latest)))
+        if DEPOSIT_QUESTION_RE.search(normalise(latest)):
+            dispatcher.utter_message(text=DEPOSIT_RULES_TEXT)
+            return events + [SlotSet("handled_elsewhere", True)] + remember_topic("housing")
         if not tracker.get_slot("housing_municipality"):
-            city = extract_dutch_city(latest, preps="in|to")
-            if city:
-                events.append(SlotSet("housing_municipality", city))
+            # The city in this message, or one named in the last few messages ("a room in Groningen").
+            for text in reversed(user_messages(tracker)[-3:]):
+                city = extract_dutch_city(text, preps="in|to")
+                if city:
+                    events.append(SlotSet("housing_municipality", city))
+                    break
         return events
 
 

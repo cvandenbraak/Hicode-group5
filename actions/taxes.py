@@ -13,8 +13,8 @@ from .nlp import is_gibberish, normalise
 from .knowledge import GLOSSARY, find_terms_in_text, infer_tax_question_type, infer_tax_type
 from .classify import DEFINITION_Q_RE, GRATITUDE_RE, IBAN_RE, PAY_FOR_ME_RE, is_clearly_off_topic
 from .content import REFUSE_PAYMENT_TEXT, SETTLENL_SCOPE_TEXT, build_tax_answer, build_tax_details
-from .router import is_tax_payment_answer, new_question_answer, tax_flow_redirect
-from .state import Events, Memory, accepted, failed_attempts, latest_text, rejected, remember_topic
+from .router import is_tax_payment_answer, screenshot_reply, new_question_answer, tax_flow_redirect
+from .state import Events, Memory, accepted, only_collect_ran_this_turn, failed_attempts, latest_text, rejected, remember_topic
 
 
 class ActionExtractTaxContext(Action):
@@ -64,6 +64,10 @@ class ActionValidateTaxType(Action):
         inferred = infer_tax_type(latest)
         if inferred:
             return accepted(SlotSet("tax_type", inferred))
+        redirect = tax_flow_redirect(latest) if latest else None
+        if redirect:  # "can I also get help paying my rent?" -> toeslagen, not a local tax
+            dispatcher.utter_message(text=redirect)
+            return accepted(SlotSet("handled_elsewhere", True))
         if latest and (is_gibberish(latest) or is_clearly_off_topic(latest)):
             if is_clearly_off_topic(latest) and failed_attempts(tracker) <= 2:
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
@@ -122,6 +126,9 @@ def tax_details(message: str, tax_type: Optional[str], details_given: bool, swit
             return build_tax_answer(tax_type, specific, municipality=municipality), details_given
         if switched:
             return build_tax_answer(tax_type, specific, municipality=municipality), False
+        if details_given and infer_tax_type(message) == tax_type:
+            # The user named this tax again ("what is ozb tax"): answer that question again.
+            return build_tax_answer(tax_type, specific, municipality=municipality), True
     if details_given:
         contact = (f"the Municipality of {municipality}" if municipality
                    else "your municipality (for example Nijmegen on 14 024 or nijmegen.nl)")
@@ -150,6 +157,11 @@ class ActionHandleTaxFollowup(Action):
         mentioned = infer_tax_type(latest) if latest else None
         municipality = tracker.get_slot("last_municipality")
 
+        # A new screenshot always gets its own answer, even if it is about the same tax.
+        shot = screenshot_reply(latest)
+        if shot:
+            dispatcher.utter_message(text=shot)
+            return accepted(SlotSet("handled_elsewhere", True), *remember_topic("letter"))
         if latest and not mentioned:
             new_answer = new_question_answer(latest, Memory(tracker))
             if new_answer and is_tax_payment_answer(new_answer):
@@ -179,3 +191,20 @@ class ActionHandleTaxFollowup(Action):
             return accepted(SlotSet("tax_type", tax_type), SlotSet("tax_followup", "more_info"),
                             SlotSet("tax_answer_text", text), SlotSet("tax_details_given", given))
         return accepted()
+
+
+class ValidateTaxFollowup(Action):
+    """`validate_tax_followup` hook: Rasa runs it after every message while the follow-up question is
+    open. If the LLM left the slot empty but the message is a new screenshot or a new question, fill
+    it so action_handle_tax_followup answers instead of the question being repeated."""
+
+    def name(self) -> str:
+        return "validate_tax_followup"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        if tracker.get_slot("tax_followup") is not None or not only_collect_ran_this_turn(tracker):
+            return []
+        latest = latest_text(tracker)
+        if latest and (screenshot_reply(latest) or new_question_answer(latest, Memory(tracker))):
+            return [SlotSet("tax_followup", "more_info")]
+        return []

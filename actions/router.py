@@ -27,6 +27,8 @@ from .knowledge import (
     resolve_country,
 )
 from .classify import (
+    CONFUSED_RE,
+    CREDENTIALS_RE,
     EU_UNCERTAINTY_RE,
     GOODBYE_SHORT_RE,
     GRATITUDE_RE,
@@ -50,6 +52,7 @@ from .classify import (
     mentions_violence,
 )
 from .content import (
+    REFUSE_CREDENTIALS_TEXT,
     DISTRESS_SUPPORT_TEXT,
     EU_COUNTRIES_TEXT,
     explain_letter,
@@ -115,7 +118,8 @@ _PERMIT_AUTHORITY_RE = re.compile(
 _THAT_CITY_RE = re.compile(r"\b(?:that|this|the\s+same|my|our)\s+(?:city|town|municipality|gemeente)\b|\bthere\b", re.I)
 _WHERE_TO_DO_RE = re.compile(
     r"\b(?:where|how)\s+(?:do|can|should)\s+i\s+(?:do|ask|apply|request|register|report|go|file|arrange)\b|"
-    r"\bwhere\s+(?:to|is|are)\b|\bwhich\s+(?:office|desk|counter|website)\b",
+    r"\bwhere\s+(?:to|is|are)\b|\bwhich\s+(?:office|desk|counter|website)\b|"
+    r"\bwhere\s+in\s+[a-z]+(?:\s+[a-z]+)?\s+(?:do|can|should)\s+i\b",
     re.I,
 )
 _REFERS_BACK_RE = re.compile(r"\b(?:that|it|this|them|those|for\s+that)\b", re.I)
@@ -216,6 +220,26 @@ def why_answer(norm: str) -> Optional[str]:
     return WHY_GENERIC_TEXT
 
 
+_BARE_CITY_FILLER_RE = re.compile(
+    r"\b(?:like|as)\s+i\s+(?:said|told\s+you|mentioned)\b|^(?:it\s*s|its|it\s+is|i\s+live|i\s*m|i\s+am|we\s+live)\b|"
+    r"^(?:in|from|at|the\s+city\s+of|gemeente)\b|\b(?:ok|okay|yes|so)\b"
+)
+
+
+def bare_city(norm: str) -> Optional[str]:
+    """The city when a message is little more than a city name ('in Westland, like I said')."""
+    if norm.startswith("from "):
+        return None  # where the user moves from, not the city of the topic
+    rest = norm
+    for _ in range(3):
+        rest = _BARE_CITY_FILLER_RE.sub(" ", rest).strip()
+        rest = re.sub(r"\s+", " ", rest)
+    if not rest or len(rest.split()) > 3:
+        return None
+    display, _, valid = normalize_municipality(rest)
+    return display if valid else None
+
+
 def followup_reply(message: str, memory: Optional[Memory]) -> Optional[Reply]:
     """Answer back-references to earlier topics ('where do I do that in Den Haag?', 'who issues it again?')."""
     norm = normalise(message)
@@ -227,21 +251,28 @@ def followup_reply(message: str, memory: Optional[Memory]) -> Optional[Reply]:
         re.search(r"\b(permit|visa|verblijfsvergunning)\b", norm) or (memory and memory.topic == "registration")
     ):
         return Reply(PERMIT_AUTHORITY_TEXT, "registration")
-    if not memory or not _WHERE_TO_DO_RE.search(norm):
+    if not memory:
         return None
-
-    named = extract_dutch_city(message, preps="in|to|at|for")
-    if not named and not _THAT_CITY_RE.search(norm):
+    bare = bare_city(norm)
+    if bare and memory.topic in {"housing", "registration", "move", "remission", "tax"}:
+        named = bare  # "in Westland, like I said": the city for the topic we were discussing
+    elif not _WHERE_TO_DO_RE.search(norm):
         return None
+    else:
+        named = extract_dutch_city(message, preps="in|to|at|for")
+        if not named and not _THAT_CITY_RE.search(norm):
+            return None
     display, info, valid = normalize_municipality(named or memory.city)
     if not (valid and display and info):
         return None
     topic = memory.topic
-    if re.search(r"\b(register\w*|registration|brp|inschrijv\w*)\b", norm):
+    if bare:
+        pass
+    elif re.search(r"\b(register\w*|registration|brp|inschrijv\w*)\b", norm):
         topic = "registration"
     elif MOVE_REPORT_RE.search(norm):
         topic = "move"
-    if not _REFERS_BACK_RE.search(norm) and topic not in {"registration", "move"}:
+    if not bare and not _REFERS_BACK_RE.search(norm) and topic not in {"registration", "move"}:
         return None
 
     if topic == "registration":
@@ -278,7 +309,9 @@ def answer_free_text(
         return None
     tokens = set(norm.split())
 
-    # Safety first: scams, distress and violence get a direct answer.
+    # Safety first: credentials, scams, distress and violence get a direct answer.
+    if CREDENTIALS_RE.search(clean):
+        return Reply(REFUSE_CREDENTIALS_TEXT, "move")
     if is_scam_report(clean):
         return Reply(SCAM_WARNING_TEXT)
     if mentions_distress(clean):
@@ -289,6 +322,15 @@ def answer_free_text(
         return None
     if VERIFY_LETTER_RE.search(norm):
         return Reply(VERIFY_LETTER_TEXT)
+    shot = screenshot_reply(clean)
+    if shot:
+        return Reply(shot, "letter")
+    # "huh?", "what did you just say?": say the last answer again.
+    if CONFUSED_RE.search(norm) and memory and memory.last_answer:
+        return Reply("No problem, here it is again:\n\n" + memory.last_answer)
+    # "no thanks" is a polite no, not gratitude.
+    if re.match(r"^(?:no|nope|nah)\b", norm) and len(tokens) <= 4 and GRATITUDE_RE.search(norm):
+        return Reply("No problem!")
 
     # Common newcomer questions outside SettleNL's scope get a short referral.
     referral = near_scope_referral(clean)

@@ -10,6 +10,9 @@ from typing import Optional
 
 INVALID_MUNICIPALITY_WORDS = {
     "yes",
+    "issue",
+    "issues",
+    "tissue",
     "no",
     "none",
     "null",

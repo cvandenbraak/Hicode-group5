@@ -55,6 +55,9 @@ _EXPLICIT_STOP_RE = re.compile(
 )
 
 
+_BYE_RE = re.compile(r"\b(?:bye|goodbye|good\s+bye|that\s*s\s+(?:all|everything|it\s+for\s+now)|see\s+you)\b")
+
+
 def utter_reply(dispatcher: CollectingDispatcher, reply: str) -> Events:
     """Say a router answer and remember its topic."""
     dispatcher.utter_message(text=reply)
@@ -153,6 +156,10 @@ class ActionCheckCancel(Action):
             dispatcher.utter_message(text=why)
             return _keep()
 
+        # "bye now, dziekuje!": close politely rather than "I've stopped that".
+        if _BYE_RE.search(norm) and not llm_started_flow(tracker):
+            return _cancel(GOODBYE_TEXT)
+
         explicit_stop = bool(_EXPLICIT_STOP_RE.search(norm))
         if explicit_stop:
             return _cancel()
@@ -206,7 +213,9 @@ class ActionAfterCancel(Action):
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
         followup = tracker.get_slot("cancel_followup_text")
         canceled = canceled_flow(tracker)
-        if followup:
+        if llm_started_flow(tracker) and not followup:
+            pass  # the newly started flow answers; "I've stopped that" would only be noise
+        elif followup:
             dispatcher.utter_message(text=followup)
         elif canceled == "offer_more_help":
             dispatcher.utter_message(text=GOODBYE_TEXT)

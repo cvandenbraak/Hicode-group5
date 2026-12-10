@@ -253,7 +253,8 @@ VERIFY_LETTER_RE = re.compile(
 
 HOUSING_PROBLEM_RE = re.compile(
     r"\b(landlord|landlady|verhuurder|deposit|borg|mou?ld|leak\w*|heating|repair\w*|maintenance|"
-    r"overcrowd\w*|deduct\w*|intimidat\w*|harass\w*|evict\w*|unsafe)\b",
+    r"overcrowd\w*|deduct\w*|intimidat\w*|harass\w*|evict\w*|unsafe|agency\s+hous\w*|\d+\s+people)\b|"
+    r"\btake\w*\s+\d+\s*(?:euro|eur)\b.*\b(?:salary|wage|pay)\b",
     re.I,
 )
 
@@ -275,7 +276,8 @@ NEW_QUESTION_RE = re.compile(
 
 
 PROCEDURAL_TERM_RE = re.compile(
-    r"\b(where\s+(?:do|can|to)|how\s+(?:do|can|to)|apply|start\s+using|get\s+(?:a|the|my)|obtain|request|activate|sign\s+up)\b",
+    r"\b(where\s+(?:do|can|to)|how\s+(?:do|can|to)|apply|start\s+using|get\s+(?:a|the|my)|obtain|request|activate|sign\s+up)\b|"
+    r"\bneed\b.*\bhow\b",
     re.I,
 )
 
@@ -334,5 +336,28 @@ YES_NO_START_RE = re.compile(
 
 GUIDE_INTENT_RE = re.compile(
     r"\b(register\w*|registration|inschrijv\w*|brp|report\w*\s+(?:my\s+|the\s+|a\s+)?move|steps?|checklist|guide|appointment)\b",
+    re.I,
+)
+
+
+# "Can you log in for me?", "here is my DigiD password", "fill in the form for me with my DigiD".
+CREDENTIALS_RE = re.compile(
+    r"\b(?:password|wachtwoord|pin\s*code|sms\s*code|inlog\w*|login\s+(?:details|info\w*|data|code)|"
+    r"(?:log|sign)\s*in\s+(?:for|as)\s+me|can\s+you\s+(?:log\s*in|login|sign\s*in)|"
+    r"(?:fill\s+(?:in|out)|submit|complete|send)\s+(?:the\s+|this\s+|my\s+|a\s+)?(?:\w+\s+)?(?:form|application|aanvraag)\s+for\s+me|"
+    r"for\s+me\s+with\s+my\s+digid|my\s+digid\s+(?:login|username|code))\b",
+    re.I,
+)
+
+# "huh?", "what did you just say?": the user did not understand the last answer.
+CONFUSED_RE = re.compile(
+    r"^(?:huh|eh|hm+|what|sorry|pardon|come\s+again)\W*$|\bwhat\s+did\s+you\s+(?:just\s+)?(?:say|mean)\b|"
+    r"\bsay\s+(?:that|it)\s+again\b|\bi\s+(?:still\s+)?don\s*t\s+(?:get|understand)\s+(?:it|that|you)\b",
+    re.I,
+)
+
+# "the landlord wants 3 months rent as borg, is that normal?"
+DEPOSIT_QUESTION_RE = re.compile(
+    r"\b(?:borg|deposit|waarborgsom)\b.*\b(?:normal|allowed|legal|too\s+much|how\s+much|maximum|max|ok|okay|usual|standard)\b",
     re.I,
 )

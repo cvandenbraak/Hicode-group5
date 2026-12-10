@@ -42,6 +42,49 @@ def user_messages(tracker: Any) -> List[str]:
     return texts
 
 
+def last_bot_answer(tracker: Any) -> Optional[str]:
+    """The last substantial bot message before the user's latest message (for "huh?")."""
+    events = [e for e in (getattr(tracker, "events", None) or []) if isinstance(e, dict)]
+    last_user = max((i for i, e in enumerate(events) if e.get("event") == "user"), default=len(events))
+    for ev in reversed(events[:last_user]):
+        text = (ev.get("text") or "").strip() if ev.get("event") == "bot" else ""
+        if len(text) > 80:
+            return text
+    return None
+
+
+def bot_spoke_this_turn(tracker: Any) -> bool:
+    """True if a bot message was already sent after the user's latest message."""
+    events = [e for e in (getattr(tracker, "events", None) or []) if isinstance(e, dict)]
+    for ev in reversed(events):
+        if ev.get("event") == "user":
+            return False
+        if ev.get("event") == "bot" and (ev.get("text") or "").strip():
+            return True
+    return False
+
+
+_COLLECT_INTERNALS = {"action_listen", "action_run_slot_rejections"}
+
+
+def only_collect_ran_this_turn(tracker: Any) -> bool:
+    """True when the user just answered a question and nothing but the collect step ran since.
+
+    A `validate_<slot>` hook also runs when a question is first reached (right after the
+    message that started the flow); this tells the two apart.
+    """
+    events = [e for e in (getattr(tracker, "events", None) or []) if isinstance(e, dict)]
+    for ev in reversed(events):
+        if ev.get("event") == "user":
+            return True
+        if ev.get("event") == "bot" and (ev.get("text") or "").strip():
+            return False
+        name = ev.get("name") or ""
+        if ev.get("event") == "action" and name not in _COLLECT_INTERNALS and not name.startswith("validate_"):
+            return False
+    return False
+
+
 def llm_started_flow(tracker: Any) -> bool:
     """True if the command generator also started a new flow this turn (that flow will answer)."""
     commands = (getattr(tracker, "latest_message", None) or {}).get("commands") or []
@@ -139,6 +182,7 @@ class Memory:
         self.nationality: Optional[str] = get("known_nationality")
         self.eu_citizen: Optional[bool] = get("known_eu_citizen")
         self.stay_duration: Optional[str] = get("known_stay_duration")
+        self.last_answer: Optional[str] = last_bot_answer(tracker)
         if not self.city:
             self._city_from_conversation(tracker)
 

@@ -20,6 +20,7 @@ from .content import (
     build_tax_answer,
     explain_letter,
 )
+from .general import answered_elsewhere
 from .router import near_scope_referral
 from .state import latest_text, remember_topic, richest_letter_text
 
@@ -114,6 +115,9 @@ class ActionExplainLetterActions(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
+        handled = answered_elsewhere(dispatcher, tracker, on_topic=True)
+        if handled is not None:
+            return handled
         latest = latest_text(tracker)
         if latest and NON_PAYMENT_RE.search(normalise(latest)):
             dispatcher.utter_message(text=NON_PAYMENT_TEXT)

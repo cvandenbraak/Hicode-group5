@@ -415,6 +415,9 @@ responses:
 
 
 actions:
+  - validate_anything_else
+  - validate_tax_followup
+  - validate_want_guide
   - action_after_cancel
   - action_answer_free_text
   - action_answer_tax_question

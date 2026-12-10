@@ -672,7 +672,9 @@ STAY_NO_RE = re.compile(
 )
 
 
-CORRECTION_SPLIT_RE = re.compile(r"\b(?:actually|but|instead|rather|meant|correction|no\s+wait|wait)\b", re.I)
+CORRECTION_SPLIT_RE = re.compile(
+    r"\b(?:actually|but|instead|rather|meant|i\s+mean|correction|no\s+wait|wait|mistake)\b", re.I
+)
 _DURATION_UNIT_RE = re.compile(r"\b(years?|yrs?|months?|mnths?|weeks?|wks?|days?)\b", re.I)
 
 
@@ -753,7 +755,7 @@ def infer_tax_type(message: Optional[str]) -> Optional[str]:
     norm = normalise(message)
     if not norm:
         return None
-    if re.search(r"\b(waste|wste|garbage|trash|afval\w*)\b", norm):
+    if re.search(r"\b(waste|wste|garbage|trash|afval\w*|m(?:u|ue)llsteuer|abfall\w*)\b", norm):
         return "waste_tax"
     if re.search(r"\b(sewage|sewge|sewer\w*|riool\w*)\b", norm):
         return "sewage_tax"
@@ -921,8 +923,10 @@ def extract_dutch_city(text: Optional[str], preps: str = "to|in|into|naar") -> O
     norm = normalise(text)
     if not norm:
         return None
-    for m in re.finditer(rf"\b(?:{preps})\s+([a-z][a-z\s'-]{{1,30}})", norm):
+    for m in re.finditer(rf"\b(?:{preps})\s+(?=([a-z][a-z\s'-]{{1,30}}))", norm):
         words = m.group(1).split()
+        while words and words[0] in {"gemeente", "municipality", "city", "of", "the"}:
+            words = words[1:]
         for win in (3, 2, 1):
             if len(words) < win:
                 continue

@@ -313,6 +313,8 @@ flows:
       - id: validate_tax_type
         action: action_validate_tax_type
         next:
+          - if: slots.handled_elsewhere
+            then: help_after_tax
           - if: slots.answer_valid
             then: answer_tax
           - if: slots.attempts > 2
@@ -425,7 +427,6 @@ flows:
       - id: ask_eu_status
         collect: nationality
         utter: utter_ask_eu_citizen
-        ask_before_filling: true
         description: |
           The user's answer to whether they are a citizen of an EU/EEA country
           or Switzerland, or which country they are from, copied verbatim as
@@ -459,7 +460,6 @@ flows:
       - id: ask_country
         collect: nationality
         utter: utter_ask_nationality
-        ask_before_filling: true
         description: |
           The user's country of citizenship or nationality, copied as written
           (even if misspelled, e.g. "Polan", "Italyy", "Germny", "Morocco",
@@ -682,8 +682,14 @@ flows:
       - set_slots:
           - attempts: 0
           - rephrase_count: 0
+          - handled_elsewhere: false
 
-      - action: action_prefill_housing_issue
+      - id: prefill_housing_issue
+        action: action_prefill_housing_issue
+        next:
+          - if: slots.handled_elsewhere
+            then: END
+          - else: ask_housing_issue
 
       - id: ask_housing_issue
         collect: housing_issue_type

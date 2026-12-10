@@ -42,6 +42,8 @@ from .state import (
     Events,
     Memory,
     accepted,
+    active_flow,
+    bot_spoke_this_turn,
     failed_attempts,
     latest_text,
     rejected,
@@ -190,7 +192,8 @@ class ActionValidateNationality(Action):
         if kind == "invalid" and latest and latest != raw:
             kind, is_eu, country, _ = parse_citizenship_input(latest)
         if kind == "country" and country and is_eu is not None:
-            dispatcher.utter_message(text=country_note(country, is_eu))
+            if not bot_spoke_this_turn(tracker):
+                dispatcher.utter_message(text=country_note(country, is_eu))
             events = accepted(*country_events(country, is_eu))
             stay = extract_duration_from_text(latest)
             return events + ([SlotSet("stay_duration", stay)] if stay else [])
@@ -202,7 +205,8 @@ class ActionValidateNationality(Action):
         # "Italian, staying 2 years": a country inside a longer answer.
         country, is_eu = extract_country_from_text(latest)
         if country and is_eu is not None:
-            dispatcher.utter_message(text=country_note(country, is_eu))
+            if not bot_spoke_this_turn(tracker):
+                dispatcher.utter_message(text=country_note(country, is_eu))
             stay = extract_duration_from_text(latest)
             return accepted(*country_events(country, is_eu), *([SlotSet("stay_duration", stay)] if stay else []))
 
@@ -292,9 +296,18 @@ class ActionRecheckAfterCorrection(Action):
         return "action_recheck_after_correction"
 
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
-        result = recheck_permit(latest_text(tracker), Memory(tracker))
-        if not result:
-            return []
-        text, events = result
-        dispatcher.utter_message(text=text)
-        return events
+        latest = latest_text(tracker)
+        result = recheck_permit(latest, Memory(tracker))
+        if result:
+            text, events = result
+            dispatcher.utter_message(text=text)
+            return events
+        # A corrected nationality while the permit questions are still being asked: confirm it and
+        # keep the EU status in step with it ("sorry, I mean Spain").
+        if active_flow(tracker) == "check_permit_and_registration" and tracker.get_slot("nationality"):
+            canon, is_eu, _ = resolve_country(tracker.get_slot("nationality"))
+            said, _ = stated_country(latest)
+            if canon and is_eu is not None and said == canon:
+                dispatcher.utter_message(text=country_note(canon, is_eu, correction=True))
+                return country_events(canon, is_eu)
+        return []

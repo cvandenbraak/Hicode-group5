@@ -13,7 +13,7 @@ from .knowledge import GLOSSARY, detect_sender, find_terms_in_text, log_unrecogn
 from .classify import PROCEDURAL_TERM_RE, is_clearly_off_topic
 from .content import GOODBYE_TEXT, GREET_TEXT, NO_YES_NO_TEXT, PROCEDURAL_TERM_GUIDES, REPHRASE_TEXT, SETTLENL_SCOPE_TEXT
 from .router import answer_free_text
-from .state import Events, accepted, failed_attempts, latest_text, rejected
+from .state import Events, Memory, accepted, failed_attempts, latest_text, rejected
 
 
 def _explained(explanation: str, term: Optional[str] = None) -> Events:
@@ -61,7 +61,7 @@ class ActionExtractTermContext(Action):
             return [SlotSet("term", terms[0])]
         # No glossary word, but an answerable or off-topic question: let the lookup answer it
         # instead of asking "Which Dutch word would you like me to explain?".
-        if has_strong_off_topic(latest) or answer_free_text(latest):
+        if has_strong_off_topic(latest) or answer_free_text(latest, Memory(tracker)):
             return [SlotSet("term", latest[:120])]
         return []
 
@@ -106,7 +106,7 @@ class ActionLookupTerm(Action):
                              SlotSet("confirm_suggestion", None)]
 
         # Not a glossary term, but a question we can answer ("how do I know a letter is real?").
-        recovered = answer_free_text(message)
+        recovered = answer_free_text(message, Memory(tracker))
         if recovered and recovered not in (GREET_TEXT, GOODBYE_TEXT):
             return events + _explained(recovered)
 

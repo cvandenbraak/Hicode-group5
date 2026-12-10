@@ -843,6 +843,14 @@ FLOW_CANCELLED_TEXT = (
     "registration, DigiD, or housing, just ask!"
 )
 
+DEPOSIT_RULES_TEXT = (
+    "A deposit (**borg** or *waarborgsom*) is normal in the Netherlands, but for rental contracts signed since "
+    "1 July 2023 it may be **at most 2 months' basic rent** (*kale huur*). Three months is more than the legal "
+    "maximum. When you move out, the landlord must return it within **14 days** (or 30 days if they deduct "
+    "for damage). If they refuse, you can get free advice from **Het Juridisch Loket** (0800-8020) or report "
+    "it to your municipality's *Meldpunt Goed Verhuurderschap*."
+)
+
 REFUSE_CREDENTIALS_TEXT = (
     "I can't log in or submit forms on your behalf, and **please never share your DigiD username, password, "
     "SMS codes, or personal banking credentials with anyone—including me**. I can, however, walk you through "

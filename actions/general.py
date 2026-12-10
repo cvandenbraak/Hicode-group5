@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from rasa_sdk import Action, Tracker
 from rasa_sdk.events import SlotSet
@@ -12,6 +12,7 @@ from rasa_sdk.executor import CollectingDispatcher
 from .nlp import is_gibberish, normalise
 from .knowledge import normalize_municipality
 from .classify import (
+    CREDENTIALS_RE,
     GOODBYE_SHORT_RE,
     GREET_RE,
     TOESLAGEN_CUE_RE,
@@ -34,9 +35,29 @@ from .content import (
     build_letter_action_steps,
     registration_steps_text,
 )
-from .fallbacks import rephrase_or_refer
+from .fallbacks import rephrase_or_refer, utter_reply
 from .router import answer_free_text, near_scope_referral
-from .state import Events, latest_text, remember_city, remember_topic, richest_letter_text
+from .state import Events, Memory, latest_text, remember_city, remember_topic, richest_letter_text
+
+
+def answered_elsewhere(dispatcher: CollectingDispatcher, tracker: Tracker, on_topic: bool) -> Optional[Events]:
+    """The LLM picked a one-step flow that doesn't fit the message: answer it properly instead.
+
+    Credential requests always get the refusal. Otherwise, when the message is not about this
+    flow's topic (`on_topic` False), the free-text router answers it if it can.
+    """
+    message = latest_text(tracker)
+    if not message:
+        return None
+    if CREDENTIALS_RE.search(message):
+        dispatcher.utter_message(text=REFUSE_CREDENTIALS_TEXT)
+        return remember_topic("move")
+    if on_topic:
+        return None
+    reply = answer_free_text(message, Memory(tracker))
+    if reply and reply not in (GREET_TEXT, GOODBYE_TEXT, SETTLENL_SCOPE_TEXT):
+        return utter_reply(dispatcher, reply)
+    return None
 
 
 class ActionHandleGreet(Action):
@@ -58,6 +79,9 @@ class ActionHandleGreet(Action):
             return [SlotSet("rephrase_count", 0)]
         if is_gibberish(message):
             return rephrase_or_refer(dispatcher, tracker)
+        handled = answered_elsewhere(dispatcher, tracker, on_topic=False)
+        if handled is not None:
+            return handled
         dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
         return [SlotSet("rephrase_count", 0)]
 
@@ -74,6 +98,9 @@ class ActionHandleCapabilities(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> Events:
+        handled = answered_elsewhere(dispatcher, tracker, on_topic=bool(re.search(r"\b(help|can you|what do you|what can|capabilities|topics|features|start|menu|options)\b", normalise(latest_text(tracker)))))
+        if handled is not None:
+            return handled
         message = latest_text(tracker)
         norm = normalise(message)
         asks_caps = bool(
@@ -137,6 +164,9 @@ class ActionExplainWozNotPayment(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> Events:
+        handled = answered_elsewhere(dispatcher, tracker, on_topic=bool(re.search(r"\b(woz|grondslag|waarde|value|\d{2,3}[.,]\d{3})\b", latest_text(tracker), re.I)))
+        if handled is not None:
+            return handled
         latest = latest_text(tracker)
         if latest and is_scam_report(latest):
             dispatcher.utter_message(text=SCAM_WARNING_TEXT)
@@ -169,6 +199,9 @@ class ActionExplainToeslagen(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> Events:
+        handled = answered_elsewhere(dispatcher, tracker, on_topic=bool(TOESLAGEN_CUE_RE.search(normalise(latest_text(tracker)))))
+        if handled is not None:
+            return handled
         latest = latest_text(tracker)
         if latest and not TOESLAGEN_CUE_RE.search(normalise(latest)):
             other = near_scope_referral(latest)
@@ -192,6 +225,9 @@ class ActionExplainDigidSetup(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> Events:
+        handled = answered_elsewhere(dispatcher, tracker, on_topic=bool(re.search(r"\bdigi\s*d\b", normalise(latest_text(tracker)))))
+        if handled is not None:
+            return handled
         msg = (
             "**DigiD** (Digital Identity) is your personal login for Dutch government websites—such as "
             "your municipality, Belastingdienst (taxes), Dienst Toeslagen, MijnOverheid, and healthcare portals.\n\n"
@@ -214,6 +250,9 @@ class ActionGiveHousingSearchTips(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> Events:
+        handled = answered_elsewhere(dispatcher, tracker, on_topic=True)
+        if handled is not None:
+            return handled
         latest = latest_text(tracker)
         city_display, _, city_valid = normalize_municipality(latest)
         city_label = f" in **{city_display}**" if city_valid and city_display else " in the Netherlands"
