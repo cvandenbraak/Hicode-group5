@@ -536,8 +536,13 @@ flows:
       - set_slots:
           - attempts: 0
           - rephrase_count: 0
+          - handled_elsewhere: false
 
       - action: action_extract_move_context
+        next:
+          - if: slots.handled_elsewhere
+            then: END
+          - else: ask_origin_city
 
       - id: ask_origin_city
         collect: origin_city

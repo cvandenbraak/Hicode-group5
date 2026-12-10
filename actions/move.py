@@ -25,10 +25,11 @@ from .nlp import (
 from .knowledge import ORIGIN_ABROAD_PHRASES, extract_dutch_city, normalize_municipality, resolve_country
 from .classify import MOVE_REASON_RE, is_clearly_off_topic
 from .content import SETTLENL_SCOPE_TEXT, digid_move_text
-from .state import Events, accepted, failed_attempts, latest_text, rejected, remember_city, remember_topic
+from .dialogue import move_city_correction
+from .state import Memory, Events, accepted, failed_attempts, latest_text, rejected, remember_city, remember_topic
 
 _FROM_RE = re.compile(r"\bfrom\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:to|and|for|in|into|who|but|because|as)\b|$)")
-_TO_RE = re.compile(r"\bto\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:for|from|and|in|because|soon)\b|$)")
+_TO_RE = re.compile(r"\bto\s+([a-z][a-z\s-]{1,30}?)(?:\s+(?:for|from|and|in|because|soon|instead|rather|not|but)\b|$)")
 
 
 def _origin(candidate: str) -> Optional[str]:
@@ -83,6 +84,14 @@ class ActionExtractMoveContext(Action):
         events: Events = [SlotSet("moving_from_abroad", False)]
         if not norm:
             return events
+
+        # "actually I'm moving to Ede instead of Nijmegen" right after a move answer: the LLM
+        # restarts this flow; answer for the corrected city instead of asking everything again.
+        moved = move_city_correction(latest, Memory(tracker), tracker)
+        if moved:
+            text, city_events = moved
+            dispatcher.utter_message(text=text)
+            return [SlotSet("handled_elsewhere", True), *city_events]
 
         # The LLM sometimes copies the destination into origin_city ("I'm moving to Nijmegen").
         slot_origin, slot_dest = tracker.get_slot("origin_city"), tracker.get_slot("destination_city")

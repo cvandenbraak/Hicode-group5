@@ -52,6 +52,9 @@ def moved_city(latest: str, memory: Memory) -> Optional[str]:
     """"actually I'm moving to Ede instead of Nijmegen" after a move answer: the new city."""
     if memory.topic != "move" or not latest:
         return None
+    # Only a correction ("actually", "instead", "not X"), not a new move question.
+    if not re.search(r"\b(?:actually|instead|rather|not|meant|i\s+mean|wait|sorry|correction|change)\b", latest, re.I):
+        return None
     named = extract_dutch_city(latest, preps="to|naar|into")
     if not named:
         return None
