@@ -7,7 +7,7 @@ conversation's `last_topic` (registration, move or housing) and then links to of
 from __future__ import annotations
 
 import re
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from rasa_sdk import Action, Tracker
 from rasa_sdk.events import SlotSet
@@ -22,6 +22,7 @@ from .content import (
     NO_YES_NO_TEXT,
     SETTLENL_SCOPE_TEXT,
     build_housing_desk_text,
+    digid_move_text,
     housing_guide_text,
     move_guide_text,
     registration_steps_text,
@@ -45,6 +46,31 @@ from .state import (
 )
 
 _NO_START_RE = re.compile(r"^(?:no|nope|nah|not)\b")
+
+
+def moved_city(latest: str, memory: Memory) -> Optional[str]:
+    """"actually I'm moving to Ede instead of Nijmegen" after a move answer: the new city."""
+    if memory.topic != "move" or not latest:
+        return None
+    named = extract_dutch_city(latest, preps="to|naar|into")
+    if not named:
+        return None
+    display, info, valid = normalize_municipality(named)
+    if valid and display and info and normalise(display) != normalise(memory.city):
+        return display
+    return None
+
+
+def move_city_correction(latest: str, memory: Memory, tracker: Tracker):
+    """The move answer for a corrected destination, as (text, events), or None."""
+    new_city = moved_city(latest, memory)
+    if not new_city:
+        return None
+    display, info, _ = normalize_municipality(new_city)
+    from_abroad = bool(tracker.get_slot("moving_from_abroad"))
+    text = f"Got it, you're moving to {display}. " + digid_move_text(
+        display, info, None, None, from_abroad, "more_than_4_months")
+    return text, remember_city(display, info)
 
 
 class ActionValidateBooleanReply(Action):
@@ -80,6 +106,13 @@ class ActionValidateBooleanReply(Action):
             if valid and display and info:
                 dispatcher.utter_message(text=build_housing_desk_text(display, info, "your housing issue"))
                 return [SlotSet("answer_valid", False), SlotSet(asking, None), *remember_city(display, info)]
+
+        # "actually I'm moving to Ede instead" after a move answer: answer for the new city.
+        moved = move_city_correction(latest, memory, tracker) if on_guide else None
+        if moved:
+            text, events = moved
+            dispatcher.utter_message(text=text)
+            return [SlotSet("answer_valid", False), SlotSet(asking, None), *events]
 
         is_city = bool(latest and normalize_municipality(latest)[2])
         new_answer = None if is_city else new_question_answer(latest, memory)
@@ -138,7 +171,8 @@ class _YesNoHook:
             recheck_permit(latest, memory)
             or new_question_answer(latest, memory)
             or (on_guide and (GUIDE_INTENT_RE.search(norm) or normalize_municipality(latest)[2]
-                              or (memory.topic == "housing" and housing_city_in(latest))))
+                              or (memory.topic == "housing" and housing_city_in(latest))
+                              or moved_city(latest, memory)))
         )
         return [SlotSet(self.slot, False)] if meaningful else []
 

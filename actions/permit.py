@@ -310,4 +310,12 @@ class ActionRecheckAfterCorrection(Action):
             if canon and is_eu is not None and said == canon:
                 dispatcher.utter_message(text=country_note(canon, is_eu, correction=True))
                 return country_events(canon, is_eu)
+        # "wait no, not Rotterdam, I'm moving to Delft" while the move questions are asked.
+        if active_flow(tracker) == "check_digid_move":
+            for slot, phrase in (("destination_city", "you're moving to"), ("origin_city", "you're moving from")):
+                value = tracker.get_slot(slot)
+                display = normalize_municipality(value)[0] if value else None
+                if display and normalise(display) in normalise(latest):
+                    dispatcher.utter_message(text=f"Got it, {phrase} {display}.")
+                    break
         return []

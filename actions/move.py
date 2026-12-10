@@ -101,6 +101,11 @@ class ActionExtractMoveContext(Action):
 
         if not slot_dest:
             events.extend(_destination_events(latest))
+
+        # The LLM sometimes invents a reason ("work") the user never gave: ask for it instead.
+        reason = tracker.get_slot("move_reason")
+        if reason and not MOVE_REASON_RE.search(norm) and normalise(reason) not in norm:
+            events.append(SlotSet("move_reason", None))
         return events
 
 
@@ -173,7 +178,7 @@ _REASON_LABELS = [
     (r"\b(work|job|employ\w*|career)\b", "work"),
     (r"\b(internship)\b", "an internship"),
     (r"\b(research)\b", "research"),
-    (r"\b(study|studying|student|university|uni|college|master\w*|bachelor\w*|phd)\b", "study"),
+    (r"\b(study|studies|studying|student|university|uni|college|master\w*|bachelor\w*|phd|erasmus|exchange)\b", "study"),
     (r"\b(family|partner|spouse|marriage|love)\b", "family"),
 ]
 
@@ -193,7 +198,8 @@ class ActionValidateMoveReason(Action):
         tokens = norm.split()
         off_topic_words = bool(set(tokens) & OFF_TOPIC_KEYWORDS)
         if MOVE_REASON_RE.search(norm) and not off_topic_words:
-            reason = raw
+            # "for work" -> "work", so the answer doesn't say "for for work".
+            reason = re.sub(r"^\s*(?:it\s+is\s+|it's\s+|mainly\s+|just\s+)?for\s+", "", raw, flags=re.I).strip() or raw
             if len(tokens) > 4:
                 reason = next((label for rx, label in _REASON_LABELS if re.search(rx, norm)), "personal reasons")
             return accepted(SlotSet("move_reason", reason))

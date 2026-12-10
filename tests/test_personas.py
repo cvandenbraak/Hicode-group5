@@ -406,7 +406,7 @@ class TestRealisticPersonas(unittest.TestCase):
 
         # A move from a Dutch city: already living here, so no length-of-stay question.
         t6 = sim.send_user_turn(
-            "Do I need DigiD to report a move to Delft?",
+            "Do I need DigiD to report a move to Delft for work?",
             start_flow="check_digid_move",
             set_slots={"destination_city": "Delft", "origin_city": "Rotterdam", "move_reason": "work"},
         )

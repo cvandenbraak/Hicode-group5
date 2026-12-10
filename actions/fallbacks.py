@@ -35,7 +35,8 @@ from .content import (
     rephrase_referral_text,
 )
 from .permit import CHANGE_COUNTRY_RE, CHANGE_COUNTRY_TEXT, country_events, recheck_permit, stated_country
-from .router import Reply, answer_free_text, bare_country_reply, why_answer
+from .dialogue import move_city_correction
+from .router import Reply, answer_free_text, bare_country_reply, is_polite_no, why_answer
 from .state import (
     Events,
     Memory,
@@ -118,6 +119,9 @@ def _keep(*events: Dict[str, Any]) -> Events:
     return [SlotSet("cancel_mode", "keep"), *events]
 
 
+POLITE_NO_TEXT = "No problem! Is there anything else I can help you with?"
+
+
 def _cancel(followup: str = None) -> Events:
     return [SlotSet("cancel_mode", "cancel"), SlotSet("cancel_followup_text", followup)]
 
@@ -143,6 +147,10 @@ class ActionCheckCancel(Action):
         if is_gibberish(message):
             dispatcher.utter_message(text=REPHRASE_TEXT)
             return _keep()
+
+        # "no thanks" to an offer: a polite no, not "thanks" and not a topic switch.
+        if is_polite_no(norm):
+            return _cancel(POLITE_NO_TEXT)
 
         # "never mind, what is DUO?": cancel, but answer the new question instead of only "stopped".
         switch = TOPIC_SWITCH_PREFIX_RE.match(message)
@@ -174,7 +182,8 @@ class ActionCheckCancel(Action):
             if CHANGE_COUNTRY_RE.search(norm):
                 dispatcher.utter_message(text=CHANGE_COUNTRY_TEXT)
                 return _keep()
-        recheck = recheck_permit(message, memory)
+        recheck = recheck_permit(message, memory) or (
+            move_city_correction(message, memory, tracker) if flow == "offer_guide" else None)
         if recheck:
             text, events = recheck
             dispatcher.utter_message(text=text)

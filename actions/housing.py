@@ -12,7 +12,9 @@ from .nlp import OFF_TOPIC_KEYWORDS, is_gibberish, normalise
 from .knowledge import CORRECTION_SPLIT_RE, match_single_municipality, city_mentioned_in, extract_dutch_city, normalize_municipality
 from .classify import DEPOSIT_QUESTION_RE, HOUSING_CUE_RE, HOUSING_PROBLEM_RE, is_clearly_off_topic, mentions_violence
 from .content import DEPOSIT_RULES_TEXT, SETTLENL_SCOPE_TEXT, VIOLENCE_SAFETY_TEXT, build_housing_desk_text, housing_issue_label
+from .router import answer_free_text
 from .state import (
+    Memory,
     Events,
     accepted,
     failed_attempts,
@@ -61,6 +63,14 @@ class ActionPrefillHousingIssue(Action):
         if DEPOSIT_QUESTION_RE.search(normalise(latest)):
             dispatcher.utter_message(text=DEPOSIT_RULES_TEXT)
             return events + [SlotSet("handled_elsewhere", True)] + remember_topic("housing")
+        # The LLM picks this flow for "how do I report the move?" or "where do I ask for that
+        # in that city?" (remission). No housing problem in the message: answer what was asked.
+        norm = normalise(latest)
+        if not HOUSING_PROBLEM_RE.search(norm) and not HOUSING_CUE_RE.search(norm):
+            reply = answer_free_text(latest, Memory(tracker))
+            if reply and getattr(reply, "topic", None) not in (None, "housing"):
+                dispatcher.utter_message(text=reply)
+                return events + [SlotSet("handled_elsewhere", True)] + remember_topic(reply.topic)
         if not tracker.get_slot("housing_municipality"):
             # The city in this message, or one named in the last few messages ("a room in Groningen").
             for text in reversed(user_messages(tracker)[-3:]):

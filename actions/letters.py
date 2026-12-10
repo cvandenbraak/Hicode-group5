@@ -21,7 +21,7 @@ from .content import (
     explain_letter,
 )
 from .general import answered_elsewhere
-from .router import near_scope_referral
+from .router import near_scope_referral, screenshot_reply, what_is_this
 from .state import latest_text, remember_topic, richest_letter_text
 
 
@@ -119,6 +119,12 @@ class ActionExplainLetterActions(Action):
         if handled is not None:
             return handled
         latest = latest_text(tracker)
+        # "bad photo sorry, what is it" + screenshot: say what the letter is, not just the steps.
+        if latest and what_is_this(latest):
+            explained = screenshot_reply(latest)
+            if explained:
+                dispatcher.utter_message(text=explained)
+                return remember_topic("letter")
         if latest and NON_PAYMENT_RE.search(normalise(latest)):
             dispatcher.utter_message(text=NON_PAYMENT_TEXT)
             return remember_topic("remission")

@@ -311,7 +311,7 @@ MOVE_REPORT_RE = re.compile(
 
 
 MOVE_REASON_RE = re.compile(
-    r"\b(work|job|employ\w*|career|study|studying|student|university|uni|college|school|"
+    r"\b(work|job|employ\w*|career|study|studies|studying|student|university|uni|college|school|"
     r"erasmus|exchange|master\w*|bachelor\w*|phd|research|internship|family|partner|spouse|"
     r"marriage|love|personal|housing|home|house|apartment|room|rent|cheaper|closer|commute|"
     r"retire\w*|relocat\w*)\b",

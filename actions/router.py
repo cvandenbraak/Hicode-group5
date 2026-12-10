@@ -193,6 +193,12 @@ def housing_problem_reply(text: Optional[str], memory: Optional[Memory] = None) 
 _WHAT_IS_THIS_RE = re.compile(r"\bwhat\s+(?:is|s|does)\s+(?:this|it|that)\b|\bwhat\s+is\s+this\s+(?:one|letter)\b")
 
 
+def what_is_this(message: Optional[str]) -> bool:
+    """The typed part of a screenshot message asks what the letter is."""
+    parts = SCREENSHOT_MARKER_RE.split(message or "", maxsplit=1)
+    return len(parts) == 2 and bool(parts[1].strip()) and bool(_WHAT_IS_THIS_RE.search(normalise(parts[0])))
+
+
 def screenshot_reply(message: Optional[str]) -> Optional[str]:
     """A newly uploaded screenshot always gets the letter treatment, whatever flow is active."""
     parts = SCREENSHOT_MARKER_RE.split(message or "", maxsplit=1)
@@ -295,6 +301,11 @@ def followup_reply(message: str, memory: Optional[Memory]) -> Optional[Reply]:
     )
 
 
+def is_polite_no(norm: str) -> bool:
+    """"no thanks", "nope, thank you": a polite no, not gratitude."""
+    return bool(re.match(r"^(?:no|nope|nah)\b", norm) and len(norm.split()) <= 4 and GRATITUDE_RE.search(norm))
+
+
 def answer_free_text(
     message: str, memory: Optional[Memory] = None, asking: Optional[str] = None
 ) -> Optional[Reply]:
@@ -329,7 +340,7 @@ def answer_free_text(
     if CONFUSED_RE.search(norm) and memory and memory.last_answer:
         return Reply("No problem, here it is again:\n\n" + memory.last_answer)
     # "no thanks" is a polite no, not gratitude.
-    if re.match(r"^(?:no|nope|nah)\b", norm) and len(tokens) <= 4 and GRATITUDE_RE.search(norm):
+    if is_polite_no(norm):
         return Reply("No problem!")
 
     # Common newcomer questions outside SettleNL's scope get a short referral.
