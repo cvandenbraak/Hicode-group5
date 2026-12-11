@@ -18,6 +18,39 @@ SETTLENL_SCOPE_TEXT = (
     "• Where to report landlord or employer-housing issues"
 )
 
+STARTER_BUTTONS: List[Dict[str, str]] = [
+    {"title": "Explain 'aanslag gemeentelijke belastingen'", "payload": "What does 'aanslag gemeentelijke belastingen' mean?"},
+    {"title": "Is waste tax the same?", "payload": "Is waste tax the same for everyone?"},
+    {"title": "Permit & registration", "payload": "Moving to the NL, do I need a permit?"},
+    {"title": "Reporting a move / DigiD", "payload": "I'm moving to Nijmegen. Do I need DigiD to report it?"},
+    {"title": "Housing issue", "payload": "Where can I report an employer housing or landlord issue?"},
+]
+
+LETTER_FOLLOWUP_BUTTONS: List[Dict[str, str]] = [
+    {"title": "What actions must I take?", "payload": "What actions do I need to take for this letter?"},
+    {"title": "Can I get tax remission?", "payload": "Can I get tax remission if my income is low?"},
+    {"title": "Explain a term from this letter", "payload": "There's a Dutch word in this letter I don't understand"},
+    {"title": "Ask about another topic", "payload": "What can you do?"},
+]
+
+DIGID_SETUP_BUTTONS: List[Dict[str, str]] = [
+    {"title": "Check if I need DigiD for my move", "payload": "Do I need DigiD to report a move?"},
+    {"title": "How do I register in the BRP?", "payload": "Moving to the NL, do I need to register?"},
+    {"title": "Ask about another topic", "payload": "What can you do?"},
+]
+
+TOESLAGEN_BUTTONS: List[Dict[str, str]] = [
+    {"title": "Can I get tax remission (kwijtschelding)?", "payload": "Can I get tax remission if my income is low?"},
+    {"title": "Which local taxes do tenants pay?", "payload": "Which local taxes do tenants have to pay in the Netherlands?"},
+    {"title": "Ask about another topic", "payload": "What can you do?"},
+]
+
+WOZ_BUTTONS: List[Dict[str, str]] = [
+    {"title": "Who pays property tax (OZB)?", "payload": "Who pays property tax OZB if I rent?"},
+    {"title": "Share / paste my letter", "payload": "Can I share the text of my letter?"},
+    {"title": "What actions must I take?", "payload": "What actions do I need to take for this letter?"},
+]
+
 
 NATIONAL_LETTER_STEPS: Dict[str, List[str]] = {
     "belastingdienst": [

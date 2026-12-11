@@ -8,27 +8,7 @@
     },
     {
       "sender": "bot",
-      "text": "Are you a citizen of an EU/EEA country or Switzerland?"
-    },
-    {
-      "sender": "user",
-      "text": "No"
-    },
-    {
-      "sender": "bot",
-      "text": "Could you tell me which country you are from?"
-    },
-    {
-      "sender": "user",
-      "text": "Taiwan"
-    },
-    {
-      "sender": "bot",
-      "text": "Are you planning to stay in the Netherlands for longer than 4 months, or 4 months or less?"
-    },
-    {
-      "sender": "user",
-      "text": "3 months"
+      "text": "Got it—Taiwan is a non-EU/EEA country."
     },
     {
       "sender": "bot",
@@ -64,7 +44,7 @@
     },
     {
       "sender": "bot",
-      "text": "Here is what I found in your letter:\n• 'Waterschapsbelasting' is the regional water authority tax (separate from your municipality). It pays for flood protection (dykes), clean surface water, and purifying wastewater (zuiveringsheffing). Both tenants and homeowners usually pay part of it.\n• An 'aanslag' (or 'aanslagbiljet') is an official tax bill or assessment. It tells you which tax you have to pay, how much, and before which deadline.\n• The 'vervaldatum' (or 'uiterste betaaldatum') is the final deadline by which your payment must reach the sender.\n• 'Automatische incasso' means direct debit: you give an organisation permission (machtiging) to collect payments from your bank account automatically, often in monthly instalments.\n• 'Kwijtschelding' means tax remission or waiver: if you have a low income and little savings, you can apply to have local taxes (like waste and sewage tax) partially or fully cancelled.\n• Amount(s) mentioned: € 148,20.\n• Date(s) mentioned: 28-02-2026. One of these is usually the letter date and another the payment or response deadline.\nPlease note: I can explain recognised official terms, but I cannot verify whether specific amounts or personal details are correct."
+      "text": "Here is what I found in your letter:\n• **Likely sender:** waterschap\n• 'Waterschapsbelasting' is the regional water authority tax (separate from your municipality). It pays for flood protection (dykes), clean surface water, and purifying wastewater (zuiveringsheffing). Both tenants and homeowners usually pay part of it.\n• An 'aanslag' (or 'aanslagbiljet') is an official tax bill or assessment. It tells you which tax you have to pay, how much, and before which deadline.\n• The 'vervaldatum' (or 'uiterste betaaldatum') is the final deadline by which your payment must reach the sender.\n• 'Automatische incasso' means direct debit: you give an organisation permission (machtiging) to collect payments from your bank account automatically, often in monthly instalments.\n• 'Kwijtschelding' means tax remission or waiver: if you have a low income and little savings, you can apply to have local taxes (like waste and sewage tax) partially or fully cancelled.\n• **Amount(s) mentioned:** € 148,20.\n• **Date(s) mentioned:** 28-02-2026. One of these is usually the letter date and another the payment or response deadline.\n\n**Suggested next steps:**\n1. Check your name, address, and household size on the bill.\n2. Pay before the **vervaldatum** using the IBAN and payment reference (*betalingskenmerk*) on the letter—or set up monthly direct debit (*automatische incasso*).\n3. If your income and savings are low, check if you qualify for **kwijtschelding** (tax remission), or file **bezwaar** within 6 weeks if something looks incorrect.\n\nPlease note: I can explain recognised official terms, but I cannot verify whether specific amounts or personal details are correct. Ask if you'd like a detailed step-by-step action checklist!"
     },
     {
       "sender": "bot",
@@ -100,7 +80,7 @@
     },
     {
       "sender": "bot",
-      "text": "Which local tax would you like to ask about (for example waste tax, sewage tax, property tax / OZB, water board tax, or tax remission)?"
+      "text": "Sewage tax (rioolheffing) is a local municipal fee that pays for maintaining and upgrading the sewer system for rainwater and household wastewater. Since you are in Utrecht, you can check exact local rates on your municipality's website.\nWould you like more details about this tax, ask about another tax, or share your letter?"
     },
     {
       "sender": "user",

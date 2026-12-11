@@ -1,0 +1,19 @@
+Flow Name,Coverage,Num Steps,Missing Steps,Line Numbers for Missing Steps
+data/flows.yml::greet user,0.0,1,1,[19-20]
+data/flows.yml::explain capabilities,100.0,1,0,[]
+data/flows.yml::explain digid setup,100.0,1,0,[]
+data/flows.yml::explain woz not payment,100.0,1,0,[]
+data/flows.yml::check allowances toeslagen,100.0,1,0,[]
+data/flows.yml::explain letter actions,50.0,2,1,[109-110]
+data/flows.yml::offer more help,75.0,4,1,[871-874]
+data/flows.yml::find housing tips,50.0,2,1,[127-128]
+data/flows.yml::ask term meaning,100.0,7,0,[]
+data/flows.yml::share letter content,75.0,4,1,[255-256]
+data/flows.yml::ask tax info,60.0,10,4,"[378-381, 374-377, 371-373, 382-384]"
+data/flows.yml::check permit and registration,72.72727272727273,11,3,"[515-518, 424-426, 512-514]"
+data/flows.yml::check digid move,71.42857142857143,14,4,"[631-633, 638-640, 634-637, 641-644]"
+data/flows.yml::offer guide,55.55555555555556,9,4,"[824-827, 828-830, 831-834, 807-815]"
+data/flows.yml::refuse credentials action,50.0,2,1,[668-669]
+data/flows.yml::report housing issue,55.55555555555556,9,4,"[745-747, 741-744, 738-740, 748-751]"
+data/flows.yml::end conversation,100.0,1,0,[]
+Total,68.75%,80,25,

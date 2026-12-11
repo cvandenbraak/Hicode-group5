@@ -32,7 +32,7 @@
     },
     {
       "sender": "bot",
-      "text": "Here is how to report your move: 1. **If you already have DigiD**: log in on your new municipality's website (https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/) up to 4 weeks before or within 5 days after moving, enter your new address, and upload your rental contract or main resident's permission. 2. **If you don't have DigiD yet**: book an in-person appointment at your municipality's city hall via https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/ (or call 14 024) and bring your ID and proof of address. 3. Once processed, the municipality updates the BRP automatically—you don't need to deregister at your old Dutch municipality."
+      "text": "Here is how to report your move:\n1. **If you already have DigiD**: log in on your new municipality's website (https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/) up to 4 weeks before or within 5 days after moving, enter your new address, and upload your rental contract or main resident's permission.\n2. **If you don't have DigiD yet**: book an in-person appointment at your municipality's city hall via https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/ (or call 14 024) and bring your ID and proof of address.\n3. Once processed, the municipality updates the BRP automatically—you don't need to deregister at your old Dutch municipality."
     },
     {
       "sender": "bot",

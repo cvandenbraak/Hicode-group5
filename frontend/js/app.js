@@ -19,30 +19,79 @@ function toggleSpeechRecognition() {
 
 speakTextQueue = [];
 
+let activeSpeakButton = null;
+
+/**
+ * Clean markdown & raw URLs so TTS sounds natural.
+ * @param {string} text
+ * @returns {string}
+ */
+function cleanTextForSpeech(text) {
+    return String(text || '')
+        .replace(/<[^>]*>?/gm, '')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/\*(.*?)\*/g, '$1')
+        .replace(/https?:\/\/(?:www\.)?([^/\s]+)\S*/gi, '$1')
+        .replace(/[•▪◦]/g, '. ')
+        .replace(/\n+/g, '. ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function resetSpeakButtonState() {
+    if (activeSpeakButton) {
+        activeSpeakButton.classList.remove('is-speaking');
+        activeSpeakButton.setAttribute('aria-label', 'Read message aloud');
+        activeSpeakButton.title = 'Read aloud';
+        activeSpeakButton.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
+        activeSpeakButton = null;
+    }
+}
+
 /**
  * Speak text using text-to-speech
  * @param {string} text - Text to be spoken
+ * @param {{ force?: boolean, button?: HTMLElement|null }} [options]
  */
-function speakText(text) {
-    if (isSpeaking) {
-        speakTextQueue.push(text);
-        return;
+function speakText(text, options = {}) {
+    const force = Boolean(options && options.force);
+    const button = (options && options.button) || null;
+
+    if (!synth) return;
+
+    if (force) {
+        const wasSameButton = button && activeSpeakButton === button && isSpeaking;
+        speakTextQueue = [];
+        synth.cancel();
+        isSpeaking = false;
+        resetSpeakButtonState();
+        if (wasSameButton) return;
+    } else {
+        // Get checkbox state directly from DOM
+        const autoReadCheckbox = document.getElementById('autoReadResponses');
+        if (!autoReadCheckbox || !autoReadCheckbox.checked) return;
+
+        if (isSpeaking) {
+            speakTextQueue.push(text);
+            return;
+        }
+        synth.cancel();
     }
 
-    // Cancel any ongoing speech
-    synth.cancel();
-    
-    // Get checkbox state directly from DOM
-    const autoReadCheckbox = document.getElementById('autoReadResponses');
-    
-    // Only continue if auto-read is enabled
-    if (!autoReadCheckbox || !autoReadCheckbox.checked) return;
+    const cleanText = cleanTextForSpeech(text);
+    if (!cleanText) return;
 
     isSpeaking = true;
-    
-    // Clean text of HTML tags
-    const cleanText = text.replace(/<[^>]*>?/gm, '');
-    
+    if (button) {
+        activeSpeakButton = button;
+        button.classList.add('is-speaking');
+        button.setAttribute('aria-label', 'Stop reading aloud');
+        button.title = 'Stop reading';
+        button.innerHTML = '<i class="fa-solid fa-stop"></i>';
+    }
+
     // Create a new utterance
     const utterance = new SpeechSynthesisUtterance(cleanText);
     
@@ -70,6 +119,7 @@ function speakText(text) {
     
     utterance.onend = () => {
         isSpeaking = false;
+        resetSpeakButtonState();
 
         if (speakTextQueue.length > 0) {
             const nextText = speakTextQueue.shift();
@@ -80,6 +130,7 @@ function speakText(text) {
     utterance.onerror = (event) => {
         console.error('Speech synthesis error', event);
         isSpeaking = false;
+        resetSpeakButtonState();
     };
     
     // Speak the text
@@ -118,9 +169,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const voiceControls = document.querySelector('.voice-controls');
     const clearButton = document.querySelector('.btn-clear');
     const exportButton = document.querySelector('.btn-export');
+    const exportTxtButton = document.querySelector('.btn-export-txt');
     const connectionBadge = document.getElementById('connectionBadge');
     const multimodalBadge = document.getElementById('multimodalBadge');
-    const suggestionChips = document.querySelectorAll('.suggestion-chip');
+    const chatSuggestions = document.getElementById('chatSuggestions');
+    const suggestionsLabel = document.getElementById('suggestionsLabel');
+
+    const DEFAULT_STARTER_SUGGESTIONS = [
+        { title: "Explain 'aanslag gemeentelijke belastingen'", payload: "What does 'aanslag gemeentelijke belastingen' mean?" },
+        { title: 'Is waste tax the same?', payload: 'Is waste tax the same for everyone?' },
+        { title: 'Permit & registration', payload: 'Moving to the NL, do I need a permit?' },
+        { title: 'Reporting a move / DigiD', payload: "I'm moving to Nijmegen. Do I need DigiD to report it?" },
+        { title: 'Housing issue', payload: 'Where can I report an employer housing or landlord issue?' }
+    ];
 
     // State
     let isTyping = false;
@@ -160,6 +221,9 @@ document.addEventListener('DOMContentLoaded', () => {
     clearButton.addEventListener('click', clearChat);
     if (exportButton) {
         exportButton.addEventListener('click', exportTranscript);
+    }
+    if (exportTxtButton) {
+        exportTxtButton.addEventListener('click', exportReadableNotes);
     }
 
     // Screenshot upload, clipboard paste, drag-and-drop & lightbox
@@ -311,13 +375,94 @@ document.addEventListener('DOMContentLoaded', () => {
         if (attachmentName) attachmentName.textContent = '';
         if (attachButton) attachButton.classList.remove('has-attachment');
     }
-    suggestionChips.forEach(chip => {
-        chip.addEventListener('click', () => {
-            const prompt = chip.getAttribute('data-prompt') || chip.textContent.trim();
-            chatInput.value = prompt;
-            sendMessage();
+    function isStarterSet(buttons) {
+        if (!Array.isArray(buttons) || buttons.length !== DEFAULT_STARTER_SUGGESTIONS.length) {
+            return false;
+        }
+        return buttons.every((btn, i) => btn.payload === DEFAULT_STARTER_SUGGESTIONS[i].payload);
+    }
+
+    function setSuggestionsDisabled(disabled) {
+        if (!chatSuggestions) return;
+        chatSuggestions.querySelectorAll('.suggestion-chip').forEach((chip) => {
+            chip.disabled = disabled;
         });
-    });
+    }
+
+    function renderSuggestions(buttons, { contextual = false, showUploadAction = false } = {}) {
+        if (!chatSuggestions) return;
+        const list = Array.isArray(buttons) && buttons.length > 0 ? buttons : DEFAULT_STARTER_SUGGESTIONS;
+        const isContextual = Boolean(contextual && !isStarterSet(list));
+
+        if (suggestionsLabel) {
+            suggestionsLabel.textContent = isContextual ? 'Suggested replies:' : 'Try asking:';
+        }
+
+        chatSuggestions.innerHTML = '';
+
+        list.forEach((btn) => {
+            const title = String(btn.title || btn.payload || '').trim();
+            const payload = String(btn.payload || btn.title || '').trim();
+            if (!title || !payload) return;
+
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.classList.add('suggestion-chip');
+            if (isContextual) {
+                chip.classList.add('suggestion-chip--contextual');
+            }
+            if (title.toLowerCase() === 'cancel') {
+                chip.classList.add('suggestion-chip--cancel');
+            }
+            chip.textContent = title;
+            chip.disabled = isTyping;
+            chip.addEventListener('click', () => {
+                if (isTyping) return;
+                chatInput.value = payload;
+                sendMessage();
+            });
+            chatSuggestions.appendChild(chip);
+        });
+
+        if (showUploadAction && imageFileInput) {
+            const uploadChip = document.createElement('button');
+            uploadChip.type = 'button';
+            uploadChip.classList.add('suggestion-chip', 'suggestion-chip--action');
+            uploadChip.innerHTML = '<i class="fa-solid fa-image"></i> Upload screenshot';
+            uploadChip.disabled = isTyping;
+            uploadChip.addEventListener('click', () => {
+                if (isTyping) return;
+                imageFileInput.click();
+            });
+            chatSuggestions.appendChild(uploadChip);
+        }
+    }
+
+    function extractSuggestionsFromResponse(response) {
+        if (response && Array.isArray(response.suggestions) && response.suggestions.length > 0) {
+            return response.suggestions;
+        }
+        const messages = Array.isArray(response) ? response : (response && response.messages) || [];
+        for (let i = messages.length - 1; i >= 0; i--) {
+            if (Array.isArray(messages[i].buttons) && messages[i].buttons.length > 0) {
+                return messages[i].buttons;
+            }
+        }
+        return [];
+    }
+
+    function shouldOfferUploadChip(messages) {
+        const list = Array.isArray(messages) ? messages : [];
+        if (list.length === 0) return false;
+        const lastText = String(list[list.length - 1].text || '').toLowerCase();
+        return (
+            lastText.includes('paste the text') ||
+            lastText.includes('share a letter') ||
+            lastText.includes('share your letter') ||
+            lastText.includes('paste part of the letter') ||
+            lastText.includes('letter or screenshot')
+        );
+    }
 
     // Initialize the voices as soon as possible
     function initVoices() {
@@ -384,12 +529,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Add event listener for the mic button
         micButton.addEventListener('click', toggleSpeechRecognition);
-        
-        // Show voice controls since speech is supported
-        if (voiceIndicator) {
-            voiceIndicator.style.display = 'flex';
-            console.log('Voice controls should be visible');
-        }
     } else {
         // Hide mic button if speech recognition is not supported
         if (micButton) micButton.style.display = 'none';
@@ -409,6 +548,8 @@ document.addEventListener('DOMContentLoaded', () => {
             // Load previous conversations for context
             const conversations = await loadRecentConversations();
             if (conversations && conversations.length > 0) {
+                let lastButtons = null;
+                let lastBotText = '';
                 conversations.forEach((conversation) => {
                     addMessageToChat(
                         conversation.sender,
@@ -420,7 +561,21 @@ document.addEventListener('DOMContentLoaded', () => {
                             multimodal: conversation.multimodal
                         }
                     );
+                    if (conversation.sender === 'bot') {
+                        lastBotText = conversation.message || '';
+                        if (Array.isArray(conversation.buttons) && conversation.buttons.length > 0) {
+                            lastButtons = conversation.buttons;
+                        }
+                    }
                 });
+                if (lastButtons) {
+                    renderSuggestions(lastButtons, {
+                        contextual: true,
+                        showUploadAction: shouldOfferUploadChip([{ text: lastBotText }])
+                    });
+                } else {
+                    renderSuggestions(DEFAULT_STARTER_SUGGESTIONS, { contextual: false });
+                }
             } else {
                 showWelcomeMessage();
             }
@@ -443,6 +598,7 @@ document.addEventListener('DOMContentLoaded', () => {
             new Date(),
             false
         );
+        renderSuggestions(DEFAULT_STARTER_SUGGESTIONS, { contextual: false });
     }
 
     async function updateConnectionBadge() {
@@ -489,6 +645,37 @@ document.addEventListener('DOMContentLoaded', () => {
             URL.revokeObjectURL(url);
         } catch (error) {
             console.error('Error exporting transcript:', error);
+        }
+    }
+
+    async function exportReadableNotes() {
+        try {
+            const conversations = (await loadRecentConversations()) || [];
+            const lines = [
+                'SettleNL — Conversation Notes',
+                `Exported: ${new Date().toLocaleString()}`,
+                'Note: SettleNL provides general guidance, not legal advice.',
+                '------------------------------------------------------------',
+                ''
+            ];
+            conversations.forEach((c) => {
+                const who = c.sender === 'user' ? 'You' : 'SettleNL';
+                const when = c.timestamp ? formatTimestamp(c.timestamp) : '';
+                lines.push(`[${when}] ${who}:`);
+                lines.push(String(c.message || '').trim());
+                lines.push('');
+            });
+            const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `settlenl-notes-${sessionId.slice(0, 8)}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            console.error('Error exporting readable notes:', error);
         }
     }
 
@@ -621,7 +808,8 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Check if response is an array (direct messages)
         if (Array.isArray(response)) {
-            response.forEach(message => {
+            const suggestions = extractSuggestionsFromResponse(response);
+            response.forEach((message, idx) => {
                 if (message.text) {
                     addMessageToChat('bot', message.text, timestamp);
 
@@ -629,16 +817,28 @@ document.addEventListener('DOMContentLoaded', () => {
                     window.DB.saveConversation({
                         sender: 'bot',
                         message: message.text,
+                        buttons: idx === response.length - 1 && suggestions.length > 0 ? suggestions : undefined,
                         context: conversationContext,
                         timestamp: timestamp.toISOString()
                     });
                 }
             });
+            if (suggestions.length > 0) {
+                renderSuggestions(suggestions, {
+                    contextual: true,
+                    showUploadAction: shouldOfferUploadChip(response)
+                });
+            } else {
+                renderSuggestions(DEFAULT_STARTER_SUGGESTIONS, { contextual: false });
+            }
             return;
         }
         
+        const suggestions = extractSuggestionsFromResponse(response);
+
         // Handle messages
         if (response.messages && response.messages.length > 0) {
+            const lastTextIdx = response.messages.reduce((acc, m, idx) => (m.text ? idx : acc), -1);
             response.messages.forEach((message, idx) => {
                 if (message.text) {
                     const extras = idx === 0 && response.multimodal ? { multimodal: response.multimodal } : {};
@@ -648,12 +848,22 @@ document.addEventListener('DOMContentLoaded', () => {
                     window.DB.saveConversation({
                         sender: 'bot',
                         message: message.text,
+                        buttons: idx === lastTextIdx && suggestions.length > 0 ? suggestions : undefined,
                         multimodal: extras.multimodal || undefined,
                         context: response.context || conversationContext,
                         timestamp: timestamp.toISOString()
                     });
                 }
             });
+        }
+
+        if (suggestions.length > 0) {
+            renderSuggestions(suggestions, {
+                contextual: true,
+                showUploadAction: shouldOfferUploadChip(response.messages)
+            });
+        } else {
+            renderSuggestions(DEFAULT_STARTER_SUGGESTIONS, { contextual: false });
         }
 
         // Process actions from Rasa
@@ -766,7 +976,12 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/\*(.*?)\*/g, '<em>$1</em>')
             .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
-            .replace(/`(.*?)`/g, '<code>$1</code>');
+            .replace(/`(.*?)`/g, '<code>$1</code>')
+            .replace(/(https?:\/\/[^\s<]+)/g, (match) => {
+                const cleanUrl = match.replace(/[.,);:!?]+$/, '');
+                const trailing = match.slice(cleanUrl.length);
+                return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="chat-link">${cleanUrl}</a>${trailing}`;
+            });
 
         if (formattedText) {
             const bodySpan = document.createElement('div');
@@ -802,12 +1017,29 @@ document.addEventListener('DOMContentLoaded', () => {
             textDiv.appendChild(metaDiv);
         }
 
+        const metaRow = document.createElement('div');
+        metaRow.classList.add('message-meta');
+
         const timeDiv = document.createElement('div');
         timeDiv.classList.add('message-time');
         timeDiv.textContent = formatTimestamp(timestamp);
+        metaRow.appendChild(timeDiv);
+
+        if (sender === 'bot' && 'speechSynthesis' in window && text) {
+            const speakBtn = document.createElement('button');
+            speakBtn.type = 'button';
+            speakBtn.classList.add('message-speak-btn');
+            speakBtn.setAttribute('aria-label', 'Read message aloud');
+            speakBtn.title = 'Read aloud';
+            speakBtn.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
+            speakBtn.addEventListener('click', () => {
+                window.speakText(text, { force: true, button: speakBtn });
+            });
+            metaRow.appendChild(speakBtn);
+        }
 
         contentDiv.appendChild(textDiv);
-        contentDiv.appendChild(timeDiv);
+        contentDiv.appendChild(metaRow);
         messageDiv.appendChild(contentDiv);
 
         chatMessages.appendChild(messageDiv);
@@ -826,6 +1058,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isTyping) return;
 
         isTyping = true;
+        setSuggestionsDisabled(true);
         const typingDiv = document.createElement('div');
         typingDiv.classList.add('message', 'bot-message', 'typing-message');
 
@@ -870,6 +1103,7 @@ document.addEventListener('DOMContentLoaded', () => {
             typingMessage.remove();
         }
         isTyping = false;
+        setSuggestionsDisabled(false);
     }
 
     /**

@@ -8,7 +8,7 @@
     },
     {
       "sender": "bot",
-      "text": "Sorry, I can't help with that specific request. Right now I can help you with: • Explaining terms from official Dutch letters and summarising pasted letters • Questions about local taxes (waste, sewage, property, water board, remission) • Residence permit and BRP/RNI registration requirements when moving to the Netherlands • DigiD requirements and steps for reporting a move • Where to report landlord or employer-housing issues"
+      "text": "Sorry, I can't help with that specific request. Right now I can help you with:\n• Explaining terms from official Dutch letters and summarising pasted letters\n• Questions about local taxes (waste, sewage, property, water board, remission)\n• Residence permit and BRP/RNI registration requirements when moving to the Netherlands\n• DigiD requirements and steps for reporting a move\n• Where to report landlord or employer-housing issues"
     },
     {
       "sender": "user",
@@ -64,7 +64,7 @@
     },
     {
       "sender": "bot",
-      "text": "Are you a citizen of an EU/EEA country or Switzerland?"
+      "text": "Are you a citizen of an EU/EEA country (the 27 EU countries plus Norway, Iceland and Liechtenstein) or Switzerland? You can also just tell me your country."
     },
     {
       "sender": "user",
@@ -80,7 +80,11 @@
     },
     {
       "sender": "bot",
-      "text": "Are you planning to stay in the Netherlands for longer than 4 months, or 4 months or less?"
+      "text": "Got it—Sweden is an EU/EEA country."
+    },
+    {
+      "sender": "bot",
+      "text": "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
     },
     {
       "sender": "user",
@@ -88,11 +92,11 @@
     },
     {
       "sender": "bot",
-      "text": "As a citizen of Sweden, since you are an EU/EEA/Swiss citizen staying 4 months or less, you do not need a residence permit and you do not have to register as a resident in the BRP. If you need a BSN (for example for work), you can register in the RNI (non-residents register) at an RNI municipality.\n\nIf you tell me which Dutch city or municipality you are moving to, I can share their registration website and contact details."
+      "text": "As a citizen of Sweden, since you are an EU/EEA/Swiss citizen staying 4 months or less, you do not need a residence permit and you do not have to register as a resident in the BRP. If you need a BSN (for example for work), you can register in the RNI (non-residents register) at an RNI municipality."
     },
     {
       "sender": "bot",
-      "text": "Would you like me to explain the municipal registration steps and share the link for your city?"
+      "text": "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
     },
     {
       "sender": "user",

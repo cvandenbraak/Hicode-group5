@@ -714,25 +714,25 @@ def _parse_stay_once(text: Optional[str]) -> Optional[str]:
     if AMBIGUOUS_SHORT_LOWER_BOUND_RE.search(norm):
         return None
 
-    # Numeric durations with units (typo-tolerant unit spellings)
-    m_yr = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(?:years?|yers?|yaers?|yrs?)\b", norm)
+    # Numeric durations with units (typo-tolerant unit spellings, optional hyphen)
+    m_yr = re.search(r"\b(\d+(?:[.,]\d+)?)[\s-]*(?:years?|yers?|yaers?|yrs?)\b", norm)
     if m_yr:
         val = float(m_yr.group(1).replace(",", "."))
         return "more_than_4_months" if val * 12.0 > 4.0 else "less_than_4_months"
-    if re.search(r"\b(?:a|one)\s+(?:year|yr|yer)\b", norm):
+    if re.search(r"\b(?:a|one)[\s-]+(?:year|yr|yer)\b", norm):
         return "more_than_4_months"
 
-    m_mo = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(?:months?|mnths?|moths?|monts?|mths?|mos?)\b", norm)
+    m_mo = re.search(r"\b(\d+(?:[.,]\d+)?)[\s-]*(?:months?|mnths?|moths?|monts?|mths?|mos?)\b", norm)
     if m_mo:
         val = float(m_mo.group(1).replace(",", "."))
         return "more_than_4_months" if val > 4.0 else "less_than_4_months"
 
-    m_wk = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(?:weeks?|weks?|wks?)\b", norm)
+    m_wk = re.search(r"\b(\d+(?:[.,]\d+)?)[\s-]*(?:weeks?|weks?|wks?)\b", norm)
     if m_wk:
         val = float(m_wk.group(1).replace(",", "."))
         return "more_than_4_months" if val > 17.5 else "less_than_4_months"
 
-    m_day = re.search(r"\b(\d+)\s*(?:days?|dys?)\b", norm)
+    m_day = re.search(r"\b(\d+)[\s-]*(?:days?|dys?)\b", norm)
     if m_day:
         val = int(m_day.group(1))
         return "more_than_4_months" if val > 122 else "less_than_4_months"
@@ -846,7 +846,7 @@ COUNTRY_INTRO_RE = re.compile(
 
 
 DURATION_PHRASE_RE = re.compile(
-    r"\b(?:(?:\d+(?:[.,]\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half\s+a)\s*"
+    r"\b(?:(?:\d+(?:[.,]\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half\s+a)[\s-]*"
     r"(?:years?|yrs?|months?|mnths?|weeks?|wks?|days?)(?:\s+and\s+a\s+half)?|"
     r"permanen\w*|forever|indefinite\w*|long\s*term|short\s*term|short\s*stay)\b",
     re.I,

@@ -99,6 +99,8 @@ class ActionExplainLetter(Action):
                 )
         else:
             dispatcher.utter_message(text=explanation)
+            if letter:
+                events.append(SlotSet("uploaded_letter_text", letter[:4000]))
             events += remember_topic("letter")
         return events
 

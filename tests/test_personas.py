@@ -70,7 +70,7 @@ class TestRealisticPersonas(unittest.TestCase):
             "Italyy",
             set_slots={"nationality": "Italyy"},
         )
-        self.assertIn("longer than 4 months", t2b.bot_messages[0])
+        self.assertIn("longer than 4 months", "\n".join(t2b.bot_messages).lower())
         self.assertEqual(t2b.slots_snapshot["nationality"], "Italy")
 
         t3 = sim.send_user_turn(
@@ -103,7 +103,7 @@ class TestRealisticPersonas(unittest.TestCase):
             start_flow="ask_term_meaning",
             set_slots={"term": "woz waarde"},
         )
-        self.assertIn("official market value", t7.bot_messages[0].lower())
+        self.assertIn("estimated market value", t7.bot_messages[0].lower())
         self.assertEqual(t7.slots_snapshot["last_municipality"], "Nijmegen")
 
         t8 = sim.send_user_turn("No, that's all thanks", start_flow="end_conversation")
@@ -189,13 +189,8 @@ class TestRealisticPersonas(unittest.TestCase):
             start_flow="check_permit_and_registration",
             set_slots={"municipality": "Utrecht"},
         )
-        self.assertIn("eu/eea", t1.bot_messages[0].lower())
-        t1b = sim.send_user_turn("No", set_slots={"nationality": "No"})
-        self.assertIn("which country you are from", t1b.bot_messages[0].lower())
-        t1b2 = sim.send_user_turn("Taiwan", set_slots={"nationality": "Taiwan"})
-        self.assertIn("longer than 4 months", t1b2.bot_messages[0].lower())
-        t1c = sim.send_user_turn("3 months", set_slots={"stay_duration": "less_than_4_months"})
-        joined1 = "\n".join(t1c.bot_messages).lower()
+        # Country (Taiwan), duration (3-month) and city (Utrecht) are extracted immediately.
+        joined1 = "\n".join(t1.bot_messages).lower()
         self.assertIn("4 months or less", joined1)
         self.assertIn("rni", joined1)
         self.assertIn("utrecht.nl", joined1)
@@ -236,11 +231,12 @@ class TestRealisticPersonas(unittest.TestCase):
         self.assertIn("zuiveringsheffing", t7.bot_messages[0].lower())
 
         t8 = sim.send_user_turn("What about sewage tax?", set_slots={"tax_followup": "another_tax"})
-        self.assertIn("Which local tax", t8.bot_messages[0])
+        self.assertIn("rioolheffing", t8.bot_messages[0].lower())
+        self.assertIn("Utrecht", t8.bot_messages[0])
 
         t9 = sim.send_user_turn(
             "Who pays sewage tax?",
-            set_slots={"tax_type": "sewage_tax", "tax_question_type": "who_pays"},
+            set_slots={"tax_followup": "more_info"},
         )
         self.assertIn("rioolheffing", t9.bot_messages[0].lower())
         self.assertIn("Utrecht", t9.bot_messages[0])
@@ -316,7 +312,7 @@ class TestRealisticPersonas(unittest.TestCase):
         )
         self.assertIn("didn't recognise", t5.bot_messages[0].lower())
         t6 = sim.send_user_turn("qqqwww", set_slots={"term": "qqqwww"})
-        self.assertIn("didn't recognise", t6.bot_messages[0].lower())
+        self.assertIn("didn't recognise", "\n".join(t6.bot_messages).lower())
         t7 = sim.send_user_turn("zzzzzz", set_slots={"term": "zzzzzz"})
         joined7 = "\n".join(t7.bot_messages).lower()
         self.assertIn("still don't recognise that term", joined7)

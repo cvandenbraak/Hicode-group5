@@ -24,6 +24,7 @@ from .classify import (
 )
 from .content import (
     CAPABILITIES_TEXT,
+    DIGID_SETUP_BUTTONS,
     GOODBYE_TEXT,
     GREET_TEXT,
     PROCEDURAL_TERM_GUIDES,
@@ -31,7 +32,10 @@ from .content import (
     REPHRASE_TEXT,
     SCAM_WARNING_TEXT,
     SETTLENL_SCOPE_TEXT,
+    STARTER_BUTTONS,
+    TOESLAGEN_BUTTONS,
     TOESLAGEN_TEXT,
+    WOZ_BUTTONS,
     build_letter_action_steps,
     registration_steps_text,
 )
@@ -75,14 +79,14 @@ class ActionHandleGreet(Action):
         message = latest_text(tracker)
         norm = normalise(message)
         if not message or (GREET_RE.search(norm) and not has_off_topic_override(message)):
-            dispatcher.utter_message(text=GREET_TEXT)
+            dispatcher.utter_message(text=GREET_TEXT, buttons=STARTER_BUTTONS)
             return [SlotSet("rephrase_count", 0)]
         if is_gibberish(message):
             return rephrase_or_refer(dispatcher, tracker)
         handled = answered_elsewhere(dispatcher, tracker, on_topic=False)
         if handled is not None:
             return handled
-        dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+        dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT, buttons=STARTER_BUTTONS)
         return [SlotSet("rephrase_count", 0)]
 
 
@@ -107,9 +111,9 @@ class ActionHandleCapabilities(Action):
             re.search(r"\b(help|can you|what do you|capabilities|topics|features|start|menu|options)\b", norm)
         )
         if message and not asks_caps and (has_off_topic_override(message) or is_top_level_off_topic(message)):
-            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT, buttons=STARTER_BUTTONS)
             return [SlotSet("rephrase_count", 0)]
-        dispatcher.utter_message(text=CAPABILITIES_TEXT)
+        dispatcher.utter_message(text=CAPABILITIES_TEXT, buttons=STARTER_BUTTONS)
         return [SlotSet("rephrase_count", 0)]
 
 
@@ -127,7 +131,7 @@ class ActionHandleGoodbye(Action):
     ) -> Events:
         message = latest_text(tracker)
         if message and (has_off_topic_override(message) or is_clearly_off_topic(message)):
-            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT, buttons=STARTER_BUTTONS)
             return [SlotSet("rephrase_count", 0)]
         if message and is_gibberish(message):
             dispatcher.utter_message(text=REPHRASE_TEXT)
@@ -138,8 +142,10 @@ class ActionHandleGoodbye(Action):
             if city_valid and city_disp and city_info and not GOODBYE_SHORT_RE.match(normalise(message)):
                 dispatcher.utter_message(text=registration_steps_text(city_disp, city_info))
                 return remember_city(city_disp, city_info)
-        # "can you go into more detail about ... the letter" is not a goodbye.
-        if message and not GOODBYE_SHORT_RE.match(normalise(message)) and has_domain_signal(message):
+        # "can you go into more detail about ... the letter" is not a goodbye,
+        # but an explicit "goodbye / bye" without a question mark always closes politely.
+        explicit_bye = bool(re.search(r"\b(?:bye|goodbye|good\s+bye|see\s+you)\b", normalise(message))) and "?" not in message
+        if message and not explicit_bye and not GOODBYE_SHORT_RE.match(normalise(message)) and has_domain_signal(message):
             letter = richest_letter_text(tracker)
             if letter:
                 dispatcher.utter_message(text=build_letter_action_steps(letter))
@@ -148,7 +154,7 @@ class ActionHandleGoodbye(Action):
                     text=answer_free_text(message) or CAPABILITIES_TEXT
                 )
             return [SlotSet("rephrase_count", 0)]
-        dispatcher.utter_message(text=GOODBYE_TEXT)
+        dispatcher.utter_message(text=GOODBYE_TEXT, buttons=STARTER_BUTTONS)
         return [SlotSet("rephrase_count", 0)]
 
 
@@ -183,7 +189,7 @@ class ActionExplainWozNotPayment(Action):
             "• If you are a **tenant** (*gebruiker*), you do **not** pay homeowner property tax (OZB) "
             "at all—the WOZ notice (*WOZ-beschikking gebruiker*) is mainly for your information."
         )
-        dispatcher.utter_message(text=msg)
+        dispatcher.utter_message(text=msg, buttons=WOZ_BUTTONS)
         return []
 
 
@@ -209,7 +215,7 @@ class ActionExplainToeslagen(Action):
                 dispatcher.utter_message(text=other)
                 return []
         msg = TOESLAGEN_TEXT
-        dispatcher.utter_message(text=msg)
+        dispatcher.utter_message(text=msg, buttons=TOESLAGEN_BUTTONS)
         return []
 
 
@@ -234,7 +240,7 @@ class ActionExplainDigidSetup(Action):
             + PROCEDURAL_TERM_GUIDES["digid"]
             + "\n\nWould you also like to check whether you need DigiD to report a specific move?"
         )
-        dispatcher.utter_message(text=msg)
+        dispatcher.utter_message(text=msg, buttons=DIGID_SETUP_BUTTONS)
         return []
 
 

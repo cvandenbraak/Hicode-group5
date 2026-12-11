@@ -8,7 +8,7 @@
     },
     {
       "sender": "bot",
-      "text": "The term 'aanslag gemeentelijke belastingen' is the official municipal tax bill. It usually covers local charges such as waste collection (afvalstoffenheffing), sewage (rioolheffing), and—if you own a home—property tax (OZB). If you want, you can paste the rest of your letter so I can explain what it says, ask a follow-up question, or let me know if that's everything."
+      "text": "The term 'aanslag gemeentelijke belastingen' is the official municipal tax bill. It usually covers local charges such as waste collection (afvalstoffenheffing), sewage (rioolheffing), and—if you own a home—property tax (OZB).\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
     },
     {
       "sender": "user",
@@ -24,7 +24,7 @@
     },
     {
       "sender": "bot",
-      "text": "Which local tax would you like to ask about (for example waste tax, sewage tax, property tax / OZB, water board tax, or tax remission)?"
+      "text": "If you struggle to pay local taxes, you have two main options: ask for a payment arrangement (betalingsregeling) to pay in smaller instalments, or—if you have a low income and limited savings—apply for tax remission (kwijtschelding) at your municipality or water board.\nWould you like more details about this tax, ask about another tax, or share your letter?"
     },
     {
       "sender": "user",

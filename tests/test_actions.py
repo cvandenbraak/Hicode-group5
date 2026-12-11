@@ -597,6 +597,86 @@ class TestConfigConsistency(unittest.TestCase):
         for slot in collect_slots | cond_slots | set_slot_names:
             self.assertIn(slot, declared_slots, f"Missing slot {slot} in domain.yml")
 
+    def test_domain_contextual_buttons_valid_natural_language(self):
+        import yaml
+
+        domain = yaml.safe_load((ROOT / "domain.yml").read_text(encoding="utf-8"))
+        responses = domain.get("responses", {})
+        ask_responses = [k for k in responses if k.startswith("utter_ask_")]
+        self.assertGreaterEqual(len(ask_responses), 10)
+        for name in ask_responses:
+            for variant in responses[name]:
+                buttons = variant.get("buttons")
+                self.assertTrue(buttons, f"{name} is missing contextual buttons")
+                for btn in buttons:
+                    title = (btn.get("title") or "").strip()
+                    payload = (btn.get("payload") or "").strip()
+                    self.assertTrue(title, f"Empty button title in {name}")
+                    self.assertTrue(payload, f"Empty button payload in {name}")
+                    self.assertFalse(
+                        payload.startswith("/"),
+                        f"CALM button payload must be natural language, not slash intent: {payload!r} in {name}",
+                    )
+
+
+class TestFeedbackFixesAndButtons(unittest.TestCase):
+    def test_fuzzy_multiword_term_not_split_into_subwords(self):
+        for typo_phrase in ("aanslag gemeentlike belastingen", "aanslag gemeentlijk belasting"):
+            action = act.ActionLookupTerm()
+            events = action.run(
+                CollectingDispatcher(),
+                Tracker({"term": typo_phrase}, latest_text=f"What does '{typo_phrase}' mean?"),
+                {},
+            )
+            updated = _slots_from_events(events)
+            self.assertTrue(updated.get("term_known"), typo_phrase)
+            self.assertEqual(updated.get("last_term"), "aanslag gemeentelijke belastingen", typo_phrase)
+            self.assertIn("municipal tax bill", (updated.get("term_explanation") or "").lower())
+
+    def test_genuine_multi_term_query_still_explains_both(self):
+        action = act.ActionLookupTerm()
+        msg = "What do rioolheffing and afvalstoffenheffing mean?"
+        events = action.run(
+            CollectingDispatcher(),
+            Tracker({"term": "rioolheffing and afvalstoffenheffing"}, latest_text=msg),
+            {},
+        )
+        updated = _slots_from_events(events)
+        self.assertTrue(updated.get("term_known"))
+        expl = (updated.get("term_explanation") or "").lower()
+        self.assertIn("rioolheffing", expl)
+        self.assertIn("afvalstoffenheffing", expl)
+
+    def test_hyphenated_duration_extraction(self):
+        from actions.knowledge import extract_duration_from_text
+
+        self.assertEqual(extract_duration_from_text("a 3-month research visit"), "less_than_4_months")
+        self.assertEqual(extract_duration_from_text("a 6-month internship"), "more_than_4_months")
+        self.assertEqual(extract_duration_from_text("2-year master program"), "more_than_4_months")
+
+    def test_flask_process_rasa_response_extracts_suggestions(self):
+        import app as flask_app
+
+        rasa_msgs = [
+            {"recipient_id": "u1", "text": "Got it—Italy is an EU/EEA country."},
+            {
+                "recipient_id": "u1",
+                "text": "Are you planning to stay longer than 4 months?",
+                "buttons": [
+                    {"title": "Longer than 4 months", "payload": "Longer than 4 months"},
+                    {"title": "4 months or less", "payload": "4 months or less"},
+                ],
+            },
+        ]
+        res = flask_app.process_rasa_response(rasa_msgs, {"session_id": "u1"})
+        self.assertEqual(len(res["suggestions"]), 2)
+        self.assertEqual(res["suggestions"][0]["title"], "Longer than 4 months")
+
+        res_no_buttons = flask_app.process_rasa_response(
+            [{"recipient_id": "u1", "text": "Hello!"}], {"session_id": "u1"}
+        )
+        self.assertEqual(res_no_buttons["suggestions"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

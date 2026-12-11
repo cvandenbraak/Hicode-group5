@@ -33,6 +33,13 @@ CORS(app, resources={r"/*": {"origins": "*"}})
 # Default Rasa server URL
 DEFAULT_RASA_URL = 'http://localhost:5005/webhooks/rest/webhook'
 
+MULTIMODAL_LETTER_SUGGESTIONS = [
+    {"title": "What actions must I take?", "payload": "What actions do I need to take for this letter?"},
+    {"title": "Can I get tax remission?", "payload": "Can I get tax remission if my income is low?"},
+    {"title": "Explain a term from this letter", "payload": "There's a Dutch word in this letter I don't understand"},
+    {"title": "Ask about another topic", "payload": "What can you do?"},
+]
+
 
 def _get_rasa_base_url():
     return os.environ.get('RASA_BASE_URL', 'http://localhost:5005').rstrip('/')
@@ -185,7 +192,8 @@ def send_multimodal():
     # Path 1: Vision LLM answered directly
     if analysis.get("direct_answer"):
         return jsonify({
-            "messages": [{"text": analysis["direct_answer"]}],
+            "messages": [{"text": analysis["direct_answer"], "buttons": MULTIMODAL_LETTER_SUGGESTIONS}],
+            "suggestions": MULTIMODAL_LETTER_SUGGESTIONS,
             "context": {"session_id": sender_id},
             "actions": [],
             "sender_id": sender_id,
@@ -224,8 +232,9 @@ def send_multimodal():
     ):
         return jsonify({
             "messages": [
-                {"text": full_letter_explanation},
+                {"text": full_letter_explanation, "buttons": MULTIMODAL_LETTER_SUGGESTIONS},
             ],
+            "suggestions": MULTIMODAL_LETTER_SUGGESTIONS,
             "context": {"session_id": sender_id},
             "actions": [],
             "sender_id": sender_id,
@@ -279,7 +288,8 @@ def send_multimodal():
             or "can help with dutch letters" in combined_reply
         ):
             if full_letter_explanation:
-                result["messages"] = [{"text": full_letter_explanation}]
+                result["messages"] = [{"text": full_letter_explanation, "buttons": MULTIMODAL_LETTER_SUGGESTIONS}]
+                result["suggestions"] = MULTIMODAL_LETTER_SUGGESTIONS
             elif too_long:
                 result["messages"] = [{
                     "text": (
@@ -299,7 +309,8 @@ def send_multimodal():
         fallback_expl = _local_letter_fallback(extracted_text)
         if fallback_expl:
             return jsonify({
-                "messages": [{"text": fallback_expl}],
+                "messages": [{"text": fallback_expl, "buttons": MULTIMODAL_LETTER_SUGGESTIONS}],
+                "suggestions": MULTIMODAL_LETTER_SUGGESTIONS,
                 "context": {"session_id": sender_id},
                 "actions": [],
                 "sender_id": sender_id,
@@ -407,7 +418,8 @@ def process_rasa_response(response, original_context):
     result = {
         "messages": [],
         "context": {**original_context},
-        "actions": []
+        "actions": [],
+        "suggestions": [],
     }
 
     if not response or len(response) == 0:
@@ -461,6 +473,19 @@ def process_rasa_response(response, original_context):
             last_message["buttons"] = item["buttons"]
             if not result["messages"] or result["messages"][-1] != last_message:
                 result["messages"].append(last_message)
+
+    for msg in reversed(result["messages"]):
+        buttons = msg.get("buttons")
+        if buttons:
+            result["suggestions"] = [
+                {
+                    "title": str(b.get("title") or b.get("payload") or "").strip(),
+                    "payload": str(b.get("payload") or b.get("title") or "").strip(),
+                }
+                for b in buttons
+                if isinstance(b, dict) and (b.get("title") or b.get("payload"))
+            ]
+            break
 
     return result
 

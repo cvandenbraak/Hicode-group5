@@ -8,7 +8,7 @@ from rasa_sdk import Action, Tracker
 from rasa_sdk.events import SlotSet
 from rasa_sdk.executor import CollectingDispatcher
 
-from .nlp import has_strong_off_topic, is_gibberish
+from .nlp import has_strong_off_topic, is_gibberish, normalise
 from .knowledge import GLOSSARY, detect_sender, find_terms_in_text, log_unrecognised_term, lookup_term_match
 from .classify import PROCEDURAL_TERM_RE, is_clearly_off_topic
 from .content import GOODBYE_TEXT, GREET_TEXT, NO_YES_NO_TEXT, PROCEDURAL_TERM_GUIDES, REPHRASE_TEXT, SETTLENL_SCOPE_TEXT
@@ -88,6 +88,12 @@ class ActionLookupTerm(Action):
         multi = terms_in_slot[:3] if len(terms_in_slot) >= 2 else (
             terms_in_msg[:3] if len(terms_in_msg) >= 2 and key in terms_in_msg else []
         )
+        # Don't split a single matched multi-word phrase (e.g. "aanslag gemeentlike belastingen")
+        # into its exact sub-words ("aanslag" + "belastingen").
+        if key and match_type in {"exact", "phrase", "fuzzy", "ngram_fuzzy"} and multi:
+            key_words = set(normalise(key).split())
+            if all(set(normalise(k).split()).issubset(key_words) for k in multi):
+                multi = []
         if len(multi) >= 2:
             bullets = "\n".join(f"• {GLOSSARY[k]['explanation']}" for k in multi)
             return (events + _sender_events(tracker, GLOSSARY[multi[0]].get("sender_hint"))
@@ -115,8 +121,6 @@ class ActionLookupTerm(Action):
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
             return events + _not_found(tracker)
         if is_gibberish(term_value) and is_gibberish(message):
-            if failed_attempts(tracker) <= 2:
-                dispatcher.utter_message(text=REPHRASE_TEXT)
             return events + _not_found(tracker)
 
         log_unrecognised_term(term_value, message)

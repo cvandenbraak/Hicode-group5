@@ -22,6 +22,7 @@ from .classify import (
     is_top_level_off_topic,
 )
 from .content import (
+    CAPABILITIES_TEXT,
     DECLINE_GUIDE_TEXT,
     FLOW_CANCELLED_TEXT,
     GOODBYE_TEXT,
@@ -31,6 +32,7 @@ from .content import (
     NOT_RECOGNISED_TEXT,
     REPHRASE_TEXT,
     SETTLENL_SCOPE_TEXT,
+    STARTER_BUTTONS,
     country_note,
     rephrase_referral_text,
 )
@@ -61,7 +63,10 @@ _BYE_RE = re.compile(r"\b(?:bye|goodbye|good\s+bye|that\s*s\s+(?:all|everything|
 
 def utter_reply(dispatcher: CollectingDispatcher, reply: str) -> Events:
     """Say a router answer and remember its topic."""
-    dispatcher.utter_message(text=reply)
+    if reply in (GREET_TEXT, CAPABILITIES_TEXT, SETTLENL_SCOPE_TEXT, GOODBYE_TEXT):
+        dispatcher.utter_message(text=reply, buttons=STARTER_BUTTONS)
+    else:
+        dispatcher.utter_message(text=reply)
     topic = getattr(reply, "topic", None)
     return remember_topic(topic) if topic else []
 
@@ -96,7 +101,7 @@ class ActionAnswerFreeText(Action):
         coherent = len(norm.split()) >= 4 and has_real_words(norm, min_words=4)
         not_supported = cannot_handle_reason(tracker) in {"cannot_handle_chitchat", "cannot_handle_not_supported"}
         if not_supported or coherent or is_top_level_off_topic(message):
-            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT, buttons=STARTER_BUTTONS)
             return [SlotSet("rephrase_count", 0)]
         return rephrase_or_refer(dispatcher, tracker)
 
@@ -191,6 +196,12 @@ class ActionCheckCancel(Action):
 
         if not llm_started_flow(tracker):
             reply = answer_free_text(message, memory, collecting(tracker))
+            # "That's clear now, thanks" during ask_tax_info closes the tax question cleanly.
+            if flow == "ask_tax_info" and (
+                reply == GRATITUDE_TEXT
+                or re.search(r"\b(clear|got it|makes sense|understand|understood)\b", norm)
+            ):
+                return _cancel("Glad that helped! Is there anything else I can help you with today?")
             # A greeting or "thanks" mid-flow: reply briefly and keep the flow (it asks again).
             if reply in (GREET_TEXT, GRATITUDE_TEXT):
                 dispatcher.utter_message(text="Hi!" if reply == GREET_TEXT else "You're welcome!")
@@ -225,11 +236,14 @@ class ActionAfterCancel(Action):
         if llm_started_flow(tracker) and not followup:
             pass  # the newly started flow answers; "I've stopped that" would only be noise
         elif followup:
-            dispatcher.utter_message(text=followup)
+            if followup.startswith("Glad that helped!"):
+                dispatcher.utter_message(text=followup, buttons=STARTER_BUTTONS)
+            else:
+                dispatcher.utter_message(text=followup)
         elif canceled == "offer_more_help":
-            dispatcher.utter_message(text=GOODBYE_TEXT)
+            dispatcher.utter_message(text=GOODBYE_TEXT, buttons=STARTER_BUTTONS)
         elif canceled in {"offer_guide", "refuse_credentials_action"}:
             dispatcher.utter_message(text=DECLINE_GUIDE_TEXT)
         else:
-            dispatcher.utter_message(text=FLOW_CANCELLED_TEXT)
+            dispatcher.utter_message(text=FLOW_CANCELLED_TEXT, buttons=STARTER_BUTTONS)
         return [SlotSet("cancel_followup_text", None), SlotSet("cancel_mode", None)]

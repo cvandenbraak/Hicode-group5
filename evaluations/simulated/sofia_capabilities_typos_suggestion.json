@@ -16,7 +16,7 @@
     },
     {
       "sender": "bot",
-      "text": "Here is what I can help you with: 1. **Official letters & Dutch terms**: explain terms like 'aanslag gemeentelijke belastingen', 'BRP', or 'kwijtschelding', or read a letter you paste here. 2. **Local taxes**: answer questions about waste tax, sewage tax, property tax (OZB), water board tax, payment plans, and tax remission. 3. **Moving to the Netherlands**: check whether you likely need a residence permit and whether to register in the BRP or RNI. 4. **Reporting a move & DigiD**: check when you need DigiD to report a move and guide you through the steps (without ever asking for your login details). 5. **Housing & landlord issues**: point you to the right municipal reporting desk instead of the police for issues like overcrowding or employer deductions.\nWhich of these would you like help with?"
+      "text": "Here is what I can help you with:\n1. **Official letters & Dutch terms**: explain terms like 'aanslag gemeentelijke belastingen', 'BRP', or 'kwijtschelding', or read a letter you paste here.\n2. **Local taxes**: answer questions about waste tax, sewage tax, property tax (OZB), water board tax, payment plans, and tax remission.\n3. **Moving to the Netherlands**: check whether you likely need a residence permit and whether to register in the BRP or RNI.\n4. **Reporting a move & DigiD**: check when you need DigiD to report a move and guide you through the steps (without ever asking for your login details).\n5. **Housing & landlord issues**: point you to the right municipal reporting desk instead of the police for issues like overcrowding or employer deductions.\n\nWhich of these would you like help with?"
     },
     {
       "sender": "user",
@@ -24,7 +24,7 @@
     },
     {
       "sender": "bot",
-      "text": "The term 'aanslag gemeentelijke belastingen' is the official municipal tax bill. It usually covers local charges such as waste collection (afvalstoffenheffing), sewage (rioolheffing), and—if you own a home—property tax (OZB). If you want, you can paste the rest of your letter so I can explain what it says, ask a follow-up question, or let me know if that's everything."
+      "text": "The term 'aanslag gemeentelijke belastingen' is the official municipal tax bill. It usually covers local charges such as waste collection (afvalstoffenheffing), sewage (rioolheffing), and—if you own a home—property tax (OZB).\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
     },
     {
       "sender": "user",
@@ -40,7 +40,7 @@
     },
     {
       "sender": "bot",
-      "text": "An 'afvalpas' (or 'milieupas') is the waste pass linked to your address. You use it to open underground waste containers and to enter the municipal recycling centre. If you want, you can paste the rest of your letter so I can explain what it says, ask a follow-up question, or let me know if that's everything."
+      "text": "An 'afvalpas' (or 'milieupas') is the waste pass linked to your address. You use it to open underground waste containers and to enter the municipal recycling centre.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
     },
     {
       "sender": "user",
