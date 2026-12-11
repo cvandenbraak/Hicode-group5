@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import uuid
 from dotenv import load_dotenv
 from flask import Flask, send_from_directory, request, jsonify
@@ -114,7 +115,7 @@ def _sync_letter_slot_to_rasa(sender_id, extracted_text):
 def _local_letter_fallback(extracted_text):
     """Analyze the full untruncated OCR text with SettleNL's glossary, sender, amounts, dates & next steps."""
     try:
-        from actions.actions import explain_letter  # lazy import
+        from actions.content import explain_letter  # lazy import
         return explain_letter(extracted_text)
     except Exception as exc:
         logger.debug("Local letter fallback unavailable: %s", exc)
@@ -315,6 +316,25 @@ def send_multimodal():
         }), 500
 
 
+def _shorten_long_message(message, limit=MAX_RASA_MESSAGE_CHARS):
+    """Keep long rambling messages under Rasa's 420-char LLM limit.
+
+    The actual question is usually at the end, so keep the last sentences that fit.
+    """
+    text = " ".join(message.split())
+    if len(text) <= limit:
+        return message
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    kept = []
+    for sentence in reversed(sentences):
+        if len(" ".join([sentence] + kept)) > limit:
+            break
+        kept.insert(0, sentence)
+    if not kept:
+        return text[-limit:]
+    return " ".join(kept)
+
+
 # Handle Rasa messages
 @app.route('/api/send_message', methods=['POST'])
 def send_message():
@@ -324,6 +344,8 @@ def send_message():
     sender_id = _resolve_sender_id(data, context)
 
     rasa_url = os.environ.get('RASA_URL', DEFAULT_RASA_URL)
+    if isinstance(message, str):
+        message = _shorten_long_message(message)
     payload = {
         "sender": sender_id,
         "message": message,
@@ -342,8 +364,8 @@ def send_message():
             and "didn't receive a proper response" in result["messages"][0].get("text", "").lower()
         ):
             try:
-                from actions.actions import _try_deterministic_in_scope_recovery
-                recovered = _try_deterministic_in_scope_recovery(message)
+                from actions.router import answer_free_text
+                recovered = answer_free_text(message)
                 if recovered:
                     result["messages"] = [{"text": recovered}]
             except Exception as exc:

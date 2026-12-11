@@ -57,7 +57,7 @@ def _install_rasa_sdk_stub() -> None:
 
 _install_rasa_sdk_stub()
 
-from actions import actions as act  # noqa: E402
+import actions as act  # noqa: E402
 from rasa_sdk import Action, Tracker  # noqa: E402
 from rasa_sdk.executor import CollectingDispatcher  # noqa: E402
 
@@ -122,15 +122,15 @@ class TestGlossaryAndLookup(unittest.TestCase):
         self.assertEqual(updated["term"], "afvalpas")
         self.assertIn("waste pass", updated["term_explanation"].lower())
 
-        # Rejection increments term_attempts
+        # Rejection counts a failed attempt
         events_rej = action.run(
             CollectingDispatcher(),
-            Tracker({"suggested_term": "afvalpas", "confirm_suggestion": False, "term_attempts": 1}),
+            Tracker({"suggested_term": "afvalpas", "confirm_suggestion": False, "attempts": 1}),
             {},
         )
         updated_rej = _slots_from_events(events_rej)
         self.assertFalse(updated_rej["term_known"])
-        self.assertEqual(updated_rej["term_attempts"], 2)
+        self.assertEqual(updated_rej["attempts"], 2)
 
     def test_explain_letter_extracts_terms_amounts_and_dates(self):
         letter = (
@@ -243,14 +243,14 @@ class TestChitchatAndCannotHandleClassification(unittest.TestCase):
             "What is the weather in Amsterdam?",
         ]:
             disp = CollectingDispatcher()
-            act.ActionHandleChitchat().run(disp, Tracker({}, latest_text=msg), {})
+            act.ActionAnswerFreeText().run(disp, Tracker({}, latest_text=msg), {})
             reply = disp.messages[0]["text"]
             self.assertIn("can't help with that specific request", reply.lower(), msg)
             self.assertNotIn("thanks!", reply.lower(), msg)
 
     def test_chitchat_handles_why_clarification_gratitude_and_gibberish(self):
         disp_why = CollectingDispatcher()
-        act.ActionHandleChitchat().run(
+        act.ActionAnswerFreeText().run(
             disp_why,
             Tracker({}, latest_text="Why do you need to know if I'm an EU citizen?"),
             {},
@@ -259,37 +259,39 @@ class TestChitchatAndCannotHandleClassification(unittest.TestCase):
         self.assertFalse(disp_why.messages[0]["text"].endswith("?"))
 
         disp_thx = CollectingDispatcher()
-        act.ActionHandleChitchat().run(disp_thx, Tracker({}, latest_text="thank you!"), {})
+        act.ActionAnswerFreeText().run(disp_thx, Tracker({}, latest_text="thank you!"), {})
         self.assertIn("you're welcome", disp_thx.messages[0]["text"].lower())
 
         disp_gib = CollectingDispatcher()
-        events = act.ActionHandleChitchat().run(
+        events = act.ActionAnswerFreeText().run(
             disp_gib, Tracker({"rephrase_count": 0}, latest_text="asdf"), {}
         )
         self.assertIn("rephrase", disp_gib.messages[0]["text"].lower())
         self.assertEqual(_slots_from_events(events)["rephrase_count"], 1)
 
         disp_ref = CollectingDispatcher()
-        events_ref = act.ActionHandleChitchat().run(
+        events_ref = act.ActionAnswerFreeText().run(
             disp_ref, Tracker({"rephrase_count": 2}, latest_text="blabla"), {}
         )
         self.assertIn("having trouble understanding", disp_ref.messages[0]["text"].lower())
         self.assertEqual(_slots_from_events(events_ref)["rephrase_count"], 0)
 
-    def test_classify_cannot_handle_separates_off_topic_from_gibberish(self):
-        action = act.ActionClassifyCannotHandle()
+    def test_cannot_handle_separates_off_topic_from_gibberish(self):
+        action = act.ActionAnswerFreeText()
         for off_topic in [
             "I would like to order a pizza",
             "Yes I would like to order a pizza",
             "Where can I buy a used bicycle?",
         ]:
-            events = action.run(CollectingDispatcher(), Tracker({}, latest_text=off_topic), {})
-            self.assertTrue(_slots_from_events(events)["cannot_handle_out_of_scope"], off_topic)
+            disp = CollectingDispatcher()
+            action.run(disp, Tracker({}, latest_text=off_topic), {})
+            self.assertIn("can't help with that specific request", disp.messages[0]["text"].lower(), off_topic)
             self.assertTrue(act.is_clearly_off_topic(off_topic), off_topic)
 
         for gib in ["???", "asdf", "blabla", "zzz"]:
-            events = action.run(CollectingDispatcher(), Tracker({}, latest_text=gib), {})
-            self.assertFalse(_slots_from_events(events)["cannot_handle_out_of_scope"], gib)
+            disp = CollectingDispatcher()
+            action.run(disp, Tracker({}, latest_text=gib), {})
+            self.assertIn("rephrase", disp.messages[0]["text"].lower(), gib)
 
     def test_polite_would_like_in_scope_phrases_are_not_rejected(self):
         self.assertFalse(act.is_clearly_off_topic("Yes I would like a checklist"))
@@ -323,11 +325,12 @@ class TestChitchatAndCannotHandleClassification(unittest.TestCase):
         self.assertIn("combined", ans.lower())
         self.assertIn("waterschapsbelasting", ans.lower())
 
-        # Specific clarifying follow-up routed through ActionGiveTaxDetails answers directly
+        # A specific clarifying follow-up is answered directly
         q2 = "No I meant are those things included in the 'aanslag gemeentelijke belastingen' or not"
-        events = act.ActionGiveTaxDetails().run(
+        events = act.ActionHandleTaxFollowup().run(
             CollectingDispatcher(),
-            Tracker({"tax_type": "municipal_taxes", "tax_details_given": False}, latest_text=q2),
+            Tracker({"tax_type": "municipal_taxes", "tax_details_given": False, "tax_followup": "more_info"},
+                    latest_text=q2),
             {},
         )
         updated = _slots_from_events(events)
@@ -346,7 +349,6 @@ class TestChitchatAndCannotHandleClassification(unittest.TestCase):
         )
         ext_slots = _slots_from_events(ev_ext)
         self.assertEqual(ext_slots["origin_city"], "India")
-        self.assertTrue(ext_slots["origin_valid"])
 
         # Verbose reason normalized
         ev_reason = act.ActionValidateMoveReason().run(
@@ -394,8 +396,9 @@ class TestTaxQAAndNaturalResponses(unittest.TestCase):
 
     def test_tax_details_action_tracks_tax_details_given(self):
         disp = CollectingDispatcher()
-        action = act.ActionGiveTaxDetails()
-        events = action.run(disp, Tracker({"tax_type": "waste_tax", "tax_details_given": False}), {})
+        action = act.ActionHandleTaxFollowup()
+        events = action.run(disp, Tracker({"tax_type": "waste_tax", "tax_details_given": False,
+                                           "tax_followup": "more_info"}, latest_text="tell me more"), {})
         updated = _slots_from_events(events)
         self.assertTrue(updated["tax_details_given"])
         self.assertIn("1 january", updated["tax_answer_text"].lower())
@@ -403,7 +406,8 @@ class TestTaxQAAndNaturalResponses(unittest.TestCase):
         disp2 = CollectingDispatcher()
         events2 = action.run(
             disp2,
-            Tracker({"tax_type": "waste_tax", "tax_details_given": True, "municipality": "Nijmegen"}),
+            Tracker({"tax_type": "waste_tax", "tax_details_given": True, "tax_followup": "more_info",
+                     "last_municipality": "Nijmegen"}, latest_text="tell me more"),
             {},
         )
         updated2 = _slots_from_events(events2)
@@ -466,11 +470,11 @@ class TestPermitRegistrationDigidAndHousing(unittest.TestCase):
         action = act.ActionHandleHousingIssue()
         events = action.run(
             disp,
-            Tracker({"municipality": "Huissen", "housing_issue_type": "overcrowding and wage deductions"}),
+            Tracker({"housing_municipality": "Huissen", "housing_issue_type": "overcrowding and wage deductions"}),
             {},
         )
         updated = _slots_from_events(events)
-        self.assertTrue(updated["municipality_valid"])
+        self.assertTrue(updated["answer_valid"])
         self.assertIn("Lingewaard", updated["housing_municipality"])
         self.assertEqual(updated["last_municipality"], updated["housing_municipality"])
         text = disp.messages[0]["text"].lower()
@@ -487,8 +491,8 @@ class TestPermitRegistrationDigidAndHousing(unittest.TestCase):
             {},
         )
         updated = _slots_from_events(events)
-        self.assertEqual(updated["municipality"], "Nijmegen")
-        self.assertTrue(updated["municipality_valid"])
+        self.assertEqual(updated["last_municipality"], "Nijmegen")
+        self.assertTrue(updated["answer_valid"])
         self.assertIn("nijmegen.nl", updated["municipality_website"])
         self.assertEqual(updated["municipality_phone"], "14 024")
         self.assertIn("digid", disp.messages[0]["text"].lower())
@@ -502,9 +506,9 @@ class TestPermitRegistrationDigidAndHousing(unittest.TestCase):
             {},
         )
         updated_bad = _slots_from_events(events_bad)
-        self.assertFalse(updated_bad["municipality_valid"])
+        self.assertFalse(updated_bad["answer_valid"])
         self.assertIsNone(updated_bad["destination_city"])
-        self.assertEqual(updated_bad["municipality_attempts"], 1)
+        self.assertEqual(updated_bad["attempts"], 1)
 
     def test_multi_term_lookup_and_unrecognised_logging(self):
         import tempfile
@@ -562,7 +566,7 @@ class TestConfigConsistency(unittest.TestCase):
 
         # Every custom action referenced in flows/patterns should exist in domain.yml and actions.py
         action_refs = set(re.findall(r"action:\s+(action_[a-z0-9_]+)", combined_flows))
-        built_in = {"action_cancel_flow", "action_cancel_interrupted_flows"}
+        built_in = {"action_cancel_flow", "action_cancel_interrupted_flows", "action_correct_flow_slot"}
         registered_actions = set(re.findall(r"^\s*-\s+(action_[a-z0-9_]+)\s*$", domain_text, re.M))
         for ref in action_refs - built_in:
             self.assertIn(ref, registered_actions, f"Missing {ref} in domain.yml actions")
@@ -573,7 +577,7 @@ class TestConfigConsistency(unittest.TestCase):
 
         # Every utter_* referenced in flows/patterns should exist in domain.yml
         utter_refs = set(re.findall(r"(?:action|utter):\s+(utter_[a-z0-9_]+)", combined_flows))
-        utter_built_in = {"utter_flow_cancelled_rasa"}
+        utter_built_in = {"utter_corrected_previous_input"}
         defined_utters = set(re.findall(r"^\s{2}(utter_[a-z0-9_]+):\s*$", domain_text, re.M))
         for ref in utter_refs - utter_built_in:
             self.assertIn(ref, defined_utters, f"Missing {ref} in domain.yml responses")

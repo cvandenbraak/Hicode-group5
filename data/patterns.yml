@@ -18,7 +18,7 @@ flows:
       those must trigger SearchAndReply (pattern_search).
     name: pattern chitchat
     steps:
-      - action: action_handle_chitchat
+      - action: action_answer_free_text
 
   pattern_search:
     description: |
@@ -29,7 +29,15 @@ flows:
     name: pattern search
     run_pattern_completed: false
     steps:
-      - action: action_handle_search_fallback
+      - action: action_answer_free_text
+
+  pattern_human_handoff:
+    description: |
+      The user asks for a human or expresses distress that the bot cannot handle.
+      Give safety help or the right contact instead of a generic refusal.
+    name: pattern human handoff
+    steps:
+      - action: action_handle_human_handoff
 
   pattern_continue_interrupted:
     description: Cleanly drop superseded flows when the user switches to a new topic instead of interrupting later turns.
@@ -40,94 +48,47 @@ flows:
 
   pattern_cancel_flow:
     description: |
-      Handle a cancelled flow. Gibberish, off-topic detours and mid-flow "why?"
-      questions do NOT cancel the active flow: we answer and the flow continues.
-      Only a genuine "stop / never mind" cancels it. If the user cancels while
-      being asked "Is there anything else I can help you with today?" (e.g. by
-      saying "no"), close politely with goodbye.
+      Handle a cancelled flow. Gibberish, off-topic detours, corrections and
+      mid-flow "why?" questions do NOT cancel the active flow: we answer and the
+      flow continues. A new question cancels the flow and is answered. Only a
+      genuine "stop / never mind" just cancels it.
     name: pattern cancel flow
     run_pattern_completed: false
     steps:
-      - action: action_check_cancel_off_topic
+      - action: action_check_cancel
         next:
-          - if: slots.cancel_mode == "gibberish"
-            then:
-              - action: utter_ask_rephrase
-              - set_slots:
-                  - cancel_mode: null
-                next: END
-          - if: slots.cancel_mode == "handled"
+          - if: slots.cancel_mode == "keep"
             then:
               - set_slots:
                   - cancel_mode: null
-                next: END
-          - if: slots.cancel_mode == "off_topic"
-            then:
-              - action: utter_settlenl_scope
-              - set_slots:
-                  - cancel_mode: null
-                  - cancel_was_off_topic: false
                 next: END
           - else: do_cancel
       - id: do_cancel
         action: action_cancel_flow
-        next:
-          - if: context.canceled_name == "offer more help"
-            then:
-              - set_slots:
-                  - cancel_mode: null
-              - action: utter_goodbye
-                next: END
-          - if: context.canceled_name == "refuse credentials action"
-            then:
-              - set_slots:
-                  - cancel_mode: null
-              - action: utter_decline_guide_ack
-                next: END
-          - if: slots.cancel_followup_text
-            then:
-              - set_slots:
-                  - cancel_mode: null
-              - action: action_utter_cancel_followup
-                next: END
-          - else:
-              - set_slots:
-                  - cancel_mode: null
-              - action: utter_flow_cancelled_rasa
-                next: END
+        next: after_cancel
+      - id: after_cancel
+        action: action_after_cancel
+
+  pattern_correction:
+    description: Conversation repair flow for managing user input changes or error corrections
+    name: pattern correction
+    steps:
+      - action: action_correct_flow_slot
+      - action: action_recheck_after_correction
+
+  pattern_skip_question:
+    description: |
+      The user did not answer the open question but said something else.
+      Answer it (or ask them to rephrase) and keep the conversation going.
+    name: pattern skip question
+    steps:
+      - action: action_answer_free_text
 
   pattern_cannot_handle:
     description: |
-      Handle messages the assistant could not understand or that are out of scope.
-      For out-of-scope requests, explain SettleNL's scope; for gibberish or unclear
-      inputs, ask the user to rephrase and after more than two failed attempts,
-      apologise and refer the user to the municipality.
+      Handle messages the assistant could not understand or that are out of scope:
+      answer them if they are in scope after all, explain SettleNL's scope, or ask
+      the user to rephrase (and refer to the municipality after three tries).
     name: pattern cannot handle
-    persisted_slots:
-      - rephrase_count
     steps:
-      - action: action_classify_cannot_handle
-        next:
-          - if: context.reason == "cannot_handle_chitchat" or context.reason == "cannot_handle_not_supported" or slots.cannot_handle_out_of_scope
-            then:
-              - action: utter_settlenl_scope
-              - set_slots:
-                  - cannot_handle_out_of_scope: false
-                next: END
-          - if: slots.cannot_handle_handled
-            then:
-              - set_slots:
-                  - cannot_handle_handled: false
-                next: END
-          - else:
-              - action: action_count_failed_attempt
-                next:
-                  - if: slots.rephrase_count > 2
-                    then:
-                      - action: utter_rephrase_referral
-                      - set_slots:
-                          - rephrase_count: 0
-                        next: END
-                  - else:
-                      - action: utter_ask_rephrase
-                        next: END
+      - action: action_answer_free_text
