@@ -1,8 +1,9 @@
 flows:
   pattern_chitchat:
     description: |
-      Handle genuine casual small talk, such as "how are you?",
-      "thank you", or "you're a funny bot", without disrupting an active flow.
+      Handle ONLY genuine casual small talk or gratitude, such as "how are you?",
+      "thank you", "who are you?", or mid-flow clarification questions like
+      "why do you need to know that?".
 
       Do NOT handle greetings, questions about letters, taxes,
       Dutch terms, permits, moving/DigiD, housing issues, or answers
@@ -12,73 +13,82 @@ flows:
       letters, or unclear inputs like "???", "asdf", "blabla", "zxcvbnm",
       or "mnbvcxz" — those are NOT small talk and must trigger
       CannotHandle (pattern_cannot_handle). Also do NOT start this flow
-      for off-topic informational or "where/how can I..." questions (e.g.
-      "Where can I buy a used bicycle?") — those must trigger
-      SearchAndReply (pattern_search).
+      for off-topic or nonsense requests (e.g. "I would like to order a
+      pizza", "Where can I buy a used bicycle?", "Tell me a joke") —
+      those must trigger SearchAndReply (pattern_search).
     name: pattern chitchat
     steps:
-      - action: utter_free_chitchat_response
+      - action: action_answer_free_text
 
   pattern_search:
     description: |
-      Handle informational questions that are not
-      supported by the assistant's existing flows.
+      Handle informational questions or off-topic / nonsense requests that
+      are not supported by the assistant's existing flows (e.g. "I would like
+      to order a pizza", "Where can I buy a used bicycle?", "What is the
+      weather today?", "Tell me a joke").
     name: pattern search
     run_pattern_completed: false
     steps:
-      - action: utter_settlenl_scope
+      - action: action_answer_free_text
+
+  pattern_human_handoff:
+    description: |
+      The user asks for a human or expresses distress that the bot cannot handle.
+      Give safety help or the right contact instead of a generic refusal.
+    name: pattern human handoff
+    steps:
+      - action: action_handle_human_handoff
+
+  pattern_continue_interrupted:
+    description: Cleanly drop superseded flows when the user switches to a new topic instead of interrupting later turns.
+    name: pattern continue interrupted
+    run_pattern_completed: false
+    steps:
+      - action: action_cancel_interrupted_flows
 
   pattern_cancel_flow:
     description: |
-      Handle a cancelled flow. If the user cancels while being asked
-      "Is there anything else I can help you with today?" (e.g. by saying
-      "no"), close politely with goodbye.
+      Handle a cancelled flow. Gibberish, off-topic detours, corrections and
+      mid-flow "why?" questions do NOT cancel the active flow: we answer and the
+      flow continues. A new question cancels the flow and is answered. Only a
+      genuine "stop / never mind" just cancels it.
     name: pattern cancel flow
     run_pattern_completed: false
     steps:
-      - action: action_cancel_flow
-      - noop: true
+      - action: action_check_cancel
         next:
-          - if: context.canceled_name == "offer more help"
+          - if: slots.cancel_mode == "keep"
             then:
-              - action: utter_goodbye
+              - set_slots:
+                  - cancel_mode: null
                 next: END
-          - if: context.canceled_name == "refuse credentials action" or context.canceled_name == "check permit and registration"
-            then:
-              - action: utter_decline_guide_ack
-                next: END
-          - else:
-              - action: utter_flow_cancelled_rasa
-                next: END
+          - else: do_cancel
+      - id: do_cancel
+        action: action_cancel_flow
+        next: after_cancel
+      - id: after_cancel
+        action: action_after_cancel
+
+  pattern_correction:
+    description: Conversation repair flow for managing user input changes or error corrections
+    name: pattern correction
+    steps:
+      - action: action_correct_flow_slot
+      - action: action_recheck_after_correction
+
+  pattern_skip_question:
+    description: |
+      The user did not answer the open question but said something else.
+      Answer it (or ask them to rephrase) and keep the conversation going.
+    name: pattern skip question
+    steps:
+      - action: action_answer_free_text
 
   pattern_cannot_handle:
     description: |
-      Handle messages the assistant could not understand.
-      Ask the user to rephrase; after more than two failed
-      attempts, apologise and refer the user to the municipality.
+      Handle messages the assistant could not understand or that are out of scope:
+      answer them if they are in scope after all, explain SettleNL's scope, or ask
+      the user to rephrase (and refer to the municipality after three tries).
     name: pattern cannot handle
-    persisted_slots:
-      - rephrase_count
     steps:
-      - noop: true
-        next:
-          - if: context.reason == "cannot_handle_chitchat"
-            then:
-              - action: utter_settlenl_scope
-                next: END
-          - if: context.reason == "cannot_handle_not_supported"
-            then:
-              - action: utter_settlenl_scope
-                next: END
-          - else:
-              - action: action_count_failed_attempt
-                next:
-                  - if: slots.rephrase_count > 2
-                    then:
-                      - action: utter_rephrase_referral
-                      - set_slots:
-                          - rephrase_count: 0
-                        next: END
-                  - else:
-                      - action: utter_ask_rephrase
-                        next: END
+      - action: action_answer_free_text

@@ -58,3 +58,26 @@ To mitigate the risk that LLM-simulated users are overly polite, unrealistically
    - **Overlap**: Issues seen in *both* simulated and human sessions (e.g., double-questions, unclear referrals, missing terms).
    - **Real-user-only insights**: Unexpected phrasings, out-of-scope feature requests, hesitation, or false comprehension revealed only by human think-aloud.
    - **Simulated-only insights**: Edge-case stress tests (e.g., 3× gibberish referrals, DigiD credential safety refusal, all 4 permit/registration branches) that short class sessions did not hit—and critically evaluate whether each simulated-only insight reflects a plausible real-world risk.
+
+---
+
+## 5. Three-Tier Evaluation Architecture (Addressing Sub-assignment 7 Feedback)
+
+To address the limitation of evaluating only with the offline simulator (where `start_flow` and `set_slots` are pre-specified), SettleNL now uses three complementary testing tiers:
+
+1. **Fast offline unit & flow-wiring tests** (`python -m unittest discover -s tests -v`):
+   - `tests/test_actions.py`, `tests/test_multimodal.py`, and `tests/test_personas.py` (`tests/calm_simulator.py`) run offline in seconds with zero LLM latency. They verify custom action logic, fuzzy/typo matching, slot persistence, multimodal OCR/Vision fallbacks, and flow-graph wiring.
+2. **Native Rasa Pro E2E tests with coverage reporting** (`./scripts/run_e2e_tests.sh` → `rasa test e2e --endpoints endpoints.yml --coverage-report tests/e2e_test_cases.yml`):
+   - Sends **raw user utterances only** (no pre-specified flows or slots) through the trained CALM model (`SingleStepLLMCommandGenerator` + `FlowPolicy` + in-process custom actions).
+   - Asserts `flow_started`, `slot_was_set`, `bot_uttered` (including `utter_name`, `text_matches`, and contextual `buttons`), and `bot_did_not_utter` safety checks, and outputs a Rasa flow/command coverage report under `evaluations/e2e_coverage/`.
+3. **Live full-stack synthetic/stress evals & pilot comparison** (`./scripts/eval_live.sh`, `python scripts/compare_evaluations.py`):
+   - Exercises the full Flask + Rasa stack (including screenshot uploads via `/api/send_multimodal`) across 100-case baseline, round-4, and round-5 suites, and compares simulated transcripts against exported pilot participant transcripts.
+
+---
+
+## 6. Context-Aware Dynamic Quick-Reply Buttons
+
+Following Sub-assignment 7 feedback, the bottom suggestion bar in the web UI now adapts dynamically to the current conversation state rather than staying fixed to static starter prompts:
+
+- Every `utter_ask_*` and terminal response in `domain.yml` (plus key single-step custom actions and direct multimodal letter replies) emits native Rasa `buttons` with plain natural-language payloads.
+- `app.py` forwards the latest turn's buttons as `suggestions`, and `frontend/js/app.js` updates the bottom bar (`Suggested replies:` vs. `Try asking:`), includes a subtle `Cancel` escape hatch mid-flow and an `Upload screenshot` shortcut on letter prompts, and persists button state across refreshes while keeping free-text input always available.

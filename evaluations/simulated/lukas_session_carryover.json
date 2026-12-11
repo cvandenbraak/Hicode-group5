@@ -8,27 +8,7 @@
     },
     {
       "sender": "bot",
-      "text": "Are you a citizen of an EU/EEA country or Switzerland?"
-    },
-    {
-      "sender": "user",
-      "text": "Yes"
-    },
-    {
-      "sender": "bot",
-      "text": "Could you tell me which country you are from?"
-    },
-    {
-      "sender": "user",
-      "text": "Sweden"
-    },
-    {
-      "sender": "bot",
-      "text": "Are you planning to stay in the Netherlands for longer than 4 months, or 4 months or less?"
-    },
-    {
-      "sender": "user",
-      "text": "2 years"
+      "text": "Got it—Sweden is an EU/EEA country."
     },
     {
       "sender": "bot",
@@ -44,7 +24,7 @@
     },
     {
       "sender": "bot",
-      "text": "To register in Amsterdam: 1. Book a registration appointment via https://www.amsterdam.nl/en/civil-affairs/moving-amsterdam/ (or call 14 020). 2. Bring a valid passport or ID card, proof of address (rental contract, purchase contract, or signed permission from the main resident), and—if applicable—your residence permit and legalised birth/marriage certificate. 3. After the appointment, you will receive your BSN and proof of registration (bewijs van inschrijving)."
+      "text": "To register in Amsterdam:\n1. Book a registration appointment via https://www.amsterdam.nl/en/civil-affairs/moving-amsterdam/ (or call 14 020).\n2. Bring a valid passport or ID card, proof of address (rental contract, purchase contract, or signed permission from the main resident), and—if applicable—your residence permit and legalised birth/marriage certificate.\n3. After the appointment, you will receive your BSN and proof of registration (bewijs van inschrijving)."
     },
     {
       "sender": "bot",
@@ -96,11 +76,15 @@
     },
     {
       "sender": "user",
-      "text": "Do I need DigiD to report a move to Delft?"
+      "text": "Do I need DigiD to report a move to Delft for work?"
     },
     {
       "sender": "bot",
-      "text": "Are you planning to stay in the Netherlands for longer than 4 months, or 4 months or less?"
+      "text": "Yes—if you are moving from Rotterdam to Delft for work within the Netherlands and already have a BSN, the easiest way to report your move is online with DigiD on your new municipality's website (from 4 weeks before until 5 days after moving). If you are arriving from abroad or do not have a DigiD yet, you will need to book an in-person appointment at the city hall instead. You can start on Delft's page: https://www.delft.nl/verhuizen."
+    },
+    {
+      "sender": "bot",
+      "text": "Would you like me to walk you through the steps for reporting your move?"
     }
   ]
 }

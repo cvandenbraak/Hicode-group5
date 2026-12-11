@@ -1,0 +1,851 @@
+{
+  "Austria": {
+    "eu_eea": true,
+    "aliases": ["austrian", "oostenrijk", "osterreich", "österreich"]
+  },
+  "Belgium": {
+    "eu_eea": true,
+    "aliases": ["belgian", "belgie", "belgië", "belgique"]
+  },
+  "Bulgaria": {
+    "eu_eea": true,
+    "aliases": ["bulgarian", "bulgarije"]
+  },
+  "Croatia": {
+    "eu_eea": true,
+    "aliases": ["croatian", "kroatie", "kroatië", "hrvatska"]
+  },
+  "Cyprus": {
+    "eu_eea": true,
+    "aliases": ["cypriot"]
+  },
+  "Czechia": {
+    "eu_eea": true,
+    "aliases": ["czech republic", "czech", "tsjechie", "tsjechië", "cesko"]
+  },
+  "Denmark": {
+    "eu_eea": true,
+    "aliases": ["danish", "denemarken", "danmark"]
+  },
+  "Estonia": {
+    "eu_eea": true,
+    "aliases": ["estonian", "estland", "eesti"]
+  },
+  "Finland": {
+    "eu_eea": true,
+    "aliases": ["finnish", "suomi"]
+  },
+  "France": {
+    "eu_eea": true,
+    "aliases": ["french", "frankrijk"]
+  },
+  "Germany": {
+    "eu_eea": true,
+    "aliases": ["german", "duitsland", "deutschland", "deutsch", "deutscher", "deutsche"]
+  },
+  "Greece": {
+    "eu_eea": true,
+    "aliases": ["greek", "griekenland", "hellas"]
+  },
+  "Hungary": {
+    "eu_eea": true,
+    "aliases": ["hungarian", "hongarije", "magyarorszag"]
+  },
+  "Iceland": {
+    "eu_eea": true,
+    "aliases": ["icelandic", "ijsland"]
+  },
+  "Ireland": {
+    "eu_eea": true,
+    "aliases": ["irish", "ierland", "eire", "republic of ireland"]
+  },
+  "Italy": {
+    "eu_eea": true,
+    "aliases": ["italian", "italie", "italië", "italia"]
+  },
+  "Latvia": {
+    "eu_eea": true,
+    "aliases": ["latvian", "letland", "latvija"]
+  },
+  "Liechtenstein": {
+    "eu_eea": true,
+    "aliases": ["liechtensteiner"]
+  },
+  "Lithuania": {
+    "eu_eea": true,
+    "aliases": ["lithuanian", "litouwen", "lietuva"]
+  },
+  "Luxembourg": {
+    "eu_eea": true,
+    "aliases": ["luxembourgish", "luxemburg"]
+  },
+  "Malta": {
+    "eu_eea": true,
+    "aliases": ["maltese"]
+  },
+  "Netherlands": {
+    "eu_eea": true,
+    "aliases": ["dutch", "nederland", "holland", "the netherlands"]
+  },
+  "Norway": {
+    "eu_eea": true,
+    "aliases": ["norwegian", "noorwegen", "norge"]
+  },
+  "Poland": {
+    "eu_eea": true,
+    "aliases": ["polish", "polen", "polska"]
+  },
+  "Portugal": {
+    "eu_eea": true,
+    "aliases": ["portuguese"]
+  },
+  "Romania": {
+    "eu_eea": true,
+    "aliases": ["romanian", "roemenie", "roemenië", "romania"]
+  },
+  "Slovakia": {
+    "eu_eea": true,
+    "aliases": ["slovak", "slovakian", "slowakije", "slovensko"]
+  },
+  "Slovenia": {
+    "eu_eea": true,
+    "aliases": ["slovenian", "slovene", "slovenie", "slovenië", "slovenija"]
+  },
+  "Spain": {
+    "eu_eea": true,
+    "aliases": ["spanish", "spanje", "espana", "españa"]
+  },
+  "Sweden": {
+    "eu_eea": true,
+    "aliases": ["swedish", "zweden", "sverige"]
+  },
+  "Switzerland": {
+    "eu_eea": true,
+    "aliases": ["swiss", "zwitserland", "schweiz", "suisse", "svizzera"]
+  },
+
+  "Afghanistan": {
+    "eu_eea": false,
+    "aliases": ["afghan"]
+  },
+  "Albania": {
+    "eu_eea": false,
+    "aliases": ["albanian", "albanie", "albanië", "shqiperia"]
+  },
+  "Algeria": {
+    "eu_eea": false,
+    "aliases": ["algerian", "algerije", "al jazair", "djazair"]
+  },
+  "Andorra": {
+    "eu_eea": false,
+    "aliases": ["andorran"]
+  },
+  "Angola": {
+    "eu_eea": false,
+    "aliases": ["angolan"]
+  },
+  "Antigua and Barbuda": {
+    "eu_eea": false,
+    "aliases": ["antigua", "antiguan"]
+  },
+  "Argentina": {
+    "eu_eea": false,
+    "aliases": ["argentine", "argentinian", "argentinie", "argentinië"]
+  },
+  "Armenia": {
+    "eu_eea": false,
+    "aliases": ["armenian", "armenie", "armenië"]
+  },
+  "Aruba": {
+    "eu_eea": false,
+    "aliases": ["aruban"]
+  },
+  "Australia": {
+    "eu_eea": false,
+    "aliases": ["australian", "aussie", "australie", "australië"]
+  },
+  "Azerbaijan": {
+    "eu_eea": false,
+    "aliases": ["azerbaijani", "azerbeidzjan"]
+  },
+  "Bahamas": {
+    "eu_eea": false,
+    "aliases": ["the bahamas", "bahamian"]
+  },
+  "Bahrain": {
+    "eu_eea": false,
+    "aliases": ["bahraini", "bahrein"]
+  },
+  "Bangladesh": {
+    "eu_eea": false,
+    "aliases": ["bangladeshi"]
+  },
+  "Barbados": {
+    "eu_eea": false,
+    "aliases": ["barbadian"]
+  },
+  "Belarus": {
+    "eu_eea": false,
+    "aliases": ["belarusian", "wit-rusland", "wit rusland"]
+  },
+  "Belize": {
+    "eu_eea": false,
+    "aliases": ["belizean"]
+  },
+  "Benin": {
+    "eu_eea": false,
+    "aliases": ["beninese"]
+  },
+  "Bermuda": {
+    "eu_eea": false,
+    "aliases": ["bermudian"]
+  },
+  "Bhutan": {
+    "eu_eea": false,
+    "aliases": ["bhutanese"]
+  },
+  "Bolivia": {
+    "eu_eea": false,
+    "aliases": ["bolivian"]
+  },
+  "Bonaire": {
+    "eu_eea": false,
+    "aliases": ["bonairian"]
+  },
+  "Bosnia and Herzegovina": {
+    "eu_eea": false,
+    "aliases": ["bosnia", "bosnian", "bosnie", "bosnië"]
+  },
+  "Botswana": {
+    "eu_eea": false,
+    "aliases": ["botswanan"]
+  },
+  "Brazil": {
+    "eu_eea": false,
+    "aliases": ["brazilian", "brazilie", "brazilië", "brasil"]
+  },
+  "Brunei": {
+    "eu_eea": false,
+    "aliases": ["bruneian"]
+  },
+  "Burkina Faso": {
+    "eu_eea": false,
+    "aliases": ["burkinabe"]
+  },
+  "Burundi": {
+    "eu_eea": false,
+    "aliases": ["burundian"]
+  },
+  "Cabo Verde": {
+    "eu_eea": false,
+    "aliases": ["cape verde", "cape verdean", "kaapverdie", "kaapverdië"]
+  },
+  "Cambodia": {
+    "eu_eea": false,
+    "aliases": ["cambodian", "cambodja"]
+  },
+  "Cameroon": {
+    "eu_eea": false,
+    "aliases": ["cameroonian", "kameroen"]
+  },
+  "Canada": {
+    "eu_eea": false,
+    "aliases": ["canadian"]
+  },
+  "Central African Republic": {
+    "eu_eea": false,
+    "aliases": ["central african"]
+  },
+  "Chad": {
+    "eu_eea": false,
+    "aliases": ["chadian", "tsjaad"]
+  },
+  "Chile": {
+    "eu_eea": false,
+    "aliases": ["chilean", "chili"]
+  },
+  "China": {
+    "eu_eea": false,
+    "aliases": ["chinese", "prc", "peoples republic of china"]
+  },
+  "Colombia": {
+    "eu_eea": false,
+    "aliases": ["colombian"]
+  },
+  "Comoros": {
+    "eu_eea": false,
+    "aliases": ["comorian"]
+  },
+  "Congo": {
+    "eu_eea": false,
+    "aliases": ["republic of the congo", "congolese", "dr congo", "drc", "democratic republic of the congo"]
+  },
+  "Costa Rica": {
+    "eu_eea": false,
+    "aliases": ["costa rican"]
+  },
+  "Cote d'Ivoire": {
+    "eu_eea": false,
+    "aliases": ["ivory coast", "ivorian", "ivoorkust", "côte d'ivoire"]
+  },
+  "Cuba": {
+    "eu_eea": false,
+    "aliases": ["cuban"]
+  },
+  "Curacao": {
+    "eu_eea": false,
+    "aliases": ["curaçao", "curacaoan"]
+  },
+  "Djibouti": {
+    "eu_eea": false,
+    "aliases": ["djiboutian"]
+  },
+  "Dominica": {
+    "eu_eea": false,
+    "aliases": ["dominican"]
+  },
+  "Dominican Republic": {
+    "eu_eea": false,
+    "aliases": ["dominicaanse republiek"]
+  },
+  "Ecuador": {
+    "eu_eea": false,
+    "aliases": ["ecuadorian"]
+  },
+  "Egypt": {
+    "eu_eea": false,
+    "aliases": ["egyptian", "egypte", "masr", "misr", "masri"]
+  },
+  "El Salvador": {
+    "eu_eea": false,
+    "aliases": ["salvadoran"]
+  },
+  "Equatorial Guinea": {
+    "eu_eea": false,
+    "aliases": ["equatorial guinean"]
+  },
+  "Eritrea": {
+    "eu_eea": false,
+    "aliases": ["eritrean"]
+  },
+  "Eswatini": {
+    "eu_eea": false,
+    "aliases": ["swaziland", "swazi"]
+  },
+  "Ethiopia": {
+    "eu_eea": false,
+    "aliases": ["ethiopian", "ethiopie", "ethiopië"]
+  },
+  "Faroe Islands": {
+    "eu_eea": false,
+    "aliases": ["faroese"]
+  },
+  "Fiji": {
+    "eu_eea": false,
+    "aliases": ["fijian"]
+  },
+  "Gabon": {
+    "eu_eea": false,
+    "aliases": ["gabonese"]
+  },
+  "Gambia": {
+    "eu_eea": false,
+    "aliases": ["the gambia", "gambian"]
+  },
+  "Georgia": {
+    "eu_eea": false,
+    "aliases": ["georgian", "georgie", "georgië"]
+  },
+  "Ghana": {
+    "eu_eea": false,
+    "aliases": ["ghanaian"]
+  },
+  "Greenland": {
+    "eu_eea": false,
+    "aliases": ["greenlandic", "groenland"]
+  },
+  "Grenada": {
+    "eu_eea": false,
+    "aliases": ["grenadian"]
+  },
+  "Guatemala": {
+    "eu_eea": false,
+    "aliases": ["guatemalan"]
+  },
+  "Guinea": {
+    "eu_eea": false,
+    "aliases": ["guinean"]
+  },
+  "Guinea-Bissau": {
+    "eu_eea": false,
+    "aliases": ["guinea bissau"]
+  },
+  "Guyana": {
+    "eu_eea": false,
+    "aliases": ["guyanese"]
+  },
+  "Haiti": {
+    "eu_eea": false,
+    "aliases": ["haitian", "haïti"]
+  },
+  "Honduras": {
+    "eu_eea": false,
+    "aliases": ["honduran"]
+  },
+  "Hong Kong": {
+    "eu_eea": false,
+    "aliases": ["hongkong", "hong konger"]
+  },
+  "India": {
+    "eu_eea": false,
+    "aliases": ["indian"]
+  },
+  "Indonesia": {
+    "eu_eea": false,
+    "aliases": ["indonesian", "indonesie", "indonesië"]
+  },
+  "Iran": {
+    "eu_eea": false,
+    "aliases": ["iranian", "persian"]
+  },
+  "Iraq": {
+    "eu_eea": false,
+    "aliases": ["iraqi", "irak"]
+  },
+  "Israel": {
+    "eu_eea": false,
+    "aliases": ["israeli", "israël"]
+  },
+  "Jamaica": {
+    "eu_eea": false,
+    "aliases": ["jamaican"]
+  },
+  "Japan": {
+    "eu_eea": false,
+    "aliases": ["japanese"]
+  },
+  "Jordan": {
+    "eu_eea": false,
+    "aliases": ["jordanian", "jordanie", "jordanië", "urdun"]
+  },
+  "Kazakhstan": {
+    "eu_eea": false,
+    "aliases": ["kazakh", "kazachstan"]
+  },
+  "Kenya": {
+    "eu_eea": false,
+    "aliases": ["kenyan", "kenia"]
+  },
+  "Kiribati": {
+    "eu_eea": false,
+    "aliases": []
+  },
+  "Kosovo": {
+    "eu_eea": false,
+    "aliases": ["kosovar", "kosovan"]
+  },
+  "Kuwait": {
+    "eu_eea": false,
+    "aliases": ["kuwaiti", "koeweit"]
+  },
+  "Kyrgyzstan": {
+    "eu_eea": false,
+    "aliases": ["kyrgyz", "kirgizie", "kirgizië"]
+  },
+  "Laos": {
+    "eu_eea": false,
+    "aliases": ["lao", "laotian"]
+  },
+  "Lebanon": {
+    "eu_eea": false,
+    "aliases": ["lebanese", "libanon", "lubnan"]
+  },
+  "Lesotho": {
+    "eu_eea": false,
+    "aliases": ["basotho"]
+  },
+  "Liberia": {
+    "eu_eea": false,
+    "aliases": ["liberian"]
+  },
+  "Libya": {
+    "eu_eea": false,
+    "aliases": ["libyan", "libie", "libië"]
+  },
+  "Macau": {
+    "eu_eea": false,
+    "aliases": ["macao", "macanese"]
+  },
+  "Madagascar": {
+    "eu_eea": false,
+    "aliases": ["malagasy", "madagaskar"]
+  },
+  "Malawi": {
+    "eu_eea": false,
+    "aliases": ["malawian"]
+  },
+  "Malaysia": {
+    "eu_eea": false,
+    "aliases": ["malaysian", "maleisie", "maleisië"]
+  },
+  "Maldives": {
+    "eu_eea": false,
+    "aliases": ["maldivian", "malediven"]
+  },
+  "Mali": {
+    "eu_eea": false,
+    "aliases": ["malian"]
+  },
+  "Marshall Islands": {
+    "eu_eea": false,
+    "aliases": ["marshallese"]
+  },
+  "Mauritania": {
+    "eu_eea": false,
+    "aliases": ["mauritanian", "mauritanie", "mauritanië"]
+  },
+  "Mauritius": {
+    "eu_eea": false,
+    "aliases": ["mauritian"]
+  },
+  "Mexico": {
+    "eu_eea": false,
+    "aliases": ["mexican"]
+  },
+  "Micronesia": {
+    "eu_eea": false,
+    "aliases": ["micronesian"]
+  },
+  "Moldova": {
+    "eu_eea": false,
+    "aliases": ["moldovan", "moldavie", "moldavië"]
+  },
+  "Monaco": {
+    "eu_eea": false,
+    "aliases": ["monegasque"]
+  },
+  "Mongolia": {
+    "eu_eea": false,
+    "aliases": ["mongolian", "mongolie", "mongolië"]
+  },
+  "Montenegro": {
+    "eu_eea": false,
+    "aliases": ["montenegrin"]
+  },
+  "Morocco": {
+    "eu_eea": false,
+    "aliases": ["moroccan", "marokko", "maroc", "maghrib", "al maghrib"]
+  },
+  "Mozambique": {
+    "eu_eea": false,
+    "aliases": ["mozambican"]
+  },
+  "Myanmar": {
+    "eu_eea": false,
+    "aliases": ["burma", "burmese"]
+  },
+  "Namibia": {
+    "eu_eea": false,
+    "aliases": ["namibian", "namibie", "namibië"]
+  },
+  "Nauru": {
+    "eu_eea": false,
+    "aliases": ["nauruan"]
+  },
+  "Nepal": {
+    "eu_eea": false,
+    "aliases": ["nepalese", "nepali"]
+  },
+  "New Zealand": {
+    "eu_eea": false,
+    "aliases": ["new zealander", "kiwi", "nieuw-zeeland", "nieuw zeeland"]
+  },
+  "Nicaragua": {
+    "eu_eea": false,
+    "aliases": ["nicaraguan"]
+  },
+  "Niger": {
+    "eu_eea": false,
+    "aliases": ["nigerien"]
+  },
+  "Nigeria": {
+    "eu_eea": false,
+    "aliases": ["nigerian"]
+  },
+  "North Korea": {
+    "eu_eea": false,
+    "aliases": ["north korean", "noord-korea", "noord korea", "dprk"]
+  },
+  "North Macedonia": {
+    "eu_eea": false,
+    "aliases": ["macedonia", "macedonian", "noord-macedonie", "noord macedonie"]
+  },
+  "Oman": {
+    "eu_eea": false,
+    "aliases": ["omani"]
+  },
+  "Pakistan": {
+    "eu_eea": false,
+    "aliases": ["pakistani"]
+  },
+  "Palau": {
+    "eu_eea": false,
+    "aliases": ["palauan"]
+  },
+  "Palestine": {
+    "eu_eea": false,
+    "aliases": ["palestinian", "palestina"]
+  },
+  "Panama": {
+    "eu_eea": false,
+    "aliases": ["panamanian"]
+  },
+  "Papua New Guinea": {
+    "eu_eea": false,
+    "aliases": ["papua new guinean"]
+  },
+  "Paraguay": {
+    "eu_eea": false,
+    "aliases": ["paraguayan"]
+  },
+  "Peru": {
+    "eu_eea": false,
+    "aliases": ["peruvian"]
+  },
+  "Philippines": {
+    "eu_eea": false,
+    "aliases": ["the philippines", "filipino", "filipina", "philippine", "filipijnen"]
+  },
+  "Puerto Rico": {
+    "eu_eea": false,
+    "aliases": ["puerto rican"]
+  },
+  "Qatar": {
+    "eu_eea": false,
+    "aliases": ["qatari"]
+  },
+  "Russia": {
+    "eu_eea": false,
+    "aliases": ["russian", "rusland", "russian federation"]
+  },
+  "Rwanda": {
+    "eu_eea": false,
+    "aliases": ["rwandan"]
+  },
+  "Saint Kitts and Nevis": {
+    "eu_eea": false,
+    "aliases": ["st kitts and nevis", "saint kitts"]
+  },
+  "Saint Lucia": {
+    "eu_eea": false,
+    "aliases": ["st lucia", "saint lucian"]
+  },
+  "Saint Vincent and the Grenadines": {
+    "eu_eea": false,
+    "aliases": ["st vincent", "saint vincent"]
+  },
+  "Samoa": {
+    "eu_eea": false,
+    "aliases": ["samoan"]
+  },
+  "San Marino": {
+    "eu_eea": false,
+    "aliases": ["sammarinese"]
+  },
+  "Sao Tome and Principe": {
+    "eu_eea": false,
+    "aliases": ["sao tome"]
+  },
+  "Saudi Arabia": {
+    "eu_eea": false,
+    "aliases": ["saudi", "saudi arabian", "saoedi-arabie", "saoedi arabie", "saudia"]
+  },
+  "Senegal": {
+    "eu_eea": false,
+    "aliases": ["senegalese"]
+  },
+  "Serbia": {
+    "eu_eea": false,
+    "aliases": ["serbian", "servie", "servië", "srbija"]
+  },
+  "Seychelles": {
+    "eu_eea": false,
+    "aliases": ["seychellois"]
+  },
+  "Sierra Leone": {
+    "eu_eea": false,
+    "aliases": ["sierra leonean"]
+  },
+  "Singapore": {
+    "eu_eea": false,
+    "aliases": ["singaporean"]
+  },
+  "Sint Maarten": {
+    "eu_eea": false,
+    "aliases": ["st maarten"]
+  },
+  "Solomon Islands": {
+    "eu_eea": false,
+    "aliases": ["solomon islander"]
+  },
+  "Somalia": {
+    "eu_eea": false,
+    "aliases": ["somali", "somalie", "somalië"]
+  },
+  "South Africa": {
+    "eu_eea": false,
+    "aliases": ["south african", "zuid-afrika", "zuid afrika"]
+  },
+  "South Korea": {
+    "eu_eea": false,
+    "aliases": ["korea", "korean", "south korean", "zuid-korea", "zuid korea", "republic of korea"]
+  },
+  "South Sudan": {
+    "eu_eea": false,
+    "aliases": ["south sudanese", "zuid-soedan"]
+  },
+  "Sri Lanka": {
+    "eu_eea": false,
+    "aliases": ["sri lankan"]
+  },
+  "Sudan": {
+    "eu_eea": false,
+    "aliases": ["sudanese", "soedan"]
+  },
+  "Suriname": {
+    "eu_eea": false,
+    "aliases": ["surinamese", "surinam"]
+  },
+  "Syria": {
+    "eu_eea": false,
+    "aliases": ["syrian", "syrie", "syrië", "suriya", "souria"]
+  },
+  "Taiwan": {
+    "eu_eea": false,
+    "aliases": ["taiwanese"]
+  },
+  "Tajikistan": {
+    "eu_eea": false,
+    "aliases": ["tajik", "tadzjikistan"]
+  },
+  "Tanzania": {
+    "eu_eea": false,
+    "aliases": ["tanzanian"]
+  },
+  "Thailand": {
+    "eu_eea": false,
+    "aliases": ["thai"]
+  },
+  "Timor-Leste": {
+    "eu_eea": false,
+    "aliases": ["east timor", "timorese"]
+  },
+  "Togo": {
+    "eu_eea": false,
+    "aliases": ["togolese"]
+  },
+  "Tonga": {
+    "eu_eea": false,
+    "aliases": ["tongan"]
+  },
+  "Trinidad and Tobago": {
+    "eu_eea": false,
+    "aliases": ["trinidad", "trinidadian", "tobagonian"]
+  },
+  "Tunisia": {
+    "eu_eea": false,
+    "aliases": ["tunisian", "tunesie", "tunesië"]
+  },
+  "Turkey": {
+    "eu_eea": false,
+    "aliases": ["turkiye", "türkiye", "turkish", "turkije"]
+  },
+  "Turkmenistan": {
+    "eu_eea": false,
+    "aliases": ["turkmen"]
+  },
+  "Tuvalu": {
+    "eu_eea": false,
+    "aliases": ["tuvaluan"]
+  },
+  "Uganda": {
+    "eu_eea": false,
+    "aliases": ["ugandan", "oeganda"]
+  },
+  "Ukraine": {
+    "eu_eea": false,
+    "aliases": ["ukrainian", "oekraine", "oekraïne"]
+  },
+  "United Arab Emirates": {
+    "eu_eea": false,
+    "aliases": ["uae", "u.a.e.", "emirati", "dubai", "verenigde arabische emiraten"]
+  },
+  "United Kingdom": {
+    "eu_eea": false,
+    "aliases": [
+      "uk",
+      "u.k.",
+      "britain",
+      "great britain",
+      "british",
+      "england",
+      "english",
+      "scotland",
+      "scottish",
+      "wales",
+      "welsh",
+      "northern ireland",
+      "verenigd koninkrijk",
+      "engeland"
+    ]
+  },
+  "United States": {
+    "eu_eea": false,
+    "aliases": [
+      "usa",
+      "u.s.a.",
+      "u.s.",
+      "united states of america",
+      "america",
+      "american",
+      "verenigde staten",
+      "amerika"
+    ]
+  },
+  "Uruguay": {
+    "eu_eea": false,
+    "aliases": ["uruguayan"]
+  },
+  "Uzbekistan": {
+    "eu_eea": false,
+    "aliases": ["uzbek", "oezbekistan"]
+  },
+  "Vanuatu": {
+    "eu_eea": false,
+    "aliases": ["ni-vanuatu"]
+  },
+  "Vatican City": {
+    "eu_eea": false,
+    "aliases": ["vatican", "holy see"]
+  },
+  "Venezuela": {
+    "eu_eea": false,
+    "aliases": ["venezuelan"]
+  },
+  "Vietnam": {
+    "eu_eea": false,
+    "aliases": ["vietnamese", "viet nam"]
+  },
+  "Yemen": {
+    "eu_eea": false,
+    "aliases": ["yemeni", "jemen"]
+  },
+  "Zambia": {
+    "eu_eea": false,
+    "aliases": ["zambian"]
+  },
+  "Zimbabwe": {
+    "eu_eea": false,
+    "aliases": ["zimbabwean"]
+  }
+}

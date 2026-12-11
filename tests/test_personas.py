@@ -62,15 +62,16 @@ class TestRealisticPersonas(unittest.TestCase):
 
         t2 = sim.send_user_turn(
             "Yes",
-            set_slots={"eu_citizen": True},
+            set_slots={"nationality": "Yes"},
         )
         self.assertIn("which country you are from", t2.bot_messages[0].lower())
 
         t2b = sim.send_user_turn(
             "Italyy",
-            set_slots={"nationality": "Italy"},
+            set_slots={"nationality": "Italyy"},
         )
-        self.assertIn("longer than 4 months", t2b.bot_messages[0])
+        self.assertIn("longer than 4 months", "\n".join(t2b.bot_messages).lower())
+        self.assertEqual(t2b.slots_snapshot["nationality"], "Italy")
 
         t3 = sim.send_user_turn(
             "1 year for my master's degree",
@@ -82,7 +83,7 @@ class TestRealisticPersonas(unittest.TestCase):
 
         t4 = sim.send_user_turn(
             "What do you mean? Yes please show me how to register",
-            set_slots={"want_registration_guide": True},
+            set_slots={"want_guide": True},
         )
         self.assertIn("city or municipality", t4.bot_messages[0].lower())
 
@@ -102,7 +103,7 @@ class TestRealisticPersonas(unittest.TestCase):
             start_flow="ask_term_meaning",
             set_slots={"term": "woz waarde"},
         )
-        self.assertIn("official market value", t7.bot_messages[0].lower())
+        self.assertIn("estimated market value", t7.bot_messages[0].lower())
         self.assertEqual(t7.slots_snapshot["last_municipality"], "Nijmegen")
 
         t8 = sim.send_user_turn("No, that's all thanks", start_flow="end_conversation")
@@ -139,7 +140,7 @@ class TestRealisticPersonas(unittest.TestCase):
         self.assertIn("never share your digid", joined2)
         self.assertIn("can't log in", joined2)
 
-        t3 = sim.send_user_turn("Okay, yes please guide me", set_slots={"want_move_guide": True})
+        t3 = sim.send_user_turn("Okay, yes please guide me", set_slots={"want_guide": True})
         joined3 = "\n".join(t3.bot_messages)
         self.assertIn("nijmegen.nl", joined3)
         self.assertIn("within 5 days", joined3)
@@ -172,7 +173,7 @@ class TestRealisticPersonas(unittest.TestCase):
         self.assertIn("lingewaard.nl", joined3)
         self.assertIn("arbeidsinspectie", joined3)
 
-        t4 = sim.send_user_turn("No, I'll check the website myself", set_slots={"want_housing_guide": False})
+        t4 = sim.send_user_turn("No, I'll check the website myself", set_slots={"want_guide": False})
         self.assertIn("check the website whenever you're ready", t4.bot_messages[0].lower())
 
         audit = audit_transcript(sim)
@@ -188,18 +189,13 @@ class TestRealisticPersonas(unittest.TestCase):
             start_flow="check_permit_and_registration",
             set_slots={"municipality": "Utrecht"},
         )
-        self.assertIn("eu/eea", t1.bot_messages[0].lower())
-        t1b = sim.send_user_turn("No", set_slots={"eu_citizen": False})
-        self.assertIn("which country you are from", t1b.bot_messages[0].lower())
-        t1b2 = sim.send_user_turn("Taiwan", set_slots={"nationality": "Taiwan"})
-        self.assertIn("longer than 4 months", t1b2.bot_messages[0].lower())
-        t1c = sim.send_user_turn("3 months", set_slots={"stay_duration": "less_than_4_months"})
-        joined1 = "\n".join(t1c.bot_messages).lower()
+        # Country (Taiwan), duration (3-month) and city (Utrecht) are extracted immediately.
+        joined1 = "\n".join(t1.bot_messages).lower()
         self.assertIn("4 months or less", joined1)
         self.assertIn("rni", joined1)
         self.assertIn("utrecht.nl", joined1)
 
-        t2 = sim.send_user_turn("No guide needed", set_slots={"want_registration_guide": False})
+        t2 = sim.send_user_turn("No guide needed", set_slots={"want_guide": False})
         self.assertIn("anything else", t2.bot_messages[-1].lower())
 
         t3 = sim.send_user_turn("Yes", set_slots={"anything_else": True})
@@ -235,11 +231,12 @@ class TestRealisticPersonas(unittest.TestCase):
         self.assertIn("zuiveringsheffing", t7.bot_messages[0].lower())
 
         t8 = sim.send_user_turn("What about sewage tax?", set_slots={"tax_followup": "another_tax"})
-        self.assertIn("Which local tax", t8.bot_messages[0])
+        self.assertIn("rioolheffing", t8.bot_messages[0].lower())
+        self.assertIn("Utrecht", t8.bot_messages[0])
 
         t9 = sim.send_user_turn(
             "Who pays sewage tax?",
-            set_slots={"tax_type": "sewage_tax", "tax_question_type": "who_pays"},
+            set_slots={"tax_followup": "more_info"},
         )
         self.assertIn("rioolheffing", t9.bot_messages[0].lower())
         self.assertIn("Utrecht", t9.bot_messages[0])
@@ -315,7 +312,7 @@ class TestRealisticPersonas(unittest.TestCase):
         )
         self.assertIn("didn't recognise", t5.bot_messages[0].lower())
         t6 = sim.send_user_turn("qqqwww", set_slots={"term": "qqqwww"})
-        self.assertIn("didn't recognise", t6.bot_messages[0].lower())
+        self.assertIn("didn't recognise", "\n".join(t6.bot_messages).lower())
         t7 = sim.send_user_turn("zzzzzz", set_slots={"term": "zzzzzz"})
         joined7 = "\n".join(t7.bot_messages).lower()
         self.assertIn("still don't recognise that term", joined7)
@@ -325,10 +322,10 @@ class TestRealisticPersonas(unittest.TestCase):
             "Moving to NL, do I need a permit?",
             start_flow="check_permit_and_registration",
         )
-        sim.send_user_turn("Yes", set_slots={"eu_citizen": True})
+        sim.send_user_turn("Yes", set_slots={"nationality": "Yes"})
         sim.send_user_turn("Sweden", set_slots={"nationality": "Sweden"})
         sim.send_user_turn("2 months", set_slots={"stay_duration": "less_than_4_months"})
-        sim.send_user_turn("No guide needed", set_slots={"want_registration_guide": False})
+        sim.send_user_turn("No guide needed", set_slots={"want_guide": False})
         t8 = sim.send_user_turn("no", cancel_active_flow=True)
         self.assertIn("Goodbye", t8.bot_messages[0])
 
@@ -375,12 +372,10 @@ class TestRealisticPersonas(unittest.TestCase):
             start_flow="check_permit_and_registration",
             set_slots={"municipality": "Amsterdam"},
         )
-        sim.send_user_turn("Yes", set_slots={"eu_citizen": True})
-        sim.send_user_turn("Sweden", set_slots={"nationality": "Sweden"})
-        t1c = sim.send_user_turn("2 years", set_slots={"stay_duration": "more_than_4_months"})
-        self.assertIn("amsterdam.nl", "\n".join(t1c.bot_messages).lower())
+        # Country, stay and city are all in the first message: answered straight away.
+        self.assertIn("amsterdam.nl", "\n".join(t1.bot_messages).lower())
 
-        t2 = sim.send_user_turn("Yes, show me registration steps", set_slots={"want_registration_guide": True})
+        t2 = sim.send_user_turn("Yes, show me registration steps", set_slots={"want_guide": True})
         self.assertIn("Amsterdam", "\n".join(t2.bot_messages))
 
         t3 = sim.send_user_turn("Yes", set_slots={"anything_else": True})
@@ -405,13 +400,14 @@ class TestRealisticPersonas(unittest.TestCase):
         )
         self.assertIn("which dutch city or municipality", t5.bot_messages[0].lower())
 
-        # Switching to DigiD move must still ask for origin/duration (not silently reuse 2 years)
+        # A move from a Dutch city: already living here, so no length-of-stay question.
         t6 = sim.send_user_turn(
-            "Do I need DigiD to report a move to Delft?",
+            "Do I need DigiD to report a move to Delft for work?",
             start_flow="check_digid_move",
             set_slots={"destination_city": "Delft", "origin_city": "Rotterdam", "move_reason": "work"},
         )
-        self.assertIn("longer than 4 months", t6.bot_messages[0].lower())
+        self.assertIn("digid", t6.bot_messages[0].lower())
+        self.assertIn("delft", t6.bot_messages[0].lower())
 
         audit = audit_transcript(sim)
         self._maybe_print("Lukas (Session Carryover)", sim, audit)
@@ -474,6 +470,242 @@ class TestRealisticPersonas(unittest.TestCase):
         audit = audit_transcript(sim)
         self._maybe_print("Pilot Low-English ESL", sim, audit)
         self.assertEqual(audit["ux_issues"], [])
+
+    def test_11_clemens_polan_typo_direct_and_recovery(self):
+        """Clemens feedback: 'Polan' directly on EU question AND 'No' -> 'Polan' recovery."""
+        # Case A: User writes "Polan" directly when asked if EU/EEA citizen
+        sim_direct = CalmSimulator()
+        t1 = sim_direct.send_user_turn(
+            "Moving to the NL, do I need a permit?",
+            start_flow="check_permit_and_registration",
+        )
+        self.assertIn("eu/eea", t1.bot_messages[0].lower())
+
+        t2 = sim_direct.send_user_turn("Polan", set_slots={"nationality": "Polan"})
+        joined2 = "\n".join(t2.bot_messages)
+        self.assertIn("Poland", joined2)
+        self.assertIn("longer than 4 months", joined2.lower())
+        self.assertTrue(t2.slots_snapshot["eu_citizen"])
+        self.assertEqual(t2.slots_snapshot["nationality"], "Poland")
+
+        t3 = sim_direct.send_user_turn("1 year", set_slots={"stay_duration": "more_than_4_months"})
+        joined3 = "\n".join(t3.bot_messages).lower()
+        self.assertIn("as a citizen of poland", joined3)
+        self.assertIn("do not need a residence permit", joined3)
+        self.assertIn("brp", joined3)
+
+        audit_direct = audit_transcript(sim_direct)
+        self._maybe_print("Clemens Polan Direct", sim_direct, audit_direct)
+        self.assertEqual(audit_direct["ux_issues"], [])
+
+        # Case B: User says "No" first, then "Polan" as nationality -> recovers EU=True & Poland
+        sim_rec = CalmSimulator()
+        sim_rec.send_user_turn(
+            "Moving to the NL, do I need a permit?",
+            start_flow="check_permit_and_registration",
+        )
+        sim_rec.send_user_turn("No", set_slots={"nationality": "No"})
+        t2_rec = sim_rec.send_user_turn("Polan", set_slots={"nationality": "Polan"})
+        self.assertTrue(t2_rec.slots_snapshot["eu_citizen"])
+        self.assertEqual(t2_rec.slots_snapshot["nationality"], "Poland")
+        t3_rec = sim_rec.send_user_turn("6 mnths", set_slots={"stay_duration": "more_than_4_months"})
+        joined3_rec = "\n".join(t3_rec.bot_messages).lower()
+        self.assertIn("as a citizen of poland", joined3_rec)
+        self.assertIn("do not need a residence permit", joined3_rec)
+
+        audit_rec = audit_transcript(sim_rec)
+        self._maybe_print("Clemens Polan Recovery", sim_rec, audit_rec)
+        self.assertEqual(audit_rec["ux_issues"], [])
+
+    def test_12_clemens_pizza_nonsense_top_level_and_mid_flow(self):
+        """Clemens feedback: 'I would like to order a pizza' handled consistently everywhere."""
+        sim = CalmSimulator()
+
+        # 1. Top-level via all 3 fallback patterns -> ALL consistently explain scope (never "Thanks!")
+        for pat in ("pattern_search", "pattern_chitchat", "pattern_cannot_handle"):
+            turn = sim.send_user_turn("I would like to order a pizza", start_flow=pat)
+            joined = "\n".join(turn.bot_messages).lower()
+            self.assertIn("can't help with that specific request", joined, pat)
+            self.assertNotIn("thanks!", joined, pat)
+
+        # 2. Mid-flow during check_permit_and_registration (EU, nationality, stay_duration, municipality)
+        sim.send_user_turn(
+            "Moving to the NL, do I need a permit?",
+            start_flow="check_permit_and_registration",
+        )
+        t_eu = sim.send_user_turn(
+            "I would like to order a pizza",
+            set_slots={"nationality": "I would like to order a pizza"},
+        )
+        joined_eu = "\n".join(t_eu.bot_messages).lower()
+        self.assertIn("can't help with that specific request", joined_eu)
+        self.assertNotIn("pizza", joined_eu)
+
+        sim.send_user_turn("Yes", set_slots={"nationality": "Yes"})
+        t_nat = sim.send_user_turn(
+            "I would like to order a pizza",
+            set_slots={"nationality": "I would like to order a pizza"},
+        )
+        joined_nat = "\n".join(t_nat.bot_messages).lower()
+        self.assertIn("can't help with that specific request", joined_nat)
+        self.assertNotIn("pizza", joined_nat)
+
+        sim.send_user_turn("Polan", set_slots={"nationality": "Polan"})
+        t_dur = sim.send_user_turn(
+            "I would like to order a pizza",
+            set_slots={"stay_duration": "more_than_4_months"},
+        )
+        joined_dur = "\n".join(t_dur.bot_messages).lower()
+        self.assertIn("can't help with that specific request", joined_dur)
+        self.assertIn("4 months", joined_dur)
+
+        sim.send_user_turn("1 year", set_slots={"stay_duration": "more_than_4_months"})
+        t_guide = sim.send_user_turn(
+            "I would like to order a pizza",
+            set_slots={"want_guide": False},
+        )
+        joined_guide = "\n".join(t_guide.bot_messages).lower()
+        self.assertIn("can't help with that specific request", joined_guide)
+        self.assertNotIn("check the website whenever you're ready", joined_guide)
+
+        sim.send_user_turn("Yes", set_slots={"want_guide": True})
+        t_city = sim.send_user_turn(
+            "I would like to order a pizza",
+            set_slots={"municipality": "I would like to order a pizza"},
+        )
+        joined_city = "\n".join(t_city.bot_messages).lower()
+        self.assertIn("can't help with that specific request", joined_city)
+        self.assertNotIn("pizza.nl", joined_city)
+        self.assertNotIn("iwouldliketoorderapizza", joined_city)
+
+        sim.send_user_turn("Nijmeegn", set_slots={"municipality": "Nijmeegn"})
+
+        # 3. Mid-flow on offer_more_help ("Is there anything else?")
+        t_any = sim.send_user_turn(
+            "I would like to order a pizza",
+            set_slots={"anything_else": False},
+        )
+        joined_any = "\n".join(t_any.bot_messages).lower()
+        self.assertIn("can't help with that specific request", joined_any)
+        self.assertNotIn("goodbye", joined_any)
+        sim.send_user_turn("No thanks", set_slots={"anything_else": False})
+
+        # 4. Mid-flow on ask_tax_info followup
+        sim.send_user_turn(
+            "What is waste tax?",
+            start_flow="ask_tax_info",
+            set_slots={"tax_type": "waste_tax", "tax_question_type": "what_is_it"},
+        )
+        t_tax = sim.send_user_turn(
+            "I would like to order a pizza",
+            set_slots={"tax_followup": "confirm_understanding"},
+        )
+        joined_tax = "\n".join(t_tax.bot_messages).lower()
+        self.assertIn("can't help with that specific request", joined_tax)
+        self.assertNotIn("glad that helped", joined_tax)
+
+        audit = audit_transcript(sim)
+        self._maybe_print("Clemens Pizza Nonsense", sim, audit)
+        self.assertEqual(audit["ux_issues"], [])
+
+    def test_13_subassignment7_screenshot_regressions(self):
+        """Covers all 4 real live bugs from Clemens's Sub-assignment 7 screenshots."""
+        # 1. 'Yes I would like to order a pizza' at offer_more_help (via anything_else, cancel, end_conversation)
+        #    and 'I would like to order a pizza' hitting greet_user
+        sim_pizza = CalmSimulator()
+        t_greet = sim_pizza.send_user_turn("I would like to order a pizza", start_flow="greet_user")
+        self.assertIn("can't help with that specific request", t_greet.bot_messages[0].lower())
+        self.assertNotIn("hi! i'm settlenl", t_greet.bot_messages[0].lower())
+
+        sim_pizza.send_user_turn(
+            "What is waste tax?",
+            start_flow="ask_tax_info",
+            set_slots={"tax_type": "waste_tax", "tax_question_type": "what_is_it"},
+        )
+        sim_pizza.send_user_turn("Got it, thanks", set_slots={"tax_followup": "confirm_understanding"})
+        t_yes_pizza = sim_pizza.send_user_turn(
+            "Yes I would like to order a pizza",
+            set_slots={"anything_else": False},
+        )
+        self.assertIn("can't help with that specific request", "\n".join(t_yes_pizza.bot_messages).lower())
+        self.assertNotIn("goodbye", "\n".join(t_yes_pizza.bot_messages).lower())
+
+        t_cancel_pizza = sim_pizza.send_user_turn(
+            "Yes I would like to order a pizza",
+            cancel_active_flow=True,
+        )
+        self.assertIn("can't help with that specific request", "\n".join(t_cancel_pizza.bot_messages).lower())
+        self.assertNotIn("goodbye", "\n".join(t_cancel_pizza.bot_messages).lower())
+
+        t_end_pizza = sim_pizza.send_user_turn(
+            "Yes I would like to order a pizza",
+            start_flow="end_conversation",
+        )
+        self.assertIn("can't help with that specific request", "\n".join(t_end_pizza.bot_messages).lower())
+        self.assertNotIn("goodbye", "\n".join(t_end_pizza.bot_messages).lower())
+        self.assertEqual(audit_transcript(sim_pizza)["ux_issues"], [])
+
+        # 2. Tax 'separate vs included' follow-up (Sub-assignment 7 Page 1)
+        sim_tax = CalmSimulator()
+        t_term = sim_tax.send_user_turn(
+            "Hi there I have received a document and it says 'aanslag gemeentelijke belastingen' what does this mean",
+            start_flow="ask_term_meaning",
+            set_slots={"term": "aanslag gemeentelijke belastingen"},
+        )
+        self.assertIn("municipal tax bill", t_term.bot_messages[0].lower())
+
+        t_sep = sim_tax.send_user_turn(
+            "Wait I don't really get it so do I need to pay a separate waste collection and sewage tax on top of that?",
+            start_flow="ask_tax_info",
+            set_slots={"tax_type": "municipal_taxes"},
+        )
+        self.assertIn("combined into that single annual", t_sep.bot_messages[0].lower())
+        self.assertIn("waterschapsbelasting", t_sep.bot_messages[0].lower())
+
+        t_inc = sim_tax.send_user_turn(
+            "No I meant are those things included in the 'aanslag gemeentelijke belastingen' or not",
+            set_slots={"tax_followup": "more_info"},
+        )
+        self.assertIn("do not pay them separately", t_inc.bot_messages[0].lower())
+        self.assertEqual(audit_transcript(sim_tax)["ux_issues"], [])
+
+        # 3. Moving from India to Eindhoven for ASML & DigiD (Sub-assignment 7 Page 3)
+        sim_india = CalmSimulator()
+        t_start = sim_india.send_user_turn(
+            "Hello I am from India and I am going to move to the Netherlands and I have some issues with figuring out how DigiD works. Can you help me?",
+            start_flow="check_digid_move",
+        )
+        # Should already extract India and ask destination city directly!
+        self.assertEqual(t_start.slots_snapshot["origin_city"], "India")
+        self.assertIn("moving to", t_start.bot_messages[0].lower())
+
+        t_dest = sim_india.send_user_turn("Eindhoven", set_slots={"destination_city": "Eindhoven"})
+        self.assertIn("reason", t_dest.bot_messages[0].lower())
+
+        t_reason = sim_india.send_user_turn(
+            "I am gonna work at ASML, but I will live in Eindhoven",
+            set_slots={"move_reason": "I am gonna work at ASML, but I will live in Eindhoven"},
+        )
+        self.assertEqual(t_reason.slots_snapshot["move_reason"], "work")
+        self.assertIn("4 months", t_reason.bot_messages[0].lower())
+
+        t_eval = sim_india.send_user_turn(
+            "Yes, longer than 4 months",
+            set_slots={"stay_duration": "more_than_4_months"},
+        )
+        joined_eval = "\n".join(t_eval.bot_messages).lower()
+        self.assertNotIn("within the netherlands", joined_eval)
+        self.assertIn("from abroad", joined_eval)
+        self.assertIn("eindhoven", joined_eval)
+        self.assertIn("digid.nl", joined_eval)
+
+        t_guide = sim_india.send_user_turn("Yes please walk me through it", set_slots={"want_guide": True})
+        joined_guide = "\n".join(t_guide.bot_messages).lower()
+        self.assertIn("register in person first", joined_guide)
+        self.assertIn("digid.nl", joined_guide)
+        self.assertNotIn("deregister at your old dutch municipality", joined_guide)
+
+        self.assertEqual(audit_transcript(sim_india)["ux_issues"], [])
 
 
 if __name__ == "__main__":

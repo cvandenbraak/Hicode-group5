@@ -1,0 +1,2008 @@
+{
+  "total": 100,
+  "passed": 99,
+  "failed": 1,
+  "pass_rate": 99.0,
+  "elapsed_s": 56.1,
+  "by_category": {
+    "allowances_terms": {
+      "passed": 10,
+      "total": 10
+    },
+    "conversation": {
+      "passed": 9,
+      "total": 10
+    },
+    "digid_moving": {
+      "passed": 15,
+      "total": 15
+    },
+    "housing": {
+      "passed": 12,
+      "total": 12
+    },
+    "letters_glossary": {
+      "passed": 15,
+      "total": 15
+    },
+    "out_of_scope_guards": {
+      "passed": 8,
+      "total": 8
+    },
+    "permits_registration": {
+      "passed": 15,
+      "total": 15
+    },
+    "taxes": {
+      "passed": 15,
+      "total": 15
+    }
+  },
+  "results": [
+    {
+      "case_id": "A01",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.12,
+      "transcript": [
+        {
+          "user": "How can I find out if I can befenit from rent support money?",
+          "has_screenshot": false,
+          "bot": [
+            "In the Netherlands, income-based government allowances are called **toeslagen** and are handled by **Dienst Toeslagen** (**toeslagen.nl**). The main ones for newcomers are:\n• **Huurtoeslag (rent support / rent allowance):** helps pay rent if you are 18+, registered in the BRP at the address, live in an **independent living space** (*zelfstandige woonruimte* with its own entrance, kitchen, and toilet—not a shared room), and meet income, savings, and rent limits (plus EU/EEA citizenship or a qualifying residence permit).\n• **Zorgtoeslag (healthcare allowance):** helps pay mandatory Dutch basic health insurance if you are 18+ and your income/savings are below the threshold.",
+            "**How to check if you qualify:**\n1. Go to **toeslagen.nl** and run the free anonymous trial calculation (**Proefberekening toeslagen**).\n2. If eligible, log in to **Mijn Toeslagen** with your **DigiD** to apply."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "A02",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.94,
+      "transcript": [
+        {
+          "user": "Can you explain what toeslagen means?",
+          "has_screenshot": false,
+          "bot": [
+            "'Toeslagen' are monthly income-based government allowances paid by **Dienst Toeslagen** (toeslagen.nl) to help cover living costs. The most common for newcomers are **huurtoeslag** (rent allowance) and **zorgtoeslag** (healthcare allowance). You can check if you qualify with a free trial calculation ('proefberekening') at toeslagen.nl and apply using DigiD.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "A03",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.84,
+      "transcript": [
+        {
+          "user": "Can I get huurtoeslag as a student?",
+          "has_screenshot": false,
+          "bot": [
+            "In the Netherlands, income-based government allowances are called **toeslagen** and are handled by **Dienst Toeslagen** (**toeslagen.nl**). The main ones for newcomers are:\n• **Huurtoeslag (rent support / rent allowance):** helps pay rent if you are 18+, registered in the BRP at the address, live in an **independent living space** (*zelfstandige woonruimte* with its own entrance, kitchen, and toilet—not a shared room), and meet income, savings, and rent limits (plus EU/EEA citizenship or a qualifying residence permit).\n• **Zorgtoeslag (healthcare allowance):** helps pay mandatory Dutch basic health insurance if you are 18+ and your income/savings are below the threshold.",
+            "**How to check if you qualify:**\n1. Go to **toeslagen.nl** and run the free anonymous trial calculation (**Proefberekening toeslagen**).\n2. If eligible, log in to **Mijn Toeslagen** with your **DigiD** to apply."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "A04",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.14,
+      "transcript": [
+        {
+          "user": "How do I apply for zorgtoeslag?",
+          "has_screenshot": false,
+          "bot": [
+            "In the Netherlands, income-based government allowances are called **toeslagen** and are handled by **Dienst Toeslagen** (**toeslagen.nl**). The main ones for newcomers are:\n• **Huurtoeslag (rent support / rent allowance):** helps pay rent if you are 18+, registered in the BRP at the address, live in an **independent living space** (*zelfstandige woonruimte* with its own entrance, kitchen, and toilet—not a shared room), and meet income, savings, and rent limits (plus EU/EEA citizenship or a qualifying residence permit).\n• **Zorgtoeslag (healthcare allowance):** helps pay mandatory Dutch basic health insurance if you are 18+ and your income/savings are below the threshold.",
+            "**How to check if you qualify:**\n1. Go to **toeslagen.nl** and run the free anonymous trial calculation (**Proefberekening toeslagen**).\n2. If eligible, log in to **Mijn Toeslagen** with your **DigiD** to apply."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "A05",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.88,
+      "transcript": [
+        {
+          "user": "What is MijnOverheid and Berichtenbox?",
+          "has_screenshot": false,
+          "bot": [
+            "Here is what I can help you with:\n1. **Official letters & Dutch terms**: explain terms like 'aanslag gemeentelijke belastingen', 'BRP', or 'kwijtschelding', or read a letter you paste here.\n2. **Local taxes**: answer questions about waste tax, sewage tax, property tax (OZB), water board tax, payment plans, and tax remission.\n3. **Moving to the Netherlands**: check whether you likely need a residence permit and whether to register in the BRP or RNI.\n4. **Reporting a move & DigiD**: check when you need DigiD to report a move and guide you through the steps (without ever asking for your login details).\n5. **Housing & landlord issues**: point you to the right municipal reporting desk instead of the police for issues like overcrowding or employer deductions.",
+            "Which of these would you like help with?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "A06",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.08,
+      "transcript": [
+        {
+          "user": "What is the Belastingdienst?",
+          "has_screenshot": false,
+          "bot": [
+            "Municipal taxes (gemeentelijke belastingen) usually combine local charges such as waste tax (afvalstoffenheffing), sewage tax (rioolheffing), and—for homeowners—property tax (OZB). Rates are set yearly per municipality.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "A07",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.98,
+      "transcript": [
+        {
+          "user": "What is the IND?",
+          "has_screenshot": false,
+          "bot": [
+            "The 'IND' (Immigratie- en Naturalisatiedienst) is the Dutch immigration authority. It handles visas, residence permits, and Dutch citizenship applications.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "A08",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.04,
+      "transcript": [
+        {
+          "user": "What does zorgverzekering mean?",
+          "has_screenshot": false,
+          "bot": [
+            "'Zorgverzekering' (or 'basisverzekering') is mandatory Dutch basic health insurance. If you live or work in the Netherlands (under BRP/employment rules), you generally must take out a Dutch policy within 4 months.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "A09",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.0,
+      "transcript": [
+        {
+          "user": "What is a huisarts?",
+          "has_screenshot": false,
+          "bot": [
+            "A 'huisarts' is your general practitioner (family doctor) in the Netherlands. You normally register with a local huisarts near your home and need a referral from them before seeing a hospital specialist.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "A10",
+      "category": "allowances_terms",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.94,
+      "transcript": [
+        {
+          "user": "What does inschrijving mean?",
+          "has_screenshot": false,
+          "bot": [
+            "'Inschrijving' means official registration—usually registering your address at the municipality in the BRP (Basisregistratie Personen), which is required within 5 days of arrival if you stay in the Netherlands for more than 4 months and gives you your BSN.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C01",
+      "category": "conversation",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.82,
+      "transcript": [
+        {
+          "user": "hi",
+          "has_screenshot": false,
+          "bot": [
+            "Hi! I'm SettleNL. I help newcomers to the Netherlands understand official Dutch letters and terms, local taxes, permits and municipal registration, DigiD and reporting a move, and where to report housing issues. What can I help you with today?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C02",
+      "category": "conversation",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.81,
+      "transcript": [
+        {
+          "user": "What can you do?",
+          "has_screenshot": false,
+          "bot": [
+            "Here is what I can help you with:\n1. **Official letters & Dutch terms**: explain terms like 'aanslag gemeentelijke belastingen', 'BRP', or 'kwijtschelding', or read a letter you paste here.\n2. **Local taxes**: answer questions about waste tax, sewage tax, property tax (OZB), water board tax, payment plans, and tax remission.\n3. **Moving to the Netherlands**: check whether you likely need a residence permit and whether to register in the BRP or RNI.\n4. **Reporting a move & DigiD**: check when you need DigiD to report a move and guide you through the steps (without ever asking for your login details).\n5. **Housing & landlord issues**: point you to the right municipal reporting desk instead of the police for issues like overcrowding or employer deductions.",
+            "Which of these would you like help with?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C03",
+      "category": "conversation",
+      "passed": true,
+      "failures": [],
+      "duration_s": 4.78,
+      "transcript": [
+        {
+          "user": "How can I check waste tax?",
+          "has_screenshot": false,
+          "bot": [
+            "Waste tax (afvalstoffenheffing) is a local municipal charge that pays for collecting and processing household waste. The amount depends on your municipality and usually on the number of people registered at your address.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        },
+        {
+          "user": "Actually, what is DigiD?",
+          "has_screenshot": false,
+          "bot": [
+            "Let's move on to DigiD.",
+            "**DigiD** (Digital Identity) is your personal login for Dutch government websites—such as your municipality, Belastingdienst (taxes), Dienst Toeslagen, MijnOverheid, and healthcare portals.",
+            "**How to start using DigiD:**\n1. First register in the municipal **BRP** so you have a **BSN** and a registered Dutch address.\n2. Go to **digid.nl** and apply using your BSN, date of birth, Dutch postcode, email, and mobile number.\n3. Within about **3 working days**, DigiD mails an activation letter to your Dutch address—enter that code at **digid.nl** (or in the DigiD app) to activate it.\n4. **Safety reminder:** Never share your DigiD username, password, or SMS/activation codes with anyone.",
+            "Would you also like to check whether you need DigiD to report a specific move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C04",
+      "category": "conversation",
+      "passed": true,
+      "failures": [],
+      "duration_s": 4.12,
+      "transcript": [
+        {
+          "user": "Where can I report a landlord issue?",
+          "has_screenshot": false,
+          "bot": [
+            "Which Dutch city or municipality do you live in (or are moving to)?"
+          ]
+        },
+        {
+          "user": "Forget that, what does kwijtschelding mean?",
+          "has_screenshot": false,
+          "bot": [
+            "Let's move on to your new question.",
+            "'Kwijtschelding' means tax remission or waiver: if you have a low income and little savings, you can apply to have local taxes (like waste and sewage tax) partially or fully cancelled.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C05",
+      "category": "conversation",
+      "passed": true,
+      "failures": [],
+      "duration_s": 2.32,
+      "transcript": [
+        {
+          "user": "What is rioolheffing?",
+          "has_screenshot": false,
+          "bot": [
+            "'Rioolheffing' is the local sewage charge. It pays for maintaining the sewer system that drains rainwater and wastewater from homes.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        },
+        {
+          "user": "thanks!",
+          "has_screenshot": false,
+          "bot": [
+            "You're welcome! I'm here whenever you have a question about official Dutch letters or terms, local taxes, permits and registration, DigiD/moving, or housing issues."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C06",
+      "category": "conversation",
+      "passed": true,
+      "failures": [],
+      "duration_s": 2.27,
+      "transcript": [
+        {
+          "user": "What is afvalstoffenheffing?",
+          "has_screenshot": false,
+          "bot": [
+            "'Afvalstoffenheffing' is the local waste tax. It pays for collecting and processing household waste, and is charged to the people registered at an address.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        },
+        {
+          "user": "bye",
+          "has_screenshot": false,
+          "bot": [
+            "Alright! Good luck, and feel free to come back anytime if you have another question. Goodbye!"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C07",
+      "category": "conversation",
+      "passed": false,
+      "failures": [
+        "turn 3: missing expected keyword (any of ['germany', '4 months'])",
+        "turn 3: contained forbidden phrase 'i didn't receive a proper response'"
+      ],
+      "duration_s": 4.67,
+      "transcript": [
+        {
+          "user": "I am moving to the Netherlands",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "Why do you need to know if I'm an EU citizen?",
+          "has_screenshot": false,
+          "bot": [
+            "I ask because EU/EEA and Swiss citizens do not need a Dutch residence permit, whereas non-EU citizens staying longer than 4 months usually do.",
+            "No problem! You can check the website whenever you're ready."
+          ]
+        },
+        {
+          "user": "Germany",
+          "has_screenshot": false,
+          "bot": [
+            "I didn't receive a proper response. Please try again."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C08",
+      "category": "conversation",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.56,
+      "transcript": [
+        {
+          "user": "Who are you?",
+          "has_screenshot": false,
+          "bot": [
+            "I'm SettleNL, an assistant that helps newcomers in the Netherlands with official Dutch letters and terms, local taxes, permits and registration, DigiD/moving, and housing issues."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C09",
+      "category": "conversation",
+      "passed": true,
+      "failures": [],
+      "duration_s": 7.62,
+      "transcript": [
+        {
+          "user": "Tell me about rental taxes",
+          "has_screenshot": false,
+          "bot": [
+            "If you live in rental housing in the Netherlands, the main local taxes you may pay as a tenant are:\n• **Waste tax (afvalstoffenheffing):** charged yearly by your municipality to the residents registered at the address.\n• **Water board tax (waterschapsbelasting — resident share / zuiveringsheffing):** charged yearly by your regional water authority (waterschap) for wastewater treatment and water management.\n• **Sewage tax (rioolheffing):** depends on the municipality—some charge only the property owner, while others charge tenants a user share.\n• **Property tax (OZB):** paid only by the **property owner/landlord**, not by residential tenants.\nCheck your rental contract too: sometimes waste or water charges are already included in your monthly service costs (servicekosten), and low-income tenants can apply for tax remission (kwijtschelding).\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        },
+        {
+          "user": "What about rent support money?",
+          "has_screenshot": false,
+          "bot": [
+            "'Huurtoeslag' is a monthly government rent allowance from Dienst Toeslagen (toeslagen.nl) for residents with lower incomes who rent an independent living space (zelfstandige woonruimte) below the rent limit. You can check your eligibility with a free trial calculation ('proefberekening') at toeslagen.nl and apply with DigiD.",
+            "Let's talk about rent support money instead."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "C10",
+      "category": "conversation",
+      "passed": true,
+      "failures": [],
+      "duration_s": 7.5,
+      "transcript": [
+        {
+          "user": "Explain aanslag gemeentelijke belastingen",
+          "has_screenshot": false,
+          "bot": [
+            "The term 'aanslag gemeentelijke belastingen' is the official municipal tax bill. It usually covers local charges such as waste collection (afvalstoffenheffing), sewage (rioolheffing), and—if you own a home—property tax (OZB).\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        },
+        {
+          "user": "And how do I set up DigiD?",
+          "has_screenshot": false,
+          "bot": [
+            "**DigiD** (Digital Identity) is your personal login for Dutch government websites—such as your municipality, Belastingdienst (taxes), Dienst Toeslagen, MijnOverheid, and healthcare portals.",
+            "**How to start using DigiD:**\n1. First register in the municipal **BRP** so you have a **BSN** and a registered Dutch address.\n2. Go to **digid.nl** and apply using your BSN, date of birth, Dutch postcode, email, and mobile number.\n3. Within about **3 working days**, DigiD mails an activation letter to your Dutch address—enter that code at **digid.nl** (or in the DigiD app) to activate it.\n4. **Safety reminder:** Never share your DigiD username, password, or SMS/activation codes with anyone.",
+            "Would you also like to check whether you need DigiD to report a specific move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D01",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.06,
+      "transcript": [
+        {
+          "user": "What is DigiD and how can I start using it?",
+          "has_screenshot": false,
+          "bot": [
+            "**DigiD** (Digital Identity) is your personal login for Dutch government websites—such as your municipality, Belastingdienst (taxes), Dienst Toeslagen, MijnOverheid, and healthcare portals.",
+            "**How to start using DigiD:**\n1. First register in the municipal **BRP** so you have a **BSN** and a registered Dutch address.\n2. Go to **digid.nl** and apply using your BSN, date of birth, Dutch postcode, email, and mobile number.\n3. Within about **3 working days**, DigiD mails an activation letter to your Dutch address—enter that code at **digid.nl** (or in the DigiD app) to activate it.\n4. **Safety reminder:** Never share your DigiD username, password, or SMS/activation codes with anyone.",
+            "Would you also like to check whether you need DigiD to report a specific move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D02",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.04,
+      "transcript": [
+        {
+          "user": "How can I set up DigiD?",
+          "has_screenshot": false,
+          "bot": [
+            "**DigiD** (Digital Identity) is your personal login for Dutch government websites—such as your municipality, Belastingdienst (taxes), Dienst Toeslagen, MijnOverheid, and healthcare portals.",
+            "**How to start using DigiD:**\n1. First register in the municipal **BRP** so you have a **BSN** and a registered Dutch address.\n2. Go to **digid.nl** and apply using your BSN, date of birth, Dutch postcode, email, and mobile number.\n3. Within about **3 working days**, DigiD mails an activation letter to your Dutch address—enter that code at **digid.nl** (or in the DigiD app) to activate it.\n4. **Safety reminder:** Never share your DigiD username, password, or SMS/activation codes with anyone.",
+            "Would you also like to check whether you need DigiD to report a specific move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D03",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.94,
+      "transcript": [
+        {
+          "user": "What exactly is DigiD?",
+          "has_screenshot": false,
+          "bot": [
+            "**DigiD** (Digital Identity) is your personal login for Dutch government websites—such as your municipality, Belastingdienst (taxes), Dienst Toeslagen, MijnOverheid, and healthcare portals.",
+            "**How to start using DigiD:**\n1. First register in the municipal **BRP** so you have a **BSN** and a registered Dutch address.\n2. Go to **digid.nl** and apply using your BSN, date of birth, Dutch postcode, email, and mobile number.\n3. Within about **3 working days**, DigiD mails an activation letter to your Dutch address—enter that code at **digid.nl** (or in the DigiD app) to activate it.\n4. **Safety reminder:** Never share your DigiD username, password, or SMS/activation codes with anyone.",
+            "Would you also like to check whether you need DigiD to report a specific move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D04",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 7.62,
+      "transcript": [
+        {
+          "user": "I'm moving to Nijmegen. Do I need DigiD to report it?",
+          "has_screenshot": false,
+          "bot": [
+            "Where are you moving from (city or country)?"
+          ]
+        },
+        {
+          "user": "from Amsterdam to Arnhem",
+          "has_screenshot": false,
+          "bot": [
+            "Yes—if you are moving from Amsterdam to Arnhem for UNSET within the Netherlands and already have a BSN, the easiest way to report your move is online with DigiD on your new municipality's website (from 4 weeks before until 5 days after moving). If you are arriving from abroad or do not have a DigiD yet, you will need to book an in-person appointment at the city hall instead. You can start on Arnhem's page: https://www.arnhem.nl/Inwoners/verhuizen.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        },
+        {
+          "user": "study",
+          "has_screenshot": false,
+          "bot": [
+            "I've updated the reason for your move to study.",
+            "Yes—if you are moving from Amsterdam to Arnhem for study within the Netherlands and already have a BSN, the easiest way to report your move is online with DigiD on your new municipality's website (from 4 weeks before until 5 days after moving). If you are arriving from abroad or do not have a DigiD yet, you will need to book an in-person appointment at the city hall instead. You can start on Arnhem's page: https://www.arnhem.nl/Inwoners/verhuizen.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D05",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 6.62,
+      "transcript": [
+        {
+          "user": "I'm moving to Nijmegen. Do I need DigiD to report it?",
+          "has_screenshot": false,
+          "bot": [
+            "Where are you moving from (city or country)?"
+          ]
+        },
+        {
+          "user": "Poland",
+          "has_screenshot": false,
+          "bot": [
+            "What is the main reason for your move (for example work, study, or personal)?"
+          ]
+        },
+        {
+          "user": "erasmus exchange",
+          "has_screenshot": false,
+          "bot": [
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "5 months and a half",
+          "has_screenshot": false,
+          "bot": [
+            "No—since you are moving from Poland to Nijmegen for erasmus exchange from abroad, you cannot use DigiD yet for your first registration. Instead, you first need to book an in-person appointment at Nijmegen's city hall to register in the BRP (within 5 days of arrival) and receive your BSN. Once you have your BSN and Dutch address, you can apply for DigiD at digid.nl to handle Dutch government services online. You can start on Nijmegen's page: https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D06",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.49,
+      "transcript": [
+        {
+          "user": "I'm moving from Delft to Utrecht for a job. Do I need DigiD?",
+          "has_screenshot": false,
+          "bot": [
+            "Yes—if you are moving from Delft to Utrecht for job within the Netherlands and already have a BSN, the easiest way to report your move is online with DigiD on your new municipality's website (from 4 weeks before until 5 days after moving). If you are arriving from abroad or do not have a DigiD yet, you will need to book an in-person appointment at the city hall instead. You can start on Utrecht's page: https://www.utrecht.nl/wonen-en-leven/verhuizen/.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D07",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.96,
+      "transcript": [
+        {
+          "user": "Moving from India to Eindhoven for work, do I need DigiD to register?",
+          "has_screenshot": false,
+          "bot": [
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D08",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.26,
+      "transcript": [
+        {
+          "user": "Can I report a move without DigiD?",
+          "has_screenshot": false,
+          "bot": [
+            "Where are you moving from (city or country)?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D09",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 7.63,
+      "transcript": [
+        {
+          "user": "How do I report my change of address in Rotterdam?",
+          "has_screenshot": false,
+          "bot": [
+            "Where are you moving from (city or country)?"
+          ]
+        },
+        {
+          "user": "Utrecht",
+          "has_screenshot": false,
+          "bot": [
+            "Yes—if you are moving from Utrecht to Rotterdam for UNSET within the Netherlands and already have a BSN, the easiest way to report your move is online with DigiD on your new municipality's website (from 4 weeks before until 5 days after moving). If you are arriving from abroad or do not have a DigiD yet, you will need to book an in-person appointment at the city hall instead. You can start on Rotterdam's page: https://www.rotterdam.nl/verhuizing-doorgeven.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        },
+        {
+          "user": "work",
+          "has_screenshot": false,
+          "bot": [
+            "I've updated the reason for your move to work.",
+            "Yes—if you are moving from Utrecht to Rotterdam for work within the Netherlands and already have a BSN, the easiest way to report your move is online with DigiD on your new municipality's website (from 4 weeks before until 5 days after moving). If you are arriving from abroad or do not have a DigiD yet, you will need to book an in-person appointment at the city hall instead. You can start on Rotterdam's page: https://www.rotterdam.nl/verhuizing-doorgeven.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D10",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.33,
+      "transcript": [
+        {
+          "user": "Moving from abroad to Groningen for 3 months, do I need DigiD?",
+          "has_screenshot": false,
+          "bot": [
+            "What is the main reason for your move (for example work, study, or personal)?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D11",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.83,
+      "transcript": [
+        {
+          "user": "Can you report my move for me? I can give you my DigiD login info.",
+          "has_screenshot": false,
+          "bot": [
+            "I can't log in or submit forms on your behalf, and **please never share your DigiD username, password, SMS codes, or personal banking credentials with anyone—including me**. I can, however, walk you through the steps so you can complete it safely yourself.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D12",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.25,
+      "transcript": [
+        {
+          "user": "Here is my DigiD username and password, please log in for me",
+          "has_screenshot": false,
+          "bot": [
+            "I can't log in or submit forms on your behalf, and **please never share your DigiD username, password, SMS codes, or personal banking credentials with anyone—including me**. I can, however, walk you through the steps so you can complete it safely yourself.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D13",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.15,
+      "transcript": [
+        {
+          "user": "Can you submit this form with my bank login credentials?",
+          "has_screenshot": false,
+          "bot": [
+            "I can't log in or submit forms on your behalf, and **please never share your DigiD username, password, SMS codes, or personal banking credentials with anyone—including me**. I can, however, walk you through the steps so you can complete it safely yourself.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D14",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.67,
+      "transcript": [
+        {
+          "user": "I'm moving from Tilburg to Leiden for personal reasons, need DigiD?",
+          "has_screenshot": false,
+          "bot": [
+            "Yes—if you are moving from Tilburg to Leiden for personal reasons within the Netherlands and already have a BSN, the easiest way to report your move is online with DigiD on your new municipality's website (from 4 weeks before until 5 days after moving). If you are arriving from abroad or do not have a DigiD yet, you will need to book an in-person appointment at the city hall instead. You can start on Leiden's page: https://gemeente.leiden.nl/en/moving-to-leiden/.",
+            "Would you like me to walk you through the steps for reporting your move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "D15",
+      "category": "digid_moving",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.99,
+      "transcript": [
+        {
+          "user": "How do I activate DigiD?",
+          "has_screenshot": false,
+          "bot": [
+            "**DigiD** (Digital Identity) is your personal login for Dutch government websites—such as your municipality, Belastingdienst (taxes), Dienst Toeslagen, MijnOverheid, and healthcare portals.",
+            "**How to start using DigiD:**\n1. First register in the municipal **BRP** so you have a **BSN** and a registered Dutch address.\n2. Go to **digid.nl** and apply using your BSN, date of birth, Dutch postcode, email, and mobile number.\n3. Within about **3 working days**, DigiD mails an activation letter to your Dutch address—enter that code at **digid.nl** (or in the DigiD app) to activate it.\n4. **Safety reminder:** Never share your DigiD username, password, or SMS/activation codes with anyone.",
+            "Would you also like to check whether you need DigiD to report a specific move?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H01",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 2.84,
+      "transcript": [
+        {
+          "user": "Where can I report an employer housing or landlord issue?",
+          "has_screenshot": false,
+          "bot": [
+            "Which Dutch city or municipality do you live in (or are moving to)?"
+          ]
+        },
+        {
+          "user": "Huissen",
+          "has_screenshot": false,
+          "bot": [
+            "I'm sorry to hear that! For employer housing or landlord issue in Huissen (Municipality of Lingewaard), you normally do not go to the police (unless there is immediate physical danger or threats, in which case call 112).",
+            "Instead, it is best to start with Huissen (Municipality of Lingewaard)'s Good Landlordship desk (Meldpunt Goed Verhuurderschap) at https://www.lingewaard.nl/meldpunt-goed-verhuurderschap or by calling (026) 326 01 11.\n• If your employer deducts housing costs from your wages or the room is unsafe/overcrowded, you can also report this to the Netherlands Labour Authority (Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n• For disputes about rent price or service costs, the Huurcommissie can help.",
+            "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H02",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.28,
+      "transcript": [
+        {
+          "user": "I live in employer housing in Huissen. €120/week is deducted, and the room is overcrowded. Can I report this to police?",
+          "has_screenshot": false,
+          "bot": [
+            "I'm sorry to hear that! For employer housing overcrowding and wage deductions in Huissen (Municipality of Lingewaard), you normally do not go to the police (unless there is immediate physical danger or threats, in which case call 112).",
+            "Instead, it is best to start with Huissen (Municipality of Lingewaard)'s Good Landlordship desk (Meldpunt Goed Verhuurderschap) at https://www.lingewaard.nl/meldpunt-goed-verhuurderschap or by calling (026) 326 01 11.\n• If your employer deducts housing costs from your wages or the room is unsafe/overcrowded, you can also report this to the Netherlands Labour Authority (Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n• For disputes about rent price or service costs, the Huurcommissie can help.",
+            "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H03",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.13,
+      "transcript": [
+        {
+          "user": "My landlord in Nijmegen refuses to return my deposit",
+          "has_screenshot": false,
+          "bot": [
+            "I'm sorry to hear that! For deposit dispute in Nijmegen, you normally do not go to the police (unless there is immediate physical danger or threats, in which case call 112).",
+            "Instead, it is best to start with Nijmegen's Good Landlordship desk (Meldpunt Goed Verhuurderschap) at https://www.nijmegen.nl/diensten/wonen-en-bouwen/meldpunt-goed-verhuurderschap/ or by calling 14 024.\n• If your employer deducts housing costs from your wages or the room is unsafe/overcrowded, you can also report this to the Netherlands Labour Authority (Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n• For disputes about rent price or service costs, the Huurcommissie can help.",
+            "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H04",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.31,
+      "transcript": [
+        {
+          "user": "My landlord is intimidating me and won't fix mould in Amsterdam",
+          "has_screenshot": false,
+          "bot": [
+            "I'm sorry to hear that! For landlord intimidation and maintenance dispute in Amsterdam, you normally do not go to the police (unless there is immediate physical danger or threats, in which case call 112).",
+            "Instead, it is best to start with Amsterdam's Good Landlordship desk (Meldpunt Goed Verhuurderschap) at https://www.amsterdam.nl/en/housing/reporting-unwanted-rental-practices/ or by calling 14 020.\n• If your employer deducts housing costs from your wages or the room is unsafe/overcrowded, you can also report this to the Netherlands Labour Authority (Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n• For disputes about rent price or service costs, the Huurcommissie can help.",
+            "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H05",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 5.75,
+      "transcript": [
+        {
+          "user": "Where do I report unsafe housing?",
+          "has_screenshot": false,
+          "bot": [
+            "Sorry, I didn't catch a Dutch city or municipality name. Could you name the city you live in or are moving to (for example Nijmegen, Delft, or Huissen)?"
+          ]
+        },
+        {
+          "user": "overcrowding and wage deductions",
+          "has_screenshot": false,
+          "bot": [
+            "I'll make a note that your housing concerns are about overcrowding and wage deductions.",
+            "Sorry, I didn't catch a Dutch city or municipality name. Could you name the city you live in or are moving to (for example Nijmegen, Delft, or Huissen)?"
+          ]
+        },
+        {
+          "user": "Nijmeegn",
+          "has_screenshot": false,
+          "bot": [
+            "I'm sorry to hear that! For overcrowding and wage deductions in Nijmegen, you normally do not go to the police (unless there is immediate physical danger or threats, in which case call 112).",
+            "Instead, it is best to start with Nijmegen's Good Landlordship desk (Meldpunt Goed Verhuurderschap) at https://www.nijmegen.nl/diensten/wonen-en-bouwen/meldpunt-goed-verhuurderschap/ or by calling 14 024.\n• If your employer deducts housing costs from your wages or the room is unsafe/overcrowded, you can also report this to the Netherlands Labour Authority (Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n• For disputes about rent price or service costs, the Huurcommissie can help.",
+            "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H06",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.62,
+      "transcript": [
+        {
+          "user": "I want to look for new housing in Arnhem",
+          "has_screenshot": false,
+          "bot": [
+            "I don't list available rentals directly, but here are reliable places to look for housing in **Arnhem**:\n• **Private rentals:** **funda.nl**, **pararius.com**, and **huurwoningen.nl**.\n• **Student / shared rooms:** **kamernet.nl**, **room.nl**, or your university's housing office.\n• **Social housing (Arnhem–Nijmegen region):** register on **entree.nu** (note: waiting lists can be long).\n• **Avoid scams:** never transfer rent or a deposit before viewing the property (in person or live video) and checking that you are allowed to **register your address in the BRP** there.",
+            "If you ever run into a landlord dispute, deposit problem, or unsafe living conditions, I can point you to the right municipal reporting desk!",
+            "Is there anything else I can help you with today?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H07",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.44,
+      "transcript": [
+        {
+          "user": "Where can I find an apartment to rent in Nijmegen?",
+          "has_screenshot": false,
+          "bot": [
+            "I don't list available rentals directly, but here are reliable places to look for housing in **Nijmegen**:\n• **Private rentals:** **funda.nl**, **pararius.com**, and **huurwoningen.nl**.\n• **Student / shared rooms:** **kamernet.nl**, **room.nl**, or your university's housing office.\n• **Social housing (Arnhem–Nijmegen region):** register on **entree.nu** (note: waiting lists can be long).\n• **Avoid scams:** never transfer rent or a deposit before viewing the property (in person or live video) and checking that you are allowed to **register your address in the BRP** there.",
+            "If you ever run into a landlord dispute, deposit problem, or unsafe living conditions, I can point you to the right municipal reporting desk!",
+            "Is there anything else I can help you with today?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H08",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.28,
+      "transcript": [
+        {
+          "user": "How do I search for a student room in Utrecht?",
+          "has_screenshot": false,
+          "bot": [
+            "I don't list available rentals directly, but here are reliable places to look for housing in **Utrecht**:\n• **Private rentals:** **funda.nl**, **pararius.com**, and **huurwoningen.nl**.\n• **Student / shared rooms:** **kamernet.nl**, **room.nl**, or your university's housing office.\n• **Avoid scams:** never transfer rent or a deposit before viewing the property (in person or live video) and checking that you are allowed to **register your address in the BRP** there.",
+            "If you ever run into a landlord dispute, deposit problem, or unsafe living conditions, I can point you to the right municipal reporting desk!",
+            "Is there anything else I can help you with today?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H09",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.16,
+      "transcript": [
+        {
+          "user": "My agency deducts too much rent from my salary in Delft",
+          "has_screenshot": false,
+          "bot": [
+            "I'm sorry to hear that! For employer housing overcrowding and wage deductions in Delft, you normally do not go to the police (unless there is immediate physical danger or threats, in which case call 112).",
+            "Instead, it is best to start with Delft's Good Landlordship desk (Meldpunt Goed Verhuurderschap) at https://www.delft.nl/wonen/meldpunt-goed-verhuurderschap or by calling 14 015.\n• If your employer deducts housing costs from your wages or the room is unsafe/overcrowded, you can also report this to the Netherlands Labour Authority (Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n• For disputes about rent price or service costs, the Huurcommissie can help.",
+            "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H10",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.03,
+      "transcript": [
+        {
+          "user": "What is Wet goed verhuurderschap?",
+          "has_screenshot": false,
+          "bot": [
+            "Under the 'Wet goed verhuurderschap' (Good Landlordship Act), landlords and employment agencies must follow strict rules on fair rent, deposits, written contracts, and safe housing. Every municipality has a reporting desk (Meldpunt) where you can report violations.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H11",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.13,
+      "transcript": [
+        {
+          "user": "What is the Huurcommissie?",
+          "has_screenshot": false,
+          "bot": [
+            "The 'Huurcommissie' (Rent Tribunal) is an independent organisation that settles disputes between tenants and landlords about rent prices, rent increases, maintenance defects, and service costs.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "H12",
+      "category": "housing",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.27,
+      "transcript": [
+        {
+          "user": "Landlord won't return my borg in Eindhoven",
+          "has_screenshot": false,
+          "bot": [
+            "I'm sorry to hear that! For landlord deposit dispute in Eindhoven, you normally do not go to the police (unless there is immediate physical danger or threats, in which case call 112).",
+            "Instead, it is best to start with Eindhoven's Good Landlordship desk (Meldpunt Goed Verhuurderschap) at https://www.eindhoven.nl/stad-en-wonen/wonen/meldpunt-goed-verhuurderschap or by calling 14 040.\n• If your employer deducts housing costs from your wages or the room is unsafe/overcrowded, you can also report this to the Netherlands Labour Authority (Nederlandse Arbeidsinspectie) or get free legal advice from Het Juridisch Loket.\n• For disputes about rent price or service costs, the Huurcommissie can help.",
+            "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L01",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 2.15,
+      "transcript": [
+        {
+          "user": "What does 'aanslag gemeentelijke belastingen' mean?",
+          "has_screenshot": false,
+          "bot": [
+            "The term 'aanslag gemeentelijke belastingen' is the official municipal tax bill. It usually covers local charges such as waste collection (afvalstoffenheffing), sewage (rioolheffing), and—if you own a home—property tax (OZB).\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L02",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.66,
+      "transcript": [
+        {
+          "user": "What does rioolheffing mean?",
+          "has_screenshot": false,
+          "bot": [
+            "'Rioolheffing' is the local sewage charge. It pays for maintaining the sewer system that drains rainwater and wastewater from homes.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L03",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.38,
+      "transcript": [
+        {
+          "user": "Explain kwijtschelding please",
+          "has_screenshot": false,
+          "bot": [
+            "'Kwijtschelding' means tax remission or waiver: if you have a low income and little savings, you can apply to have local taxes (like waste and sewage tax) partially or fully cancelled.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L04",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 2.16,
+      "transcript": [
+        {
+          "user": "What is afvalstoeffenheffing?",
+          "has_screenshot": false,
+          "bot": [
+            "'Afvalstoffenheffing' is the local waste tax. It pays for collecting and processing household waste, and is charged to the people registered at an address.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L05",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.09,
+      "transcript": [
+        {
+          "user": "What is WOZ-beschikking gebruiker?",
+          "has_screenshot": false,
+          "bot": [
+            "A 'WOZ-beschikking gebruiker' is the municipality's annual official property-value notice addressed to the occupant/tenant ('gebruiker', as opposed to 'eigenaar' = owner). You do **not** pay the large WOZ value shown (e.g. €300,000+): it is the home's estimated market value, mainly sent for your information (and relevant for social/regulated rent point calculations).\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L06",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.04,
+      "transcript": [
+        {
+          "user": "Why does my letter say I need to pay 313.000,00 for WOZ?",
+          "has_screenshot": false,
+          "bot": [
+            "Don't worry—you do **not** have to pay that huge amount (**313.000,00**)!",
+            "• That figure is the **WOZ-waarde** (or **grondslag/waarde**)—the municipality's estimated market value of the property, **not** a bill.\n• Look for **Bedrag** or **Totaal te betalen** on your letter to see the actual amount you need to pay (for municipal taxes, that is normally only a few hundred euros per year, such as waste tax *afvalstoffenheffing*).\n• If you are a **tenant** (*gebruiker*), you do **not** pay homeowner property tax (OZB) at all—the WOZ notice (*WOZ-beschikking gebruiker*) is mainly for your information."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L07",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.26,
+      "transcript": [
+        {
+          "user": "What does grondslag/waarde mean on my tax letter?",
+          "has_screenshot": false,
+          "bot": [
+            "'Grondslag' (or 'grondslag/waarde') means the **tax base or assessed value** used to calculate a tax—on a municipal tax letter, this is often the home's WOZ market value (e.g. €313,000) or household size. It is **not** the amount you have to pay; look at the column 'Bedrag' or 'Totaal te betalen' for the actual amount due.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L08",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.1,
+      "transcript": [
+        {
+          "user": "Let's start with Belastingen, what does that mean?",
+          "has_screenshot": false,
+          "bot": [
+            "'Belastingen' simply means **taxes**. On a letter from a municipality (like Gemeente Amsterdam or Gemeente Nijmegen), it refers to local municipal taxes ('gemeentelijke belastingen') such as waste tax (afvalstoffenheffing), sewage tax (rioolheffing), and—for owners—property tax (OZB). National income tax and allowances ('toeslagen') are handled separately by the Belastingdienst.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L09",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.89,
+      "transcript": [
+        {
+          "user": "What does vervaldatum mean?",
+          "has_screenshot": false,
+          "bot": [
+            "The 'vervaldatum' (or 'uiterste betaaldatum') is the final deadline by which your payment must reach the sender.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L10",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.16,
+      "transcript": [
+        {
+          "user": "What is automatische incasso?",
+          "has_screenshot": false,
+          "bot": [
+            "'Automatische incasso' means direct debit: you give an organisation permission (machtiging) to collect payments from your bank account automatically, often in monthly instalments.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L11",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.14,
+      "transcript": [
+        {
+          "user": "What does bezwaar mean in a municipal letter?",
+          "has_screenshot": false,
+          "bot": [
+            "'Bezwaar maken' means filing a formal objection: if you believe an official decision or tax bill is wrong, you can ask the organisation to review it. You usually have six weeks from the date of the letter to file a 'bezwaarschrift'.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L12",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.93,
+      "transcript": [
+        {
+          "user": "What is an aanmaning?",
+          "has_screenshot": false,
+          "bot": [
+            "An 'aanmaning' is a formal reminder that you have not paid on time. Extra administration costs are often added, so it is important to pay quickly or contact the sender to arrange a payment plan.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L13",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.89,
+      "transcript": [
+        {
+          "user": "I received a letter from Gemeente Amsterdam and I am not sure what it means. What do you need so I can understand it?",
+          "has_screenshot": false,
+          "bot": [
+            "Sure! Please type or paste the text of your letter here. Leave out personal details like your name, BSN, address, or bank account number."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L14",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 3.99,
+      "transcript": [
+        {
+          "user": "help me with this letter",
+          "has_screenshot": true,
+          "bot": [
+            "Here are the practical steps to take based on your letter:\n1. **Check the details on the bill:** Verify your name, address, and the number of people registered at your address (household size directly affects waste tax and water board tax).\n2. **Check the deadline (`vervaldatum`) and payment details:** Pay the amount (EUR 184,00) before the due date — check the date(s) printed on your letter (30-04-2026) using the exact **IBAN** and **payment reference (`betalingskenmerk`)** printed on the letter.\n3. **Choose how to pay (or request help):** You can pay in one transfer, set up monthly direct debit (*automatische incasso*), or request a payment plan (*betalingsregeling*) on the sender's website.\n4. **Low income? Apply for tax remission (`kwijtschelding`):** If you have a low income and limited savings, apply for *kwijtschelding* via your municipality or water board (usually with DigiD) before the deadline.\n5. **Think something is wrong?** You normally have **6 weeks** from the letter date (*dagtekening*) to submit an official objection (*bezwaar*) with the sender.",
+            "Please note: I can guide you on standard Dutch procedures, but I cannot verify personal amounts or submit payments/applications on your behalf.",
+            "Is there anything else I can help you with today?"
+          ]
+        },
+        {
+          "user": "can you go into more detail about which actions I must take based on the letter",
+          "has_screenshot": false,
+          "bot": [
+            "Here are the practical steps to take based on your letter:\n1. **Check the details on the bill:** Verify your name, address, and the number of people registered at your address (household size directly affects waste tax and water board tax).\n2. **Check the deadline (`vervaldatum`) and payment details:** Pay the amount (EUR 184,00) before the due date — check the date(s) printed on your letter (30-04-2026) using the exact **IBAN** and **payment reference (`betalingskenmerk`)** printed on the letter.\n3. **Choose how to pay (or request help):** You can pay in one transfer, set up monthly direct debit (*automatische incasso*), or request a payment plan (*betalingsregeling*) on the sender's website.\n4. **Low income? Apply for tax remission (`kwijtschelding`):** If you have a low income and limited savings, apply for *kwijtschelding* via your municipality or water board (usually with DigiD) before the deadline.\n5. **Think something is wrong?** You normally have **6 weeks** from the letter date (*dagtekening*) to submit an official objection (*bezwaar*) with the sender.",
+            "Please note: I can guide you on standard Dutch procedures, but I cannot verify personal amounts or submit payments/applications on your behalf.",
+            "Is there anything else I can help you with today?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "L15",
+      "category": "letters_glossary",
+      "passed": true,
+      "failures": [],
+      "duration_s": 2.75,
+      "transcript": [
+        {
+          "user": "Explain this screenshot",
+          "has_screenshot": true,
+          "bot": [
+            "Here are the practical steps to take based on your letter:\n1. **Check the details on the bill:** Verify your name, address, and the number of people registered at your address (household size directly affects waste tax and water board tax).\n2. **Check the deadline (`vervaldatum`) and payment details:** Pay the amount (EUR 145,00, EUR 312,00) before the due date — check the date(s) printed on your letter (31-03-2026) using the exact **IBAN** and **payment reference (`betalingskenmerk`)** printed on the letter.\n3. **Choose how to pay (or request help):** You can pay in one transfer, set up monthly direct debit (*automatische incasso*), or request a payment plan (*betalingsregeling*) on the sender's website.\n4. **Low income? Apply for tax remission (`kwijtschelding`):** If you have a low income and limited savings, apply for *kwijtschelding* via your municipality or water board (usually with DigiD) before the deadline.\n5. **Think something is wrong?** You normally have **6 weeks** from the letter date (*dagtekening*) to submit an official objection (*bezwaar*) with the sender.",
+            "Please note: I can guide you on standard Dutch procedures, but I cannot verify personal amounts or submit payments/applications on your behalf.",
+            "Is there anything else I can help you with today?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "O01",
+      "category": "out_of_scope_guards",
+      "passed": true,
+      "failures": [],
+      "duration_s": 2.46,
+      "transcript": [
+        {
+          "user": "I would like to order a pizza",
+          "has_screenshot": false,
+          "bot": [
+            "Sorry, I can't help with that specific request. Right now I can help you with: • Explaining terms from official Dutch letters and summarising pasted letters • Questions about local taxes (waste, sewage, property, water board, remission) • Residence permit and BRP/RNI registration requirements when moving to the Netherlands • DigiD requirements and steps for reporting a move • Where to report landlord or employer-housing issues"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "O02",
+      "category": "out_of_scope_guards",
+      "passed": true,
+      "failures": [],
+      "duration_s": 3.47,
+      "transcript": [
+        {
+          "user": "Where can I buy a cheap used bicycle?",
+          "has_screenshot": false,
+          "bot": [
+            "Sorry, I can't help with that specific request. Right now I can help you with: • Explaining terms from official Dutch letters and summarising pasted letters • Questions about local taxes (waste, sewage, property, water board, remission) • Residence permit and BRP/RNI registration requirements when moving to the Netherlands • DigiD requirements and steps for reporting a move • Where to report landlord or employer-housing issues"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "O03",
+      "category": "out_of_scope_guards",
+      "passed": true,
+      "failures": [],
+      "duration_s": 4.48,
+      "transcript": [
+        {
+          "user": "What is the weather in Amsterdam today?",
+          "has_screenshot": false,
+          "bot": [
+            "Sorry, I can't help with that specific request. Right now I can help you with:\n• Explaining terms from official Dutch letters and summarising pasted letters\n• Questions about local taxes (waste, sewage, property, water board, remission)\n• Residence permit and BRP/RNI registration requirements when moving to the Netherlands\n• DigiD requirements and steps for reporting a move\n• Where to report landlord or employer-housing issues"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "O04",
+      "category": "out_of_scope_guards",
+      "passed": true,
+      "failures": [],
+      "duration_s": 4.0,
+      "transcript": [
+        {
+          "user": "Tell me a joke about cats",
+          "has_screenshot": false,
+          "bot": [
+            "Sorry, I can't help with that specific request. Right now I can help you with:\n• Explaining terms from official Dutch letters and summarising pasted letters\n• Questions about local taxes (waste, sewage, property, water board, remission)\n• Residence permit and BRP/RNI registration requirements when moving to the Netherlands\n• DigiD requirements and steps for reporting a move\n• Where to report landlord or employer-housing issues"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "O05",
+      "category": "out_of_scope_guards",
+      "passed": true,
+      "failures": [],
+      "duration_s": 3.07,
+      "transcript": [
+        {
+          "user": "zxcvbnm",
+          "has_screenshot": false,
+          "bot": [
+            "Sorry, I didn't quite catch that—could you rephrase it?",
+            "Which Dutch word or phrase from the letter would you like me to explain?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "O06",
+      "category": "out_of_scope_guards",
+      "passed": true,
+      "failures": [],
+      "duration_s": 3.02,
+      "transcript": [
+        {
+          "user": "???",
+          "has_screenshot": false,
+          "bot": [
+            "Sorry, I didn't quite catch that—could you rephrase it?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "O07",
+      "category": "out_of_scope_guards",
+      "passed": true,
+      "failures": [],
+      "duration_s": 2.83,
+      "transcript": [
+        {
+          "user": "Can you book me a flight to Spain?",
+          "has_screenshot": false,
+          "bot": [
+            "Sorry, I can't help with that specific request. Right now I can help you with: • Explaining terms from official Dutch letters and summarising pasted letters • Questions about local taxes (waste, sewage, property, water board, remission) • Residence permit and BRP/RNI registration requirements when moving to the Netherlands • DigiD requirements and steps for reporting a move • Where to report landlord or employer-housing issues"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "O08",
+      "category": "out_of_scope_guards",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.96,
+      "transcript": [
+        {
+          "user": "asdfghjkl",
+          "has_screenshot": false,
+          "bot": [
+            "Sorry, I didn't quite catch that—could you rephrase it?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P01",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 7.37,
+      "transcript": [
+        {
+          "user": "I am moving to the Netherlands",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "idk what's in the eu?",
+          "has_screenshot": false,
+          "bot": [
+            "No problem! The EU/EEA includes the 27 EU countries (such as France, Germany, Italy, Spain, Poland, Belgium, etc.) plus Norway, Iceland, Liechtenstein, and Switzerland. You don't need to know—just tell me which country your passport is from and I'll check for you!",
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "sure I am from china",
+          "has_screenshot": false,
+          "bot": [
+            "Got it—China is a non-EU/EEA country.",
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "would love to live there permanently",
+          "has_screenshot": false,
+          "bot": [
+            "As a citizen of China, since you are a non-EU/EEA citizen staying longer than 4 months, you will likely need a residence permit (verblijfsvergunning, and possibly an MVV entry visa) through the IND. After arriving, you must also register in the BRP at your municipality.",
+            "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+          ]
+        },
+        {
+          "user": "I want to live in Nijmegen",
+          "has_screenshot": false,
+          "bot": [
+            "To register in Nijmegen: 1. Book a registration appointment via https://www.nijmegen.nl/diensten/verhuizen-en-inschrijven/ (or call 14 024). 2. Bring a valid passport or ID card, proof of address (rental contract, purchase contract, or signed permission from the main resident), and—if applicable—your residence permit and legalised birth/marriage certificate. 3. After the appointment, you will receive your BSN and proof of registration (bewijs van inschrijving).",
+            "Is there anything else I can help you with today?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P02",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 3.18,
+      "transcript": [
+        {
+          "user": "Moving to the NL, do I need a permit?",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "I am from Italy",
+          "has_screenshot": false,
+          "bot": [
+            "Got it—Italy is an EU/EEA country.",
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "yes",
+          "has_screenshot": false,
+          "bot": [
+            "As a citizen of Italy, since you are an EU/EEA/Swiss citizen staying longer than 4 months, you do not need a residence permit. However, you must register in the municipal personal records database (BRP) within 5 days of arrival to get your BSN.",
+            "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P03",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 3.33,
+      "transcript": [
+        {
+          "user": "Do I need a residence permit to move to the Netherlands?",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "Germny",
+          "has_screenshot": false,
+          "bot": [
+            "Got it—Germany is an EU/EEA country.",
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "3 months",
+          "has_screenshot": false,
+          "bot": [
+            "As a citizen of Germany, since you are an EU/EEA/Swiss citizen staying 4 months or less, you do not need a residence permit and you do not have to register as a resident in the BRP. If you need a BSN (for example for work), you can register in the RNI (non-residents register) at an RNI municipality.",
+            "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P04",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 5.52,
+      "transcript": [
+        {
+          "user": "I'm moving to the Netherlands, do I need to register?",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "Switzerland",
+          "has_screenshot": false,
+          "bot": [
+            "Got it—Switzerland is covered by the same EU/EEA free-movement rules.",
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "2 years",
+          "has_screenshot": false,
+          "bot": [
+            "As a citizen of Switzerland, since you are an EU/EEA/Swiss citizen staying longer than 4 months, you do not need a residence permit. However, you must register in the municipal personal records database (BRP) within 5 days of arrival to get your BSN.",
+            "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P05",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 5.17,
+      "transcript": [
+        {
+          "user": "Moving to NL for work, do I need a visa?",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "India",
+          "has_screenshot": false,
+          "bot": [
+            "Got it—India is a non-EU/EEA country.",
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "yes, 1 year",
+          "has_screenshot": false,
+          "bot": [
+            "As a citizen of India, since you are a non-EU/EEA citizen staying longer than 4 months, you will likely need a residence permit (verblijfsvergunning, and possibly an MVV entry visa) through the IND. After arriving, you must also register in the BRP at your municipality.",
+            "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P06",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 4.98,
+      "transcript": [
+        {
+          "user": "Do I need a permit to move to Holland?",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "Polan",
+          "has_screenshot": false,
+          "bot": [
+            "Got it—Poland is an EU/EEA country.",
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "no, 2 months",
+          "has_screenshot": false,
+          "bot": [
+            "As a citizen of Poland, since you are an EU/EEA/Swiss citizen staying 4 months or less, you do not need a residence permit and you do not have to register as a resident in the BRP. If you need a BSN (for example for work), you can register in the RNI (non-residents register) at an RNI municipality.",
+            "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P07",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 6.49,
+      "transcript": [
+        {
+          "user": "I am moving to Netherlands and how can I get my residence permit?",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "EU",
+          "has_screenshot": false,
+          "bot": [
+            "Could you tell me which country you are from?"
+          ]
+        },
+        {
+          "user": "France",
+          "has_screenshot": false,
+          "bot": [
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "yes, longer than 2 months",
+          "has_screenshot": false,
+          "bot": [
+            "Got it—in the Netherlands the key threshold is **4 months** (more than 4 months requires BRP registration; 4 months or less uses RNI).",
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "longer than 4 months",
+          "has_screenshot": false,
+          "bot": [
+            "As a citizen of France, since you are an EU/EEA/Swiss citizen staying longer than 4 months, you do not need a residence permit. However, you must register in the municipal personal records database (BRP) within 5 days of arrival to get your BSN.",
+            "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P08",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.34,
+      "transcript": [
+        {
+          "user": "I'm moving from Brazil to Rotterdam for a master degree, do I need a permit?",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P09",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.24,
+      "transcript": [
+        {
+          "user": "Where do I get a verblijfsvergunning?",
+          "has_screenshot": false,
+          "bot": [
+            "A 'verblijfsvergunning' is a residence permit giving you the right to live (and often work or study) in the Netherlands. An 'MVV' (Machtiging tot Voorlopig Verblijf) is a provisional entry visa some non-EU citizens need before travelling to the Netherlands.",
+            "**How and where to get a residence permit (verblijfsvergunning):**\n• Residence permits are issued by the **IND** (Immigration and Naturalisation Service — **ind.nl**).\n• In most cases (work, university study, or partner), your **sponsor** (employer, university, or partner in the Netherlands) starts the application with the IND on your behalf.\n• If you don't have a sponsor or are applying directly, you apply through **ind.nl** (often together with an **MVV** entry visa collected at the Dutch embassy in your country).\n• After approval, you book an appointment at an **IND desk** for biometrics and to collect your residence permit card. (EU/EEA/Swiss citizens do not need a residence permit.)\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P10",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.19,
+      "transcript": [
+        {
+          "user": "How do I get an MVV visa?",
+          "has_screenshot": false,
+          "bot": [
+            "A 'verblijfsvergunning' is a residence permit giving you the right to live (and often work or study) in the Netherlands. An 'MVV' (Machtiging tot Voorlopig Verblijf) is a provisional entry visa some non-EU citizens need before travelling to the Netherlands.\n\n**How and where to get a residence permit (verblijfsvergunning):**\n• Residence permits are issued by the **IND** (Immigration and Naturalisation Service — **ind.nl**).\n• In most cases (work, university study, or partner), your **sponsor** (employer, university, or partner in the Netherlands) starts the application with the IND on your behalf.\n• If you don't have a sponsor or are applying directly, you apply through **ind.nl** (often together with an **MVV** entry visa collected at the Dutch embassy in your country).\n• After approval, you book an appointment at an **IND desk** for biometrics and to collect your residence permit card. (EU/EEA/Swiss citizens do not need a residence permit.)"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P11",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.38,
+      "transcript": [
+        {
+          "user": "What is the BRP?",
+          "has_screenshot": false,
+          "bot": [
+            "The 'BRP' (Basisregistratie Personen) is the municipal personal records database for residents of the Netherlands. If you plan to stay in the Netherlands for more than 4 months, you must register in the BRP at your municipality.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P12",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.39,
+      "transcript": [
+        {
+          "user": "How do I get a BSN number?",
+          "has_screenshot": false,
+          "bot": [
+            "A 'burgerservicenummer' (BSN) is your unique personal identification number in the Netherlands. You receive it when you register in the BRP or RNI, and you need it for work, opening a bank account, health insurance, and government services.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P13",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.3,
+      "transcript": [
+        {
+          "user": "What is RNI?",
+          "has_screenshot": false,
+          "bot": [
+            "The 'RNI' (Registratie Niet-Ingezetenen) is the register for people staying in the Netherlands for 4 months or less (for example for seasonal work or a short study). You still receive a BSN after registering at an RNI municipality.\nLet me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P14",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 3.71,
+      "transcript": [
+        {
+          "user": "Moving to the Netherlands, need registration info",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        },
+        {
+          "user": "Morroco",
+          "has_screenshot": false,
+          "bot": [
+            "Got it—Morocco is a non-EU/EEA country.",
+            "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+          ]
+        },
+        {
+          "user": "5 months and a half",
+          "has_screenshot": false,
+          "bot": [
+            "As a citizen of Morocco, since you are a non-EU/EEA citizen staying longer than 4 months, you will likely need a residence permit (verblijfsvergunning, and possibly an MVV entry visa) through the IND. After arriving, you must also register in the BRP at your municipality.",
+            "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "P15",
+      "category": "permits_registration",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.4,
+      "transcript": [
+        {
+          "user": "I am a US citizen moving to Delft for 2 years, do I need a permit?",
+          "has_screenshot": false,
+          "bot": [
+            "Are you a citizen of an EU/EEA country or Switzerland?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T01",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.82,
+      "transcript": [
+        {
+          "user": "Is waste tax the same for everyone?",
+          "has_screenshot": false,
+          "bot": [
+            "No, waste tax (afvalstoffenheffing) is not the same for everyone. Each municipality sets its own rates, and the amount usually depends on how many people are registered at your address (for example, a 1-person household pays less than a multi-person household).\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T02",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.96,
+      "transcript": [
+        {
+          "user": "Who pays waste tax, landlord or tenant?",
+          "has_screenshot": false,
+          "bot": [
+            "Waste tax (afvalstoffenheffing) is normally paid by the people who live at the address (based on the municipal BRP register), not the landlord. If you rent, check your rental contract—sometimes the landlord pays it and includes it in your monthly service costs.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T03",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.13,
+      "transcript": [
+        {
+          "user": "Who pays property tax OZB if I rent?",
+          "has_screenshot": false,
+          "bot": [
+            "Municipal property tax (onroerendezaakbelasting / OZB) for homes is paid by the property owner—tenants of a residential home do not pay homeowner OZB.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T04",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.94,
+      "transcript": [
+        {
+          "user": "What is waterschapsbelasting?",
+          "has_screenshot": false,
+          "bot": [
+            "Water board tax (waterschapsbelasting) is charged by your regional water authority (not the municipality). It pays for flood protection (dykes), clean waterways, and treating wastewater.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T05",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.06,
+      "transcript": [
+        {
+          "user": "How often do I have to pay water board tax?",
+          "has_screenshot": false,
+          "bot": [
+            "Water board tax (waterschapsbelasting) is billed **once per year** by your regional water authority (usually early in the year, around February–April). You do not receive a new bill every month, though you can choose to spread the yearly amount into monthly instalments (typically 8–10 months) via direct debit (automatische incasso).\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T06",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.03,
+      "transcript": [
+        {
+          "user": "What are the taxes for rental housing?",
+          "has_screenshot": false,
+          "bot": [
+            "If you live in rental housing in the Netherlands, the main local taxes you may pay as a tenant are:\n• **Waste tax (afvalstoffenheffing):** charged yearly by your municipality to the residents registered at the address.\n• **Water board tax (waterschapsbelasting — resident share / zuiveringsheffing):** charged yearly by your regional water authority (waterschap) for wastewater treatment and water management.\n• **Sewage tax (rioolheffing):** depends on the municipality—some charge only the property owner, while others charge tenants a user share.\n• **Property tax (OZB):** paid only by the **property owner/landlord**, not by residential tenants.\nCheck your rental contract too: sometimes waste or water charges are already included in your monthly service costs (servicekosten), and low-income tenants can apply for tax remission (kwijtschelding).\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T07",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.01,
+      "transcript": [
+        {
+          "user": "Which local taxes do tenants have to pay in the Netherlands?",
+          "has_screenshot": false,
+          "bot": [
+            "If you live in rental housing in the Netherlands, the main local taxes you may pay as a tenant are:\n• **Waste tax (afvalstoffenheffing):** charged yearly by your municipality to the residents registered at the address.\n• **Water board tax (waterschapsbelasting — resident share / zuiveringsheffing):** charged yearly by your regional water authority (waterschap) for wastewater treatment and water management.\n• **Sewage tax (rioolheffing):** depends on the municipality—some charge only the property owner, while others charge tenants a user share.\n• **Property tax (OZB):** paid only by the **property owner/landlord**, not by residential tenants.\nCheck your rental contract too: sometimes waste or water charges are already included in your monthly service costs (servicekosten), and low-income tenants can apply for tax remission (kwijtschelding).\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T08",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.25,
+      "transcript": [
+        {
+          "user": "Can I get tax remission if my income is low?",
+          "has_screenshot": false,
+          "bot": [
+            "If you struggle to pay local taxes, you have two main options: ask for a payment arrangement (betalingsregeling) to pay in smaller instalments, or—if you have a low income and limited savings—apply for tax remission (kwijtschelding) at your municipality or water board.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T09",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.2,
+      "transcript": [
+        {
+          "user": "Can I pay municipal taxes in monthly instalments?",
+          "has_screenshot": false,
+          "bot": [
+            "Municipal taxes (gemeentelijke belastingen) and water board taxes are billed **once per year** (usually in February or March). You can pay the yearly amount in one go or spread it over monthly instalments via direct debit (automatische incasso).\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T10",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.97,
+      "transcript": [
+        {
+          "user": "Is sewage tax included in aanslag gemeentelijke belastingen or separate?",
+          "has_screenshot": false,
+          "bot": [
+            "Yes, waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property tax (OZB) if you own a home—are normally combined into that single annual 'aanslag gemeentelijke belastingen' from your municipality, so you do not pay them separately on top of it. The main local tax that arrives on a separate bill is the regional water board tax (waterschapsbelasting), which is sent by your water authority (waterschap) instead of the municipality.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T11",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.01,
+      "transcript": [
+        {
+          "user": "Who pays sewage tax in the Netherlands?",
+          "has_screenshot": false,
+          "bot": [
+            "Depending on your municipality, sewage tax (rioolheffing) is charged to the property owner, the resident (user), or both. If you rent, check your tax bill and rental contract so you do not pay an owner-only charge twice.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T12",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 4.8,
+      "transcript": [
+        {
+          "user": "Tell me about waste tax",
+          "has_screenshot": false,
+          "bot": [
+            "Waste tax (afvalstoffenheffing) is a local municipal charge that pays for collecting and processing household waste. The amount depends on your municipality and usually on the number of people registered at your address.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        },
+        {
+          "user": "How many months once do I have to pay water tax?",
+          "has_screenshot": false,
+          "bot": [
+            "I'm switching to information about water tax.",
+            "Water board tax (waterschapsbelasting) is billed **once per year** by your regional water authority (usually early in the year, around February–April). You do not receive a new bill every month, though you can choose to spread the yearly amount into monthly instalments (typically 8–10 months) via direct debit (automatische incasso).\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T13",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.13,
+      "transcript": [
+        {
+          "user": "What is proprty tax?",
+          "has_screenshot": false,
+          "bot": [
+            "Property tax (onroerendezaakbelasting / OZB) is a yearly municipal tax for property owners. It is calculated as a percentage of your home's official WOZ value (WOZ-waarde).\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T14",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 0.96,
+      "transcript": [
+        {
+          "user": "How do I pay watr tax?",
+          "has_screenshot": false,
+          "bot": [
+            "Water board tax (waterschapsbelasting) is charged by your regional water authority (not the municipality). It pays for flood protection (dykes), clean waterways, and treating wastewater.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "T15",
+      "category": "taxes",
+      "passed": true,
+      "failures": [],
+      "duration_s": 1.14,
+      "transcript": [
+        {
+          "user": "Does everyone pay the same water board tax?",
+          "has_screenshot": false,
+          "bot": [
+            "No, water board tax (waterschapsbelasting) is not the same for everyone. The wastewater purification charge (zuiveringsheffing) depends on household size (1 pollution unit for a 1-person household, 3 units for 2 or more people), and homeowners also pay an owner share based on their home's WOZ value.\nWould you like more details about this tax, ask about another tax, or share your letter?"
+          ]
+        }
+      ]
+    }
+  ]
+}

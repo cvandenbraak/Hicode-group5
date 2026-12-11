@@ -67,12 +67,46 @@
       "woz",
       "woz waarde",
       "wozwaarde",
-      "woz-beschikking",
-      "woz beschikking",
       "property valuation"
     ],
     "keywords": ["valuation", "home value", "house value"],
-    "explanation": "The 'WOZ-waarde' is the official market value of a home, determined every year by the municipality. It is used to calculate taxes such as property tax (OZB) and water board tax."
+    "explanation": "The 'WOZ-waarde' is the official estimated market value of a home, determined every year by the municipality. Important: you do **not** have to pay this large amount—it is only a reference value used to calculate property taxes (which homeowners pay; residential tenants do not pay homeowner OZB)."
+  },
+  "woz-beschikking": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "woz beschikking",
+      "woz-beschikking gebruiker",
+      "woz beschikking gebruiker",
+      "woz gebruiker",
+      "gebruiker"
+    ],
+    "keywords": ["valuation notice", "tenant woz", "occupant"],
+    "explanation": "A 'WOZ-beschikking gebruiker' is the municipality's annual official property-value notice addressed to the occupant/tenant ('gebruiker', as opposed to 'eigenaar' = owner). You do **not** pay the large WOZ value shown (e.g. €300,000+): it is the home's estimated market value, mainly sent for your information (and relevant for social/regulated rent point calculations)."
+  },
+  "grondslag": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "grondslag/waarde",
+      "grondslag waarde",
+      "waarde/grondslag",
+      "heffingsgrondslag",
+      "tax base"
+    ],
+    "keywords": ["basis", "valuation", "woz base"],
+    "explanation": "'Grondslag' (or 'grondslag/waarde') means the **tax base or assessed value** used to calculate a tax—on a municipal tax letter, this is often the home's WOZ market value (e.g. €313,000) or household size. It is **not** the amount you have to pay; look at the column 'Bedrag' or 'Totaal te betalen' for the actual amount due."
+  },
+  "belastingen": {
+    "category": "taxes",
+    "sender_hint": "municipality",
+    "aliases": [
+      "belasting",
+      "dutch taxes"
+    ],
+    "keywords": ["taxes", "municipal taxes", "tax letter"],
+    "explanation": "'Belastingen' simply means **taxes**. On a letter from a municipality (like Gemeente Amsterdam or Gemeente Nijmegen), it refers to local municipal taxes ('gemeentelijke belastingen') such as waste tax (afvalstoffenheffing), sewage tax (rioolheffing), and—for owners—property tax (OZB). National income tax and allowances ('toeslagen') are handled separately by the Belastingdienst."
   },
   "waterschapsbelasting": {
     "category": "taxes",
@@ -85,7 +119,7 @@
       "water board tax",
       "water authority tax"
     ],
-    "keywords": ["water", "dykes", "dikes", "wastewater", "rivierenland"],
+    "keywords": ["water bill", "water authority", "dykes", "dikes", "wastewater", "rivierenland"],
     "explanation": "'Waterschapsbelasting' is the regional water authority tax (separate from your municipality). It pays for flood protection (dykes), clean surface water, and purifying wastewater (zuiveringsheffing). Both tenants and homeowners usually pay part of it."
   },
   "reinigingsrechten": {
@@ -120,7 +154,7 @@
       "parking tax",
       "parking fine"
     ],
-    "keywords": ["parking", "car", "ticket"],
+    "keywords": ["parking", "car parking", "parking ticket"],
     "explanation": "'Parkeerbelasting' is municipal parking tax. A 'naheffingsaanslag parkeerbelasting' is a fine you receive if you parked in a paid zone without a valid ticket or permit."
   },
   "hondenbelasting": {
@@ -129,7 +163,7 @@
     "aliases": [
       "dog tax"
     ],
-    "keywords": ["dog", "pet"],
+    "keywords": ["own a dog", "pet tax"],
     "explanation": "'Hondenbelasting' is a municipal tax for owning one or more dogs. Not every municipality charges it, so check your local municipality's rules."
   },
   "automatische incasso": {
@@ -141,7 +175,7 @@
       "sepa incasso",
       "direct debit"
     ],
-    "keywords": ["bank", "automatic payment", "instalments", "installments"],
+    "keywords": ["bank debit", "automatic payment", "instalments", "installments"],
     "explanation": "'Automatische incasso' means direct debit: you give an organisation permission (machtiging) to collect payments from your bank account automatically, often in monthly instalments."
   },
   "betalingsregeling": {
@@ -177,7 +211,7 @@
       "due date",
       "payment deadline"
     ],
-    "keywords": ["deadline", "pay before", "due"],
+    "keywords": ["deadline", "pay before", "due date"],
     "explanation": "The 'vervaldatum' (or 'uiterste betaaldatum') is the final deadline by which your payment must reach the sender."
   },
   "herinnering": {
@@ -261,8 +295,19 @@
       "sofinummer",
       "sofi nummer"
     ],
-    "keywords": ["personal number", "social security", "bank", "work"],
+    "keywords": ["personal number", "social security", "bank account", "work bsn"],
     "explanation": "A 'burgerservicenummer' (BSN) is your unique personal identification number in the Netherlands. You receive it when you register in the BRP or RNI, and you need it for work, opening a bank account, health insurance, and government services."
+  },
+  "inschrijving": {
+    "category": "registration",
+    "sender_hint": "municipality",
+    "aliases": [
+      "inschrijven",
+      "gemeentelijke inschrijving",
+      "municipal registration"
+    ],
+    "keywords": ["brp", "register", "municipality", "address"],
+    "explanation": "'Inschrijving' means official registration—usually registering your address at the municipality in the BRP (Basisregistratie Personen), which is required within 5 days of arrival if you stay in the Netherlands for more than 4 months and gives you your BSN."
   },
   "bewijs van inschrijving": {
     "category": "registration",
@@ -342,11 +387,22 @@
       "tax office",
       "tax authority",
       "tax authorities",
-      "dutch tax administration",
-      "toeslagen"
+      "dutch tax administration"
     ],
     "keywords": ["income tax", "blue envelope", "allowances", "benefits"],
-    "explanation": "The 'Belastingdienst' is the national Dutch Tax and Customs Administration (famous for sending blue envelopes). It handles income tax, VAT, and allowances ('toeslagen') like rent or healthcare benefits."
+    "explanation": "The 'Belastingdienst' is the national Dutch Tax and Customs Administration (famous for sending blue envelopes). It handles income tax, VAT, and—via Dienst Toeslagen—allowances ('toeslagen') like rent or healthcare benefits."
+  },
+  "toeslagen": {
+    "category": "benefits",
+    "sender_hint": "belastingdienst",
+    "aliases": [
+      "toeslag",
+      "dienst toeslagen",
+      "government allowances",
+      "dutch allowances"
+    ],
+    "keywords": ["huurtoeslag", "zorgtoeslag", "rent support", "healthcare allowance", "benefits"],
+    "explanation": "'Toeslagen' are monthly income-based government allowances paid by **Dienst Toeslagen** (toeslagen.nl) to help cover living costs. The most common for newcomers are **huurtoeslag** (rent allowance) and **zorgtoeslag** (healthcare allowance). You can check if you qualify with a free trial calculation ('proefberekening') at toeslagen.nl and apply using DigiD."
   },
   "ind": {
     "category": "immigration",
@@ -392,7 +448,7 @@
       "birth certificate",
       "akte van geboorte"
     ],
-    "keywords": ["birth", "document", "brp registration"],
+    "keywords": ["birth record", "official document", "brp registration"],
     "explanation": "A 'geboorteakte' is your official birth certificate. Municipalities often ask for a legalised (and if needed, sworn-translated) copy when you first register in the BRP."
   },
   "huwelijksakte": {
@@ -402,7 +458,7 @@
       "marriage certificate",
       "akte van huwelijk"
     ],
-    "keywords": ["marriage", "spouse", "document"],
+    "keywords": ["marriage record", "spouse", "official document"],
     "explanation": "A 'huwelijksakte' is your marriage certificate. If you are married, the municipality may ask for a legalised and translated copy when you register."
   },
   "echtscheidingsakte": {
@@ -412,7 +468,7 @@
       "divorce certificate",
       "akte van echtscheiding"
     ],
-    "keywords": ["divorce", "document"],
+    "keywords": ["divorce record", "official document"],
     "explanation": "An 'echtscheidingsakte' is your divorce certificate. Foreign divorce certificates often need legalisation and translation before a Dutch municipality accepts them."
   },
   "legalisatie": {
@@ -424,7 +480,7 @@
       "legalisation",
       "legalization"
     ],
-    "keywords": ["stamp", "foreign document", "nederlandwereldwijd"],
+    "keywords": ["apostille stamp", "foreign document", "nederlandwereldwijd"],
     "explanation": "'Legalisatie' makes a foreign official document valid for use in the Netherlands—often via an 'apostille' stamp from the country where the document was issued. Rules per country are listed on NederlandWereldwijd.nl."
   },
   "beedigd vertaler": {
@@ -449,7 +505,7 @@
       "rental contract",
       "tenancy agreement"
     ],
-    "keywords": ["rent", "landlord", "tenant", "proof of address"],
+    "keywords": ["rental agreement", "landlord", "tenant", "proof of address"],
     "explanation": "A 'huurcontract' (or 'huurovereenkomst') is your rental agreement with a landlord. You can normally use it as proof of address when registering with the municipality."
   },
   "koopcontract": {
@@ -537,10 +593,14 @@
     "aliases": [
       "rent allowance",
       "rent benefit",
-      "housing allowance"
+      "housing allowance",
+      "rent support",
+      "rent support money",
+      "rental allowance",
+      "rent subsidy"
     ],
     "keywords": ["toeslagen", "low income", "rent subsidy"],
-    "explanation": "'Huurtoeslag' is a government rent allowance from the Belastingdienst (Toeslagen) for people with lower incomes who rent an independent home below a set rent limit."
+    "explanation": "'Huurtoeslag' is a monthly government rent allowance from Dienst Toeslagen (toeslagen.nl) for residents with lower incomes who rent an independent living space (zelfstandige woonruimte) below the rent limit. You can check your eligibility with a free trial calculation ('proefberekening') at toeslagen.nl and apply with DigiD."
   },
   "zorgtoeslag": {
     "category": "benefits",
@@ -560,7 +620,7 @@
       "health insurance",
       "basic health insurance"
     ],
-    "keywords": ["doctor", "hospital", "mandatory insurance"],
+    "keywords": ["family doctor", "hospital", "mandatory insurance"],
     "explanation": "'Zorgverzekering' (or 'basisverzekering') is mandatory Dutch basic health insurance. If you live or work in the Netherlands (under BRP/employment rules), you generally must take out a Dutch policy within 4 months."
   },
   "eigen risico": {
@@ -582,7 +642,7 @@
       "gp",
       "family doctor"
     ],
-    "keywords": ["doctor", "referral", "medical"],
+    "keywords": ["family doctor", "referral", "medical"],
     "explanation": "A 'huisarts' is your general practitioner (family doctor) in the Netherlands. You normally register with a local huisarts near your home and need a referral from them before seeing a hospital specialist."
   },
   "uwv": {

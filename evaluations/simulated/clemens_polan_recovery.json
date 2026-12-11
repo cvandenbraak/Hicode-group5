@@ -1,0 +1,46 @@
+{
+  "source": "simulated_persona",
+  "session_id": "sim_clemens_polan_recovery",
+  "messages": [
+    {
+      "sender": "user",
+      "text": "Moving to the NL, do I need a permit?"
+    },
+    {
+      "sender": "bot",
+      "text": "Are you a citizen of an EU/EEA country (the 27 EU countries plus Norway, Iceland and Liechtenstein) or Switzerland? You can also just tell me your country."
+    },
+    {
+      "sender": "user",
+      "text": "No"
+    },
+    {
+      "sender": "bot",
+      "text": "Could you tell me which country you are from?"
+    },
+    {
+      "sender": "user",
+      "text": "Polan"
+    },
+    {
+      "sender": "bot",
+      "text": "Got it—Poland is an EU/EEA country."
+    },
+    {
+      "sender": "bot",
+      "text": "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+    },
+    {
+      "sender": "user",
+      "text": "6 mnths"
+    },
+    {
+      "sender": "bot",
+      "text": "As a citizen of Poland, since you are an EU/EEA/Swiss citizen staying longer than 4 months, you do not need a residence permit. However, you must register in the municipal personal records database (BRP) within 5 days of arrival to get your BSN."
+    },
+    {
+      "sender": "bot",
+      "text": "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+    }
+  ]
+}

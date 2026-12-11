@@ -1,8 +1,14 @@
-"""Lightweight Rasa CALM flow & domain simulator for offline multi-turn persona testing.
+"""Lightweight Rasa CALM flow & domain simulator for fast offline unit testing.
 
 Loads the real domain.yml, data/flows.yml, data/patterns.yml, and executes the real
-custom actions in actions/actions.py so multi-turn conversations can be tested and
-audited for flow logic, slot persistence, response rendering, and UX issues.
+custom actions in actions/ so flow graph wiring, slot persistence, response rendering,
+contextual buttons, and UX invariants can be checked offline in milliseconds without
+LLM calls.
+
+Note: Because callers pass `start_flow` / `set_slots` explicitly, this harness does NOT
+evaluate the LLM Command Generator (`SingleStepLLMCommandGenerator`). For true end-to-end
+evaluation of flow routing and slot extraction from raw user text, run the native Rasa
+Pro E2E test suite (`tests/e2e_test_cases.yml` via `./scripts/run_e2e_tests.sh`).
 """
 
 from __future__ import annotations
@@ -61,7 +67,7 @@ def _ensure_rasa_sdk_stub() -> None:
 
 _ensure_rasa_sdk_stub()
 
-from actions import actions as act  # noqa: E402
+import actions as act  # noqa: E402
 from rasa_sdk import Tracker  # noqa: E402
 from rasa_sdk.executor import CollectingDispatcher  # noqa: E402
 
@@ -256,20 +262,9 @@ def load_yaml_file(path: Path) -> Any:
 # ---------------------------------------------------------------------------
 
 CUSTOM_ACTIONS = {
-    action.name(): action
-    for action in [
-        act.ActionLookupTerm(),
-        act.ActionConfirmSuggestedTerm(),
-        act.ActionCheckLetterInMessage(),
-        act.ActionExplainLetter(),
-        act.ActionAnswerTaxQuestion(),
-        act.ActionGiveTaxDetails(),
-        act.ActionEvaluatePermitRegistration(),
-        act.ActionLookupMunicipalityInfo(),
-        act.ActionEvaluateDigidMove(),
-        act.ActionHandleHousingIssue(),
-        act.ActionCountFailedAttempt(),
-    ]
+    obj().name(): obj()
+    for obj in vars(act).values()
+    if isinstance(obj, type) and issubclass(obj, act.Action) and obj is not act.Action
 }
 
 
@@ -294,6 +289,7 @@ class TurnResult:
     bot_messages: List[str]
     slots_snapshot: Dict[str, Any]
     active_flow: Optional[str]
+    bot_buttons: List[Dict[str, str]] = field(default_factory=list)
 
 
 class CalmSimulator:
@@ -326,42 +322,69 @@ class CalmSimulator:
             "True": True,
             "False": False,
             "None": None,
+            "true": True,
+            "false": False,
+            "null": None,
         }
         return bool(eval(expr, {"__builtins__": {}}, env))  # noqa: S307
 
-    def _render_response(self, response_name: str) -> str:
+    def _render_response_with_buttons(self, response_name: str) -> Tuple[str, List[Dict[str, str]]]:
         if response_name == "utter_flow_cancelled_rasa":
-            return "Okay, I've cancelled that."
+            return "Okay, I've cancelled that.", []
         variants = self.responses.get(response_name)
         if not variants:
             raise KeyError(f"Unknown response: {response_name}")
 
-        chosen_text: Optional[str] = None
+        chosen_variant: Optional[Dict[str, Any]] = None
         for variant in variants:
             cond = variant.get("condition")
             if cond is None or self._eval_condition(cond):
-                chosen_text = variant.get("text", "")
+                chosen_variant = variant
                 break
-        if chosen_text is None:
-            chosen_text = variants[-1].get("text", "")
+        if chosen_variant is None:
+            chosen_variant = variants[-1]
+
+        chosen_text = chosen_variant.get("text", "")
 
         def _replace(match: re.Match) -> str:
             slot_key = match.group(1)
             val = self.slots.get(slot_key)
             return str(val) if val is not None else "None"
 
-        return re.sub(r"\{([a-zA-Z0-9_]+)\}", _replace, chosen_text).strip()
+        rendered = re.sub(r"\{([a-zA-Z0-9_]+)\}", _replace, chosen_text).strip()
+        buttons = list(chosen_variant.get("buttons") or [])
+        return rendered, buttons
 
-    def _run_action(self, action_name: str, out_messages: List[str]) -> None:
+    def _render_response(self, response_name: str) -> str:
+        text, _ = self._render_response_with_buttons(response_name)
+        return text
+
+    def _run_action(self, action_name: str, out_messages: List[str], out_buttons: List[Dict[str, str]]) -> None:
         if action_name == "action_cancel_flow":
             return
         if action_name.startswith("utter_"):
-            out_messages.append(self._render_response(action_name))
+            text, buttons = self._render_response_with_buttons(action_name)
+            out_messages.append(text)
+            if buttons:
+                out_buttons[:] = buttons
             return
         action_obj = CUSTOM_ACTIONS.get(action_name)
         if action_obj is None:
             raise KeyError(f"Unknown action: {action_name}")
         tracker = Tracker(slots=dict(self.slots), latest_text=self.latest_user_text)
+        tracker.stack = [
+            (
+                {
+                    "type": "pattern_cancel_flow",
+                    "flow_id": "pattern_cancel_flow",
+                    "canceled_name": self.context.get("canceled_name"),
+                }
+                if f.flow_id == "pattern_cancel_flow"
+                else {"type": "flow", "flow_id": f.flow_id.split("::")[0]}
+            )
+            for f in self.stack
+        ]
+        tracker.events = [{"event": "user", "text": t} for who, t in self.transcript if who == "user"]
         dispatcher = CollectingDispatcher()
         events = action_obj.run(dispatcher, tracker, self.domain)
         for ev in events or []:
@@ -370,6 +393,36 @@ class CalmSimulator:
         for msg in dispatcher.messages:
             if msg.get("text"):
                 out_messages.append(msg["text"].strip())
+            if msg.get("buttons"):
+                out_buttons[:] = list(msg["buttons"])
+
+    def _end_frame(self) -> None:
+        """Pop the top frame; like Rasa, reset the slots the flow collected or set (unless persisted)."""
+        frame = self.stack.pop()
+        flow = self.flows.get(frame.flow_id.split("::")[0])
+        if not flow or "::" in frame.flow_id:
+            return
+        persisted = set(flow.get("persisted_slots") or [])
+        names = set()
+
+        def walk(steps):
+            for st in steps or []:
+                if not isinstance(st, dict):
+                    continue
+                if "collect" in st:
+                    names.add(st["collect"])
+                for entry in st.get("set_slots") or []:
+                    names.update(entry.keys())
+                nxt = st.get("next")
+                if isinstance(nxt, list):
+                    for br in nxt:
+                        for key in ("then", "else"):
+                            if isinstance(br.get(key), list):
+                                walk(br[key])
+
+        walk(flow.get("steps"))
+        for name in names - persisted:
+            self.slots[name] = (self.domain.get("slots", {}).get(name) or {}).get("initial_value", None)
 
     def _find_step_index(self, steps: List[Dict[str, Any]], step_id: str) -> int:
         for i, step in enumerate(steps):
@@ -384,7 +437,7 @@ class CalmSimulator:
             FlowFrame(flow_id=flow_id, flow_name=flow_name, steps=list(flow.get("steps", [])))
         )
 
-    def _advance(self, out_messages: List[str]) -> None:
+    def _advance(self, out_messages: List[str], out_buttons: List[Dict[str, str]]) -> None:
         steps_executed = 0
         while self.stack:
             steps_executed += 1
@@ -393,7 +446,7 @@ class CalmSimulator:
 
             frame = self.stack[-1]
             if frame.step_idx >= len(frame.steps):
-                self.stack.pop()
+                self._end_frame()
                 continue
 
             step = frame.steps[frame.step_idx]
@@ -416,7 +469,10 @@ class CalmSimulator:
                 )
                 if needs_ask:
                     utter_name = step.get("utter") or f"utter_ask_{slot_name}"
-                    out_messages.append(self._render_response(utter_name))
+                    text, buttons = self._render_response_with_buttons(utter_name)
+                    out_messages.append(text)
+                    if buttons:
+                        out_buttons[:] = buttons
                     frame.waiting_slot = slot_name
                     frame.waiting_step = step
                     return
@@ -428,7 +484,7 @@ class CalmSimulator:
 
             # 3. action
             if "action" in step:
-                self._run_action(step["action"], out_messages)
+                self._run_action(step["action"], out_messages, out_buttons)
                 self._apply_next(frame, step, out_messages)
                 continue
 
@@ -447,7 +503,7 @@ class CalmSimulator:
             # 6. link (replace current flow)
             if "link" in step:
                 target_flow = step["link"]
-                self.stack.pop()
+                self._end_frame()
                 self._push_flow(target_flow)
                 continue
 
@@ -460,7 +516,7 @@ class CalmSimulator:
             return
         if isinstance(nxt, str):
             if nxt == "END":
-                self.stack.pop()
+                self._end_frame()
             else:
                 frame.step_idx = self._find_step_index(frame.steps, nxt)
             return
@@ -478,7 +534,7 @@ class CalmSimulator:
     def _take_branch(self, frame: FlowFrame, target: Any, out_messages: List[str]) -> None:
         if isinstance(target, str):
             if target == "END":
-                self.stack.pop()
+                self._end_frame()
             else:
                 frame.step_idx = self._find_step_index(frame.steps, target)
             return
@@ -526,7 +582,8 @@ class CalmSimulator:
                 self._push_flow(start_flow)
 
         out_messages: List[str] = []
-        self._advance(out_messages)
+        out_buttons: List[Dict[str, str]] = []
+        self._advance(out_messages, out_buttons)
 
         for msg in out_messages:
             self.transcript.append(("bot", msg))
@@ -537,6 +594,7 @@ class CalmSimulator:
             bot_messages=out_messages,
             slots_snapshot=dict(self.slots),
             active_flow=active,
+            bot_buttons=out_buttons,
         )
         self.turn_history.append(result)
         return result

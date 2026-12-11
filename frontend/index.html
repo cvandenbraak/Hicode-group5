@@ -25,33 +25,54 @@
                         <span class="chat-subtitle">Dutch letters, local taxes, registration, DigiD &amp; housing</span>
                     </div>
                     <span class="connection-badge" id="connectionBadge">Checking backend...</span>
+                    <span class="multimodal-badge" id="multimodalBadge" title="Active screenshot analysis mode" style="display: none;"></span>
                 </div>
                 <div class="chat-actions">
-                    <button class="btn btn-export" title="Export session transcript (JSON)">
+                    <button class="btn btn-export-txt" title="Save readable chat notes (.txt)" aria-label="Download readable chat notes as plain text">
+                        <i class="fa-solid fa-file-lines"></i>
+                    </button>
+                    <button class="btn btn-export" title="Export session transcript (JSON)" aria-label="Export session transcript as JSON">
                         <i class="fa-solid fa-download"></i>
                     </button>
-                    <button class="btn btn-clear" title="Clear chat">
+                    <button class="btn btn-clear" title="Clear chat" aria-label="Clear chat history">
                         <i class="fa-solid fa-broom"></i>
                     </button>
                 </div>
             </div>
-            <div class="chat-container">
-                <div class="chat-messages">
+            <div class="chat-container" id="chatContainer">
+                <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+                    <div class="drop-overlay-content">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Drop a screenshot or photo of your Dutch letter</span>
+                    </div>
+                </div>
+                <div class="chat-messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Chat conversation">
                 </div>
                 <div class="chat-input-container">
-                    <div class="chat-suggestions" aria-label="Example prompts">
-                        <button type="button" class="suggestion-chip" data-prompt="What does 'aanslag gemeentelijke belastingen' mean?">Explain 'aanslag gemeentelijke belastingen'</button>
-                        <button type="button" class="suggestion-chip" data-prompt="Is waste tax the same for everyone?">Is waste tax the same?</button>
-                        <button type="button" class="suggestion-chip" data-prompt="Moving to the NL, do I need a permit?">Permit &amp; registration</button>
-                        <button type="button" class="suggestion-chip" data-prompt="I'm moving to Nijmegen. Do I need DigiD to report it?">Reporting a move / DigiD</button>
-                        <button type="button" class="suggestion-chip" data-prompt="Where can I report an employer housing or landlord issue?">Housing issue</button>
+                    <div class="chat-suggestions-wrapper" id="chatSuggestionsWrapper">
+                        <div class="suggestions-label" id="suggestionsLabel">Try asking:</div>
+                        <div class="chat-suggestions" id="chatSuggestions" aria-label="Suggested replies"></div>
+                    </div>
+                    <div class="attachment-preview" id="attachmentPreview" style="display: none;">
+                        <img id="attachmentThumb" src="" alt="Screenshot preview">
+                        <div class="attachment-info">
+                            <div class="attachment-name" id="attachmentName"></div>
+                            <div class="attachment-hint">Tip: crop out sensitive info like full BSN or DigiD logins. Add a question below or press Send.</div>
+                        </div>
+                        <button type="button" class="attachment-remove" id="attachmentRemove" title="Remove screenshot" aria-label="Remove attached screenshot">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
                     </div>
                     <div class="chat-input">
-                        <textarea placeholder="Type a message..." rows="1"></textarea>
-                        <button class="mic-button" title="Speak your message">
+                        <input type="file" id="imageFileInput" accept="image/*" hidden>
+                        <button type="button" class="attach-button" id="attachButton" title="Upload screenshot or photo (or paste with Cmd+V)" aria-label="Upload screenshot or photo of a Dutch letter">
+                            <i class="fa-solid fa-image"></i>
+                        </button>
+                        <textarea placeholder="Type a message, or paste/attach a screenshot..." aria-label="Message input" rows="1"></textarea>
+                        <button class="mic-button" title="Speak your message" aria-label="Speak your message">
                             <i class="fa-solid fa-microphone"></i>
                         </button>
-                        <button class="send-button" title="Send message">
+                        <button class="send-button" title="Send message" aria-label="Send message">
                             <i class="fa-solid fa-paper-plane"></i>
                         </button>
                     </div>
@@ -60,11 +81,21 @@
                             <input type="checkbox" id="autoReadResponses">
                             <span>Auto-read responses</span>
                         </label>
-                        <div class="voice-indicator">Listening...</div>
+                        <div class="voice-indicator" role="status" aria-live="polite">Listening...</div>
+                    </div>
+                    <div class="privacy-notice">
+                        Privacy: never share your BSN, DigiD password, or bank login. SettleNL gives general guidance, not legal advice.
                     </div>
                 </div>
             </div>
         </div>
+    </div>
+
+    <div class="image-lightbox" id="imageLightbox" style="display: none;" role="dialog" aria-modal="true" aria-label="Full screenshot preview">
+        <button type="button" class="lightbox-close" id="lightboxClose" title="Close" aria-label="Close full screenshot preview">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <img id="lightboxImage" src="" alt="Full screenshot">
     </div>
 
     <!-- Load scripts in correct order to ensure dependencies are available -->

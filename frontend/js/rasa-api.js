@@ -1,20 +1,72 @@
 class RasaAPI {
     constructor() {
         this.baseUrl = '/api/send_message';
+        this.multimodalUrl = '/api/send_multimodal';
         this.maxRetries = 1;
         this.retryDelay = 1000; // 1 second
         this.defaultTimeout = 30000; // 30 seconds to match backend timeout
+        this.multimodalTimeout = 60000; // 60 seconds for OCR/Vision + Rasa
         
         // Keep track of pending requests to avoid duplicates
         this.pendingRequests = new Map();
         
         // Add connection status tracking
         this.isConnected = true;
+        this.multimodalStatus = null;
         this.lastCheckTime = Date.now();
         this.connectionCheckInterval = setInterval(() => this.checkAvailability(), 30000);
         
         // Initialize by checking connection
         this.checkAvailability();
+    }
+
+    /**
+     * Send an uploaded screenshot + optional text question to the multimodal endpoint
+     * @param {File|Blob} imageFile - The image file to upload
+     * @param {string} message - Optional user question about the screenshot
+     * @param {Object} context - Conversation context
+     * @param {Object} options - Additional options (e.g. senderId)
+     * @returns {Promise<Object>}
+     */
+    async sendMultimodal(imageFile, message = '', context = {}, options = {}) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), this.multimodalTimeout);
+
+        try {
+            const formData = new FormData();
+            formData.append('image', imageFile, imageFile.name || 'screenshot.png');
+            formData.append('message', message || '');
+            formData.append('sender_id', options.senderId || context.session_id || '');
+            formData.append('context', JSON.stringify(context || {}));
+
+            const response = await fetch(this.multimodalUrl, {
+                method: 'POST',
+                body: formData,
+                signal: controller.signal
+            });
+
+            clearTimeout(timeoutId);
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                if (data && data.messages) {
+                    return data;
+                }
+                throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
+            }
+
+            this.isConnected = true;
+            this.lastCheckTime = Date.now();
+            return data;
+        } catch (error) {
+            clearTimeout(timeoutId);
+            console.error('Multimodal request failed:', error);
+            return this.createErrorResponse(
+                error.message,
+                "Sorry, I couldn't process that screenshot right now. Please try again or paste the text directly.",
+                context
+            );
+        }
     }
 
     /**
@@ -191,11 +243,15 @@ class RasaAPI {
                 }
             }
             
+            const data = await response.json().catch(() => ({}));
+            if (data && data.multimodal) {
+                this.multimodalStatus = data.multimodal;
+            }
+
             if (!response.ok) {
                 return false;
             }
             
-            const data = await response.json();
             return data.status === 'available';
         } catch (error) {
             this.isConnected = false;

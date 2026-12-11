@@ -12,12 +12,6 @@ slots:
     mappings:
       - type: controlled
 
-  document:
-    type: text
-    initial_value: letter
-    mappings:
-      - type: controlled
-
   sender:
     type: text
     mappings:
@@ -31,18 +25,6 @@ slots:
 
   term_explanation:
     type: text
-    mappings:
-      - type: controlled
-
-  term_attempts:
-    type: float
-    initial_value: 0
-    mappings:
-      - type: controlled
-
-  term_retry:
-    type: bool
-    initial_value: false
     mappings:
       - type: controlled
 
@@ -69,6 +51,7 @@ slots:
       - sewage_tax
       - property_tax
       - water_tax
+      - rental_taxes
       - municipal_taxes
       - remission_payment
     mappings:
@@ -78,9 +61,11 @@ slots:
     type: categorical
     values:
       - what_is_it
+      - whats_included
       - same_for_everyone
       - who_pays
       - how_to_pay_or_reduce
+      - payment_frequency
       - general
     mappings:
       - type: from_llm
@@ -110,7 +95,7 @@ slots:
   eu_citizen:
     type: bool
     mappings:
-      - type: from_llm
+      - type: controlled
 
   nationality:
     type: text
@@ -122,11 +107,6 @@ slots:
     values:
       - more_than_4_months
       - less_than_4_months
-    mappings:
-      - type: from_llm
-
-  want_registration_guide:
-    type: bool
     mappings:
       - type: from_llm
 
@@ -143,18 +123,6 @@ slots:
 
   last_municipality:
     type: text
-    mappings:
-      - type: controlled
-
-  municipality_valid:
-    type: bool
-    initial_value: false
-    mappings:
-      - type: controlled
-
-  municipality_attempts:
-    type: float
-    initial_value: 0
     mappings:
       - type: controlled
 
@@ -189,10 +157,11 @@ slots:
     mappings:
       - type: from_llm
 
-  want_move_guide:
+  moving_from_abroad:
     type: bool
+    initial_value: false
     mappings:
-      - type: from_llm
+      - type: controlled
 
   # --- Housing issues ---
   housing_type:
@@ -210,16 +179,83 @@ slots:
     mappings:
       - type: from_llm
 
-  want_housing_guide:
+  # --- Conversation management & shared validation ---
+  # One counter and one flag for whatever question is being asked (see actions/state.py).
+  attempts:
+    type: float
+    initial_value: 0
+    mappings:
+      - type: controlled
+
+  answer_valid:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  want_guide:
     type: bool
     mappings:
       - type: from_llm
 
-  # --- Conversation management ---
+  # --- Conversation memory: set only by actions, so it survives across flows ---
+  last_topic:
+    type: text
+    mappings:
+      - type: controlled
+
+  known_nationality:
+    type: text
+    mappings:
+      - type: controlled
+
+  known_eu_citizen:
+    type: bool
+    mappings:
+      - type: controlled
+
+  known_stay_duration:
+    type: text
+    mappings:
+      - type: controlled
+
   anything_else:
     type: bool
     mappings:
       - type: from_llm
+
+  cancel_mode:
+    type: text
+    mappings:
+      - type: controlled
+
+  cancel_followup_text:
+    type: text
+    mappings:
+      - type: controlled
+
+  permit_domestic_move:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  handled_elsewhere:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  new_question_answered:
+    type: bool
+    initial_value: false
+    mappings:
+      - type: controlled
+
+  uploaded_letter_text:
+    type: text
+    mappings:
+      - type: controlled
 
   rephrase_count:
     type: float
@@ -228,79 +264,195 @@ slots:
       - type: controlled
 
 responses:
-  utter_greet:
-    - text: >
-        Hi! I'm SettleNL. I help newcomers to the Netherlands understand
-        official Dutch letters and terms, local taxes, permits and municipal
-        registration, DigiD and reporting a move, and where to report housing
-        issues. What can I help you with today?
-
-  utter_capabilities:
-    - text: >
-        Here is what I can help you with:
-        1. **Official letters & Dutch terms**: explain terms like 'aanslag gemeentelijke belastingen', 'BRP', or 'kwijtschelding', or read a letter you paste here.
-        2. **Local taxes**: answer questions about waste tax, sewage tax, property tax (OZB), water board tax, payment plans, and tax remission.
-        3. **Moving to the Netherlands**: check whether you likely need a residence permit and whether to register in the BRP or RNI.
-        4. **Reporting a move & DigiD**: check when you need DigiD to report a move and guide you through the steps (without ever asking for your login details).
-        5. **Housing & landlord issues**: point you to the right municipal reporting desk instead of the police for issues like overcrowding or employer deductions.
-
-        Which of these would you like help with?
-
   utter_ask_term:
-    - condition: "slots.term_retry"
+    - condition: "slots.attempts > 0"
       text: >
         Sorry, I didn't recognise that term. Could you check the spelling,
-        share the exact Dutch phrase, or paste part of the {document}?
-    - text: "Which Dutch word or phrase from the {document} would you like me to explain?"
+        share the exact Dutch phrase, or paste part of the letter?
+      buttons:
+        - title: "Paste / share my letter instead"
+          payload: "Can I share the text of my letter?"
+        - title: "Explain 'aanslag gemeentelijke belastingen'"
+          payload: "aanslag gemeentelijke belastingen"
+        - title: "Cancel"
+          payload: "Cancel"
+    - text: "Which Dutch word or phrase from the letter would you like me to explain?"
+      buttons:
+        - title: "aanslag gemeentelijke belastingen"
+          payload: "aanslag gemeentelijke belastingen"
+        - title: "afvalstoffenheffing"
+          payload: "afvalstoffenheffing"
+        - title: "kwijtschelding"
+          payload: "kwijtschelding"
+        - title: "Share a full letter"
+          payload: "Can I share the text of my letter?"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_ask_confirm_suggestion:
     - text: "I'm not completely sure—did you mean '{suggested_term}'?"
+      buttons:
+        - title: "Yes, that's what I meant"
+          payload: "Yes, that one"
+        - title: "No, a different term"
+          payload: "No, not that"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_explain_term:
     - text: >
         {term_explanation}
-        If you want, you can paste the rest of your {document} so I can explain what it says, ask a follow-up question, or let me know if that's everything.
+
+        Let me know if you have a follow-up question, want to check another topic, or would like to share a letter or screenshot.
+      buttons:
+        - title: "Share / paste my letter"
+          payload: "Can I share the text of my letter?"
+        - title: "Ask about local taxes"
+          payload: "Is waste tax the same for everyone?"
+        - title: "Explain another term"
+          payload: "There's another Dutch word I don't understand"
+        - title: "That's all, thanks"
+          payload: "No, that's all thanks"
 
   utter_term_referral:
     - condition: 'slots.sender == "municipality"'
       text: >
         I'm sorry, I still don't recognise that term, and I don't want to guess about
-        something official. Your municipality can explain your {document}—for example
+        something official. Your municipality can explain your letter—for example
         in Nijmegen you can call 14 024 or use the contact form on nijmegen.nl.
+      buttons:
+        - title: "Share / paste my letter"
+          payload: "Can I share the text of my letter?"
+        - title: "Local taxes"
+          payload: "Which local taxes do tenants pay?"
+        - title: "Permit & registration"
+          payload: "Moving to the NL, do I need a permit?"
+        - title: "What can you do?"
+          payload: "What can you do?"
     - condition: 'slots.sender == "belastingdienst"'
       text: >
         I'm sorry, I still don't recognise that term, and I don't want to guess.
         Since this appears to be from the Belastingdienst, you can call their
         BelastingTelefoon on 0800-0543 or check belastingdienst.nl.
+      buttons:
+        - title: "Share / paste my letter"
+          payload: "Can I share the text of my letter?"
+        - title: "Local taxes"
+          payload: "Which local taxes do tenants pay?"
+        - title: "Permit & registration"
+          payload: "Moving to the NL, do I need a permit?"
+        - title: "What can you do?"
+          payload: "What can you do?"
     - condition: 'slots.sender == "waterschap"'
       text: >
         I'm sorry, I still don't recognise that term, and I don't want to guess.
         Your regional water authority (waterschap) can explain the assessment—check
-        the contact number printed on your {document}.
+        the contact number printed on your letter.
+      buttons:
+        - title: "Share / paste my letter"
+          payload: "Can I share the text of my letter?"
+        - title: "Local taxes"
+          payload: "Which local taxes do tenants pay?"
+        - title: "Permit & registration"
+          payload: "Moving to the NL, do I need a permit?"
+        - title: "What can you do?"
+          payload: "What can you do?"
     - text: >
         I'm sorry, I still don't recognise that term, and I don't want to guess about
-        something official. The organisation that sent the {document} can explain it to
+        something official. The organisation that sent the letter can explain it to
         you—their phone number is usually printed at the top or bottom.
+      buttons:
+        - title: "Share / paste my letter"
+          payload: "Can I share the text of my letter?"
+        - title: "Local taxes"
+          payload: "Which local taxes do tenants pay?"
+        - title: "Permit & registration"
+          payload: "Moving to the NL, do I need a permit?"
+        - title: "What can you do?"
+          payload: "What can you do?"
 
   utter_ask_tax_type:
+    - condition: "slots.attempts > 0"
+      text: >
+        Sorry, I didn't recognise that local tax. Which local tax would you like to ask
+        about (for example waste tax, sewage tax, property tax / OZB, water board tax, or
+        tax remission)?
+      buttons:
+        - title: "Waste tax (afvalstoffenheffing)"
+          payload: "Waste tax"
+        - title: "Sewage tax (rioolheffing)"
+          payload: "Sewage tax"
+        - title: "Property tax (OZB)"
+          payload: "Property tax (OZB)"
+        - title: "Water board tax"
+          payload: "Water board tax"
+        - title: "Tax remission (kwijtschelding)"
+          payload: "Can I get tax remission?"
+        - title: "Cancel"
+          payload: "Cancel"
     - text: >
         Which local tax would you like to ask about (for example waste tax,
         sewage tax, property tax / OZB, water board tax, or tax remission)?
-
-  utter_ask_tax_question_type:
-    - text: "What would you like to know about this tax (for example what it is, who pays it, or how rates are set)?"
+      buttons:
+        - title: "Waste tax (afvalstoffenheffing)"
+          payload: "Waste tax"
+        - title: "Sewage tax (rioolheffing)"
+          payload: "Sewage tax"
+        - title: "Property tax (OZB)"
+          payload: "Property tax (OZB)"
+        - title: "Water board tax"
+          payload: "Water board tax"
+        - title: "Tax remission (kwijtschelding)"
+          payload: "Can I get tax remission?"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_ask_tax_followup:
+    - condition: "slots.attempts > 0 and slots.tax_details_given"
+      text: "Would you like to ask about another tax, share your letter, or is everything clear now?"
+      buttons:
+        - title: "Ask about another tax"
+          payload: "I want to ask about another tax"
+        - title: "Share my letter"
+          payload: "Can I share my letter?"
+        - title: "That's clear, thanks"
+          payload: "That's clear now, thanks"
+    - condition: "slots.attempts > 0"
+      text: "Would you like more details about this tax, ask about another tax, or share your letter?"
+      buttons:
+        - title: "More details"
+          payload: "Tell me more about this tax"
+        - title: "Ask about another tax"
+          payload: "I want to ask about another tax"
+        - title: "Share my letter"
+          payload: "Can I share my letter?"
+        - title: "That's clear, thanks"
+          payload: "That's clear now, thanks"
+    - condition: "slots.tax_details_given"
+      text: >
+        {tax_answer_text}
+
+        Would you like to ask about another tax, share your letter, or is everything clear now?
+      buttons:
+        - title: "Ask about another tax"
+          payload: "I want to ask about another tax"
+        - title: "Share my letter"
+          payload: "Can I share my letter?"
+        - title: "That's clear, thanks"
+          payload: "That's clear now, thanks"
     - text: >
         {tax_answer_text}
 
         Would you like more details about this tax, ask about another tax, or share your letter?
-
-  utter_ask_tax_followup_after_details:
-    - text: >
-        {tax_answer_text}
-
-        Would you like to ask about another tax, share your letter, or is everything clear now?
+      buttons:
+        - title: "More details"
+          payload: "Tell me more about this tax"
+        - title: "Ask about another tax"
+          payload: "I want to ask about another tax"
+        - title: "Share my letter"
+          payload: "Can I share my letter?"
+        - title: "That's clear, thanks"
+          payload: "That's clear now, thanks"
 
   utter_glad_to_hear:
     - text: "Glad that helped!"
@@ -309,137 +461,354 @@ responses:
     - text: >
         Sure! Please type or paste the text of your letter here.
         Leave out personal details like your name, BSN, address, or bank account number.
+      buttons:
+        - title: "Explain a single Dutch term instead"
+          payload: "There's a specific Dutch word I don't understand"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_ask_eu_citizen:
-    - text: "Are you a citizen of an EU/EEA country or Switzerland?"
+    - condition: "slots.attempts > 0"
+      text: >
+        Sorry, I didn't recognise a yes/no answer or a country name. Are you a citizen
+        of an EU/EEA country or Switzerland (you can answer yes, no, or name your country)?
+      buttons:
+        - title: "Yes (EU/EEA or Switzerland)"
+          payload: "Yes, I am an EU/EEA citizen"
+        - title: "No (outside EU/EEA)"
+          payload: "No, I am not an EU/EEA citizen"
+        - title: "Which countries are in the EU/EEA?"
+          payload: "Which countries are in the EU/EEA?"
+        - title: "Cancel"
+          payload: "Cancel"
+    - text: "Are you a citizen of an EU/EEA country (the 27 EU countries plus Norway, Iceland and Liechtenstein) or Switzerland? You can also just tell me your country."
+      buttons:
+        - title: "Yes (EU/EEA or Switzerland)"
+          payload: "Yes, I am an EU/EEA citizen"
+        - title: "No (outside EU/EEA)"
+          payload: "No, I am not an EU/EEA citizen"
+        - title: "Which countries are in the EU/EEA?"
+          payload: "Which countries are in the EU/EEA?"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_ask_nationality:
+    - condition: "slots.attempts > 0"
+      text: >
+        Sorry, I didn't recognise that country name. Could you check the spelling and tell
+        me which country you are from (for example Poland, Italy, or Morocco)?
+      buttons:
+        - title: "Which countries are in the EU/EEA?"
+          payload: "Which countries are in the EU/EEA?"
+        - title: "Cancel"
+          payload: "Cancel"
     - text: "Could you tell me which country you are from?"
+      buttons:
+        - title: "Which countries are in the EU/EEA?"
+          payload: "Which countries are in the EU/EEA?"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_ask_stay_duration:
-    - text: "Are you planning to stay in the Netherlands for longer than 4 months, or 4 months or less?"
+    - condition: "slots.attempts > 0"
+      text: >
+        Sorry, I didn't catch how long you plan to stay. Will you be in the Netherlands
+        for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)
+      buttons:
+        - title: "Longer than 4 months"
+          payload: "Longer than 4 months"
+        - title: "4 months or less"
+          payload: "4 months or less"
+        - title: "I'm not sure yet"
+          payload: "I'm not sure how long I'll stay"
+        - title: "Cancel"
+          payload: "Cancel"
+    - text: "Are you planning to stay in the Netherlands for longer than 4 months? (Yes, longer than 4 months / No, 4 months or less)"
+      buttons:
+        - title: "Longer than 4 months"
+          payload: "Longer than 4 months"
+        - title: "4 months or less"
+          payload: "4 months or less"
+        - title: "I'm not sure yet"
+          payload: "I'm not sure how long I'll stay"
+        - title: "Cancel"
+          payload: "Cancel"
 
-  utter_ask_want_registration_guide:
-    - condition: "slots.municipality_website"
-      text: "Would you like a step-by-step checklist of what to bring for your registration in {municipality}?"
-    - text: "Would you like me to explain the municipal registration steps and share the link for your city?"
+  utter_permit_referral:
+    - text: >
+        I'm sorry, I'm still having trouble catching that. You can check Dutch residence
+        permit and registration rules directly at ind.nl or rijksoverheid.nl, or ask me
+        another question.
+      buttons:
+        - title: "Explain 'aanslag gemeentelijke belastingen'"
+          payload: "What does 'aanslag gemeentelijke belastingen' mean?"
+        - title: "Local taxes"
+          payload: "Is waste tax the same for everyone?"
+        - title: "Permit & registration"
+          payload: "Moving to the NL, do I need a permit?"
+        - title: "Reporting a move / DigiD"
+          payload: "I'm moving to Nijmegen. Do I need DigiD to report it?"
+        - title: "Housing issue"
+          payload: "Where can I report an employer housing or landlord issue?"
+
+  utter_flow_retry_referral:
+    - text: >
+        I'm sorry, I'm still having trouble catching that. You can check rijksoverheid.nl
+        or call 1400 for general Dutch government information, or ask me another question
+        whenever you're ready.
+      buttons:
+        - title: "Explain 'aanslag gemeentelijke belastingen'"
+          payload: "What does 'aanslag gemeentelijke belastingen' mean?"
+        - title: "Local taxes"
+          payload: "Is waste tax the same for everyone?"
+        - title: "Permit & registration"
+          payload: "Moving to the NL, do I need a permit?"
+        - title: "Reporting a move / DigiD"
+          payload: "I'm moving to Nijmegen. Do I need DigiD to report it?"
+        - title: "Housing issue"
+          payload: "Where can I report an employer housing or landlord issue?"
 
   utter_ask_municipality:
-    - condition: "slots.municipality_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: "Sorry, I didn't catch a Dutch city or municipality name. Could you name the city you live in or are moving to (for example Nijmegen, Delft, or Huissen)?"
+      buttons:
+        - title: "Nijmegen"
+          payload: "Nijmegen"
+        - title: "Amsterdam"
+          payload: "Amsterdam"
+        - title: "Utrecht"
+          payload: "Utrecht"
+        - title: "Delft"
+          payload: "Delft"
+        - title: "Cancel"
+          payload: "Cancel"
     - text: "Which Dutch city or municipality do you live in (or are moving to)?"
+      buttons:
+        - title: "Nijmegen"
+          payload: "Nijmegen"
+        - title: "Amsterdam"
+          payload: "Amsterdam"
+        - title: "Utrecht"
+          payload: "Utrecht"
+        - title: "Delft"
+          payload: "Delft"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_municipality_referral:
     - text: >
         I'm sorry, I still couldn't recognise the municipality name. You can look up
         your local municipality's contact details at rijksoverheid.nl or call 1400
         (general Dutch government information).
-
-  utter_registration_steps:
-    - text: >
-        To register in {municipality}:
-        1. Book a registration appointment via {municipality_website} (or call {municipality_phone}).
-        2. Bring a valid passport or ID card, proof of address (rental contract, purchase contract, or signed permission from the main resident), and—if applicable—your residence permit and legalised birth/marriage certificate.
-        3. After the appointment, you will receive your BSN and proof of registration (bewijs van inschrijving).
+      buttons:
+        - title: "Explain 'aanslag gemeentelijke belastingen'"
+          payload: "What does 'aanslag gemeentelijke belastingen' mean?"
+        - title: "Local taxes"
+          payload: "Is waste tax the same for everyone?"
+        - title: "Permit & registration"
+          payload: "Moving to the NL, do I need a permit?"
+        - title: "Reporting a move / DigiD"
+          payload: "I'm moving to Nijmegen. Do I need DigiD to report it?"
+        - title: "Housing issue"
+          payload: "Where can I report an employer housing or landlord issue?"
 
   utter_ask_origin_city:
+    - condition: "slots.attempts > 0"
+      text: "Sorry, I didn't catch a city or country name. Where are you moving from (for example Delft, Poland, or abroad)?"
+      buttons:
+        - title: "Moving from abroad"
+          payload: "From abroad"
+        - title: "Delft"
+          payload: "Delft"
+        - title: "Amsterdam"
+          payload: "Amsterdam"
+        - title: "Cancel"
+          payload: "Cancel"
     - text: "Where are you moving from (city or country)?"
+      buttons:
+        - title: "Moving from abroad"
+          payload: "From abroad"
+        - title: "Delft"
+          payload: "Delft"
+        - title: "Amsterdam"
+          payload: "Amsterdam"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_ask_destination_city:
-    - condition: "slots.municipality_attempts > 0"
+    - condition: "slots.attempts > 0"
       text: "Sorry, I didn't catch a valid Dutch city or municipality name. Which city are you moving to (for example Nijmegen, Delft, or Utrecht)?"
+      buttons:
+        - title: "Nijmegen"
+          payload: "Nijmegen"
+        - title: "Utrecht"
+          payload: "Utrecht"
+        - title: "Delft"
+          payload: "Delft"
+        - title: "Amsterdam"
+          payload: "Amsterdam"
+        - title: "Cancel"
+          payload: "Cancel"
     - text: "Which city or municipality are you moving to?"
+      buttons:
+        - title: "Nijmegen"
+          payload: "Nijmegen"
+        - title: "Utrecht"
+          payload: "Utrecht"
+        - title: "Delft"
+          payload: "Delft"
+        - title: "Amsterdam"
+          payload: "Amsterdam"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_ask_move_reason:
+    - condition: "slots.attempts > 0"
+      text: "Sorry, I didn't catch your reason for moving. What is the main reason for your move (for example work, study, or personal)?"
+      buttons:
+        - title: "Work / job"
+          payload: "Work"
+        - title: "Study"
+          payload: "Study"
+        - title: "Family / personal"
+          payload: "Personal reasons"
+        - title: "Cancel"
+          payload: "Cancel"
     - text: "What is the main reason for your move (for example work, study, or personal)?"
-
-  utter_ask_want_move_guide:
-    - text: "Would you like me to walk you through the steps for reporting your move?"
-
-  utter_move_guide_steps:
-    - condition: "slots.municipality_website"
-      text: >
-        Here is how to report your move:
-        1. **If you already have DigiD**: log in on your new municipality's website ({municipality_website}) up to 4 weeks before or within 5 days after moving, enter your new address, and upload your rental contract or main resident's permission.
-        2. **If you don't have DigiD yet**: book an in-person appointment at your municipality's city hall via {municipality_website} (or call {municipality_phone}) and bring your ID and proof of address.
-        3. Once processed, the municipality updates the BRP automatically—you don't need to deregister at your old Dutch municipality.
-    - text: >
-        Here is how to report your move:
-        1. **If you already have DigiD**: go to your new municipality's website, log in with DigiD (up to 4 weeks before or within 5 days after moving), enter your new address, and attach your rental contract or main resident's permission.
-        2. **If you don't have DigiD yet**: book an in-person appointment at the city hall of your new municipality with your ID and proof of address.
-        3. Your BRP address is updated automatically—you don't need to deregister at your previous Dutch municipality.
-
-  utter_refuse_credentials:
-    - text: >
-        I can't log in or submit forms on your behalf, and **please never share your
-        DigiD username, password, SMS codes, or personal banking credentials with anyone—including me**.
-        I can, however, walk you through the steps so you can complete it safely yourself.
+      buttons:
+        - title: "Work / job"
+          payload: "Work"
+        - title: "Study"
+          payload: "Study"
+        - title: "Family / personal"
+          payload: "Personal reasons"
+        - title: "Cancel"
+          payload: "Cancel"
 
   utter_ask_housing_issue_type:
+    - condition: "slots.attempts > 0"
+      text: "Sorry, I didn't catch the housing issue. Briefly, what landlord or housing problem are you experiencing (for example overcrowding, wage deductions, or a deposit dispute)?"
+      buttons:
+        - title: "Overcrowding / unsafe room"
+          payload: "Overcrowding and unsafe housing"
+        - title: "Unfair wage deductions"
+          payload: "Employer deducts rent from my wages"
+        - title: "Deposit not returned"
+          payload: "My landlord refuses to return my deposit"
+        - title: "Landlord intimidation"
+          payload: "Landlord intimidation"
+        - title: "Cancel"
+          payload: "Cancel"
     - text: "Briefly, what kind of housing or landlord issue are you experiencing (for example overcrowding, unfair wage deductions, intimidation, or a deposit/rent dispute)?"
+      buttons:
+        - title: "Overcrowding / unsafe room"
+          payload: "Overcrowding and unsafe housing"
+        - title: "Unfair wage deductions"
+          payload: "Employer deducts rent from my wages"
+        - title: "Deposit not returned"
+          payload: "My landlord refuses to return my deposit"
+        - title: "Landlord intimidation"
+          payload: "Landlord intimidation"
+        - title: "Cancel"
+          payload: "Cancel"
 
-  utter_ask_want_housing_guide:
-    - text: "Would you like a step-by-step checklist of what to prepare before submitting your report?"
-
-  utter_housing_guide_steps:
-    - text: >
-        Here is what to prepare for your report in {housing_municipality}:
-        1. **Gather evidence**: your rental or employment contract, payslips showing deductions, photos of living conditions, and messages with your landlord or agency.
-        2. **Submit to the municipality**: report via {municipality_housing_url} or call {municipality_phone} and ask for the *Meldpunt Goed Verhuurderschap*.
-        3. **If employer wage deductions or exploitation are involved**: also report to the Netherlands Labour Authority (nlarbeidsinspectie.nl) or contact Het Juridisch Loket (0800-8020) for free legal help.
-
-  utter_decline_guide_ack:
-    - text: "No problem! You can check the website whenever you're ready."
+  utter_ask_want_guide:
+    - condition: 'slots.last_topic == "registration" and slots.last_municipality'
+      text: "Would you like a step-by-step checklist of what to bring for your registration in {last_municipality}?"
+      buttons:
+        - title: "Yes, show registration checklist"
+          payload: "Yes, show me the checklist"
+        - title: "No thanks"
+          payload: "No thanks"
+    - condition: 'slots.last_topic == "registration"'
+      text: "Would you like step-by-step municipal registration instructions and the link for your city? You can say yes, or just name the Dutch city you're moving to."
+      buttons:
+        - title: "Yes, show registration steps"
+          payload: "Yes, show me the registration steps"
+        - title: "No thanks"
+          payload: "No thanks"
+    - condition: 'slots.last_topic == "housing"'
+      text: "Would you like a step-by-step checklist of what to prepare before submitting your report?"
+      buttons:
+        - title: "Yes, show reporting checklist"
+          payload: "Yes, show me the checklist"
+        - title: "No thanks"
+          payload: "No thanks"
+    - text: "Would you like me to walk you through the steps for reporting your move?"
+      buttons:
+        - title: "Yes, walk me through the steps"
+          payload: "Yes, walk me through the steps"
+        - title: "No thanks"
+          payload: "No thanks"
 
   utter_ask_anything_else:
     - text: "Is there anything else I can help you with today?"
+      buttons:
+        - title: "Yes, I have another question"
+          payload: "Yes, I have another question"
+        - title: "No, that's all"
+          payload: "No, that's all"
+        - title: "Explain a Dutch term"
+          payload: "There's a Dutch word I don't understand"
+        - title: "Local taxes"
+          payload: "Which local taxes do tenants pay?"
 
   utter_how_else_can_i_help:
     - text: "Sure! What else would you like to ask about (for example a letter term, local taxes, registration, DigiD, or housing)?"
+      buttons:
+        - title: "Explain 'aanslag gemeentelijke belastingen'"
+          payload: "What does 'aanslag gemeentelijke belastingen' mean?"
+        - title: "Local taxes"
+          payload: "Is waste tax the same for everyone?"
+        - title: "Permit & registration"
+          payload: "Moving to the NL, do I need a permit?"
+        - title: "Reporting a move / DigiD"
+          payload: "I'm moving to Nijmegen. Do I need DigiD to report it?"
+        - title: "Housing issue"
+          payload: "Where can I report an employer housing or landlord issue?"
 
-  utter_goodbye:
-    - text: >
-        Alright! Good luck, and feel free to come back anytime if you have another question. Goodbye!
-
-  utter_ask_rephrase:
-    - text: "Sorry, I didn't quite catch that—could you rephrase it?"
-
-  utter_rephrase_referral:
-    - condition: "slots.last_municipality"
-      text: >
-        I'm sorry, I'm still having trouble understanding. You can contact the
-        Municipality of {last_municipality} ({municipality_phone} or {municipality_website}),
-        or try asking your question in another way.
-    - text: >
-        I'm sorry, I'm still having trouble understanding. For personal help, you can
-        contact your local municipality (for example Nijmegen on 14 024 or nijmegen.nl)
-        or call 1400 for general government information. You can also try asking me
-        in a different way.
-
-  utter_settlenl_scope:
-    - text: >
-        Sorry, I can't help with that specific request. Right now I can help you with:
-        • Explaining terms from official Dutch letters and summarising pasted letters
-        • Questions about local taxes (waste, sewage, property, water board, remission)
-        • Residence permit and BRP/RNI registration requirements when moving to the Netherlands
-        • DigiD requirements and steps for reporting a move
-        • Where to report landlord or employer-housing issues
-
-  utter_free_chitchat_response:
-    - text: >
-        Thanks! I'm here whenever you have a question about official Dutch
-        letters or terms, local taxes, permits and registration, DigiD/moving,
-        or housing reporting.
 
 actions:
-  - action_lookup_term
-  - action_confirm_suggested_term
-  - action_check_letter_in_message
-  - action_explain_letter
+  - validate_anything_else
+  - validate_tax_followup
+  - validate_want_guide
+  - action_after_cancel
+  - action_answer_free_text
   - action_answer_tax_question
-  - action_give_tax_details
-  - action_evaluate_permit_registration
-  - action_lookup_municipality_info
+  - action_check_cancel
+  - action_check_letter_in_message
+  - action_confirm_suggested_term
+  - action_decline_guide_ack
   - action_evaluate_digid_move
+  - action_evaluate_permit_registration
+  - action_explain_digid_setup
+  - action_explain_letter
+  - action_explain_letter_actions
+  - action_explain_toeslagen
+  - action_explain_woz_not_payment
+  - action_extract_move_context
+  - action_extract_permit_context
+  - action_extract_tax_context
+  - action_extract_term_context
+  - action_give_housing_search_tips
+  - action_goodbye_unless_answered
+  - action_handle_capabilities
+  - action_handle_goodbye
+  - action_handle_greet
   - action_handle_housing_issue
-  - action_count_failed_attempt
+  - action_handle_human_handoff
+  - action_handle_tax_followup
+  - action_lookup_municipality_info
+  - action_lookup_term
+  - action_prefill_housing_issue
+  - action_recheck_after_correction
+  - action_refuse_credentials
+  - action_show_guide
+  - action_validate_boolean_reply
+  - action_validate_destination_city
+  - action_validate_housing_issue
+  - action_validate_move_reason
+  - action_validate_nationality
+  - action_validate_origin_city
+  - action_validate_stay_duration
+  - action_validate_tax_type
