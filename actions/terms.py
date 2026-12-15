@@ -11,7 +11,7 @@ from rasa_sdk.executor import CollectingDispatcher
 from .nlp import has_strong_off_topic, is_gibberish, normalise
 from .knowledge import GLOSSARY, detect_sender, find_terms_in_text, log_unrecognised_term, lookup_term_match
 from .classify import PROCEDURAL_TERM_RE, is_clearly_off_topic
-from .content import GOODBYE_TEXT, GREET_TEXT, NO_YES_NO_TEXT, PROCEDURAL_TERM_GUIDES, REPHRASE_TEXT, SETTLENL_SCOPE_TEXT
+from .content import GOODBYE_TEXT, GREET_TEXT, NO_YES_NO_TEXT, PROCEDURAL_TERM_GUIDES, SETTLENL_SCOPE_TEXT
 from .router import answer_free_text
 from .state import Events, Memory, accepted, failed_attempts, latest_text, rejected
 
@@ -120,7 +120,7 @@ class ActionLookupTerm(Action):
             if failed_attempts(tracker) <= 2:
                 dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
             return events + _not_found(tracker)
-        if is_gibberish(term_value) and is_gibberish(message):
+        if is_gibberish(term_value) or is_gibberish(message):
             return events + _not_found(tracker)
 
         log_unrecognised_term(term_value, message)

@@ -18,6 +18,8 @@ from multimodal import (
     is_generic_screenshot_prompt,
 )
 
+from actions.content import LETTER_FOLLOWUP_BUTTONS as MULTIMODAL_LETTER_SUGGESTIONS
+
 load_dotenv()
 
 # Setup logging
@@ -30,19 +32,13 @@ app = Flask(__name__, static_folder='frontend')
 
 CORS(app, resources={r"/*": {"origins": "*"}})
 
-# Default Rasa server URL
-DEFAULT_RASA_URL = 'http://localhost:5005/webhooks/rest/webhook'
-
-MULTIMODAL_LETTER_SUGGESTIONS = [
-    {"title": "What actions must I take?", "payload": "What actions do I need to take for this letter?"},
-    {"title": "Can I get tax remission?", "payload": "Can I get tax remission if my income is low?"},
-    {"title": "Explain a term from this letter", "payload": "There's a Dutch word in this letter I don't understand"},
-    {"title": "Ask about another topic", "payload": "What can you do?"},
-]
-
 
 def _get_rasa_base_url():
     return os.environ.get('RASA_BASE_URL', 'http://localhost:5005').rstrip('/')
+
+
+def _get_rasa_webhook_url():
+    return os.environ.get('RASA_URL') or f"{_get_rasa_base_url()}/webhooks/rest/webhook"
 
 
 def _resolve_sender_id(data, context):
@@ -65,7 +61,7 @@ def serve_static(path):
 
 @app.route('/api/check_rasa', methods=['GET'])
 def check_rasa():
-    rasa_url = os.environ.get('RASA_URL_BASE', _get_rasa_base_url())
+    rasa_url = _get_rasa_base_url()
     multimodal_status = get_multimodal_status()
     try:
         # Try to connect to the server's health endpoint
@@ -92,7 +88,7 @@ def check_rasa():
 
 
 def _post_to_rasa(sender_id, message, timeout=30):
-    rasa_url = os.environ.get('RASA_URL', DEFAULT_RASA_URL)
+    rasa_url = _get_rasa_webhook_url()
     payload = {
         "sender": sender_id,
         "message": message,
@@ -104,19 +100,27 @@ def _post_to_rasa(sender_id, message, timeout=30):
 
 
 def _sync_letter_slot_to_rasa(sender_id, extracted_text):
-    """Store uploaded screenshot text into Rasa's letter_content slot so follow-ups have context."""
-    rasa_base = os.environ.get('RASA_URL_BASE', _get_rasa_base_url())
+    """Store uploaded/pasted letter text into Rasa's controlled slot so follow-ups keep full context."""
+    text = (extracted_text or "").strip()
+    if not text:
+        return False
+    rasa_base = _get_rasa_base_url()
     try:
-        requests.post(
+        resp = requests.post(
             f"{rasa_base}/conversations/{sender_id}/tracker/events",
             json=[
-                {"event": "slot", "name": "letter_content", "value": extracted_text[:4000]},
-                {"event": "slot", "name": "uploaded_letter_text", "value": extracted_text[:4000]},
+                {"event": "slot", "name": "letter_content", "value": text[:4000]},
+                {"event": "slot", "name": "uploaded_letter_text", "value": text[:4000]},
             ],
             timeout=5,
         )
+        if not resp.ok:
+            logger.warning("Rasa tracker slot sync returned HTTP %s for session %s", resp.status_code, sender_id)
+            return False
+        return True
     except RequestException as exc:
         logger.debug("Could not sync letter_content slot to Rasa: %s", exc)
+        return False
 
 
 def _local_letter_fallback(extracted_text):
@@ -189,8 +193,11 @@ def send_multimodal():
         "extracted_text": analysis.get("extracted_text", ""),
     }
 
-    # Path 1: Vision LLM answered directly
+    # Path 1: Vision LLM answered directly (still sync extracted text so follow-up turns have letter context)
     if analysis.get("direct_answer"):
+        vision_text = (analysis.get("extracted_text") or "").strip()
+        if vision_text:
+            _sync_letter_slot_to_rasa(sender_id, vision_text)
         return jsonify({
             "messages": [{"text": analysis["direct_answer"], "buttons": MULTIMODAL_LETTER_SUGGESTIONS}],
             "suggestions": MULTIMODAL_LETTER_SUGGESTIONS,
@@ -206,9 +213,8 @@ def send_multimodal():
         return jsonify({
             "messages": [{
                 "text": (
-                    "I couldn't read any text from that screenshot using local OCR. "
-                    "Try a clearer crop with readable text — or add a `GEMINI_API_KEY` or "
-                    "`OPENAI_API_KEY` in `.env` to enable full Vision AI analysis for non-text images."
+                    "I couldn't read any text from that screenshot. "
+                    "Please try a clearer or closer crop of the Dutch text, or copy and paste the key paragraph directly into the chat."
                 )
             }],
             "context": {"session_id": sender_id},
@@ -285,7 +291,7 @@ def send_multimodal():
             or not result.get("messages")
             or "could not recognise any official terms" in combined_reply
             or "didn't receive a proper response" in combined_reply
-            or "can help with dutch letters" in combined_reply
+            or "can't help with that specific request" in combined_reply
         ):
             if full_letter_explanation:
                 result["messages"] = [{"text": full_letter_explanation, "buttons": MULTIMODAL_LETTER_SUGGESTIONS}]
@@ -293,11 +299,9 @@ def send_multimodal():
             elif too_long:
                 result["messages"] = [{
                     "text": (
-                        "I read the text from your screenshot, but it had too much text for Rasa's "
-                        "420-character limit and no standard Dutch glossary terms were matched. "
-                        "Try asking a short specific question about the screenshot, cropping to the "
-                        "key paragraph, or adding `GEMINI_API_KEY` / `OPENAI_API_KEY` in `.env` "
-                        "for full Vision AI answers."
+                        "I read the text from your screenshot, but it had too much text to process all at once "
+                        "and no standard Dutch official terms were matched. Try cropping to the key paragraph "
+                        "or asking a short specific question about the letter."
                     )
                 }]
 
@@ -346,6 +350,17 @@ def _shorten_long_message(message, limit=MAX_RASA_MESSAGE_CHARS):
     return " ".join(kept)
 
 
+def _looks_like_letter(message):
+    """True when a long pasted text resembles a Dutch official letter (amounts, dates, or >=2 glossary terms)."""
+    try:
+        from actions.knowledge import AMOUNT_RE, DATE_RE, find_terms_in_text
+        if AMOUNT_RE.search(message) or DATE_RE.search(message):
+            return True
+        return len(find_terms_in_text(message)) >= 2
+    except Exception:
+        return False
+
+
 # Handle Rasa messages
 @app.route('/api/send_message', methods=['POST'])
 def send_message():
@@ -354,19 +369,20 @@ def send_message():
     context = data.get('context') or {}
     sender_id = _resolve_sender_id(data, context)
 
-    rasa_url = os.environ.get('RASA_URL', DEFAULT_RASA_URL)
-    if isinstance(message, str):
-        message = _shorten_long_message(message)
-    payload = {
-        "sender": sender_id,
-        "message": message,
-        "metadata": {"session_id": sender_id}
-    }
+    full_letter_to_sync = None
+    if isinstance(message, str) and len(" ".join(message.split())) > MAX_RASA_MESSAGE_CHARS:
+        if _looks_like_letter(message):
+            full_letter_to_sync = message
+            _sync_letter_slot_to_rasa(sender_id, message)
+            condensed = condense_text_for_rasa(message, max_chars=MAX_RASA_MESSAGE_CHARS - 35)
+            message = f"Please explain this Dutch letter: {condensed}"[:MAX_RASA_MESSAGE_CHARS]
+        else:
+            message = _shorten_long_message(message)
 
     try:
-        response = requests.post(rasa_url, json=payload, timeout=30)
-        response.raise_for_status()
-        rasa_data = response.json()
+        rasa_data = _post_to_rasa(sender_id, message, timeout=30)
+        if full_letter_to_sync:
+            _sync_letter_slot_to_rasa(sender_id, full_letter_to_sync)
         result = process_rasa_response(rasa_data, {"session_id": sender_id})
         if (
             not rasa_data
@@ -376,7 +392,7 @@ def send_message():
         ):
             try:
                 from actions.router import answer_free_text
-                recovered = answer_free_text(message)
+                recovered = answer_free_text(full_letter_to_sync or message)
                 if recovered:
                     result["messages"] = [{"text": recovered}]
             except Exception as exc:
@@ -401,10 +417,9 @@ def reset_session():
     new_sender_id = str(uuid.uuid4())
 
     if old_sender_id:
-        rasa_url = os.environ.get('RASA_URL', DEFAULT_RASA_URL)
         try:
             requests.post(
-                rasa_url,
+                _get_rasa_webhook_url(),
                 json={"sender": str(old_sender_id), "message": "/restart"},
                 timeout=5,
             )
@@ -430,39 +445,6 @@ def process_rasa_response(response, original_context):
     for item in response:
         if item.get("text"):
             result["messages"].append({"text": item["text"]})
-            
-        # Check for json_message format which is used by newer Rasa SDK
-        if item.get("json_message"):
-            json_data = item["json_message"]
-            
-            # Extract action information
-            if json_data.get("action"):
-                action = json_data["action"]
-                result["actions"].append(action)
-            
-            # Update context with any new information
-            if json_data.get("context"):
-                result["context"].update(json_data["context"])
-                
-            # Continue processing other parts of the message
-            continue
-
-        # Handle legacy custom format
-        if item.get("custom"):
-            custom_data = item["custom"]
-            if isinstance(custom_data, str):
-                try:
-                    custom_data = json.loads(custom_data)
-                except json.JSONDecodeError:
-                    logger.warning(
-                        f"Failed to decode custom JSON: {custom_data}")
-                    continue
-
-            if custom_data.get("action"):
-                result["actions"].append(custom_data["action"])
-                
-            if custom_data.get("context"):
-                result["context"].update(custom_data["context"])
 
         if item.get("image"):
             result["messages"].append({"type": "image", "url": item["image"]})
@@ -491,7 +473,8 @@ def process_rasa_response(response, original_context):
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 3000))
+    debug = os.environ.get('FLASK_DEBUG') == '1'
     logger.info(f"Chatbot server running on http://localhost:{port}")
     logger.info("To use with Rasa, make sure to start the Rasa server with:")
     logger.info("  - rasa run --enable-api --cors \"*\"")
-    app.run(debug=True, port=port)
+    app.run(host='0.0.0.0', port=port, debug=debug, use_reloader=False)

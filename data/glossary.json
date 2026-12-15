@@ -24,6 +24,18 @@
     "keywords": ["tax bill", "assessment", "invoice"],
     "explanation": "An 'aanslag' (or 'aanslagbiljet') is an official tax bill or assessment. It tells you which tax you have to pay, how much, and before which deadline."
   },
+  "aanslagnummer": {
+    "category": "taxes",
+    "sender_hint": null,
+    "aliases": [
+      "aanslag-nummer",
+      "aanslag nummer",
+      "assessment number",
+      "aanslagnr"
+    ],
+    "keywords": ["assessment number", "reference number", "tax bill number"],
+    "explanation": "An 'aanslagnummer' is the unique reference number of your tax assessment (aanslag). Municipalities and the Belastingdienst use it to identify your bill—keep it handy when calling them, requesting a payment plan or remission (kwijtschelding), or filing an objection (bezwaar)."
+  },
   "afvalstoffenheffing": {
     "category": "taxes",
     "sender_hint": "municipality",
@@ -364,7 +376,11 @@
       "digi-d",
       "digital identity",
       "digid code",
-      "digid app"
+      "digid app",
+      "dicky day",
+      "dicki day",
+      "diggy d",
+      "digi day"
     ],
     "keywords": ["login", "government account", "online", "mijnoverheid"],
     "explanation": "'DigiD' is your personal digital login for Dutch government websites, healthcare portals, and municipalities. Never share your DigiD username, password, or SMS/app codes with anyone."
@@ -600,7 +616,7 @@
       "rent subsidy"
     ],
     "keywords": ["toeslagen", "low income", "rent subsidy"],
-    "explanation": "'Huurtoeslag' is a monthly government rent allowance from Dienst Toeslagen (toeslagen.nl) for residents with lower incomes who rent an independent living space (zelfstandige woonruimte) below the rent limit. You can check your eligibility with a free trial calculation ('proefberekening') at toeslagen.nl and apply with DigiD."
+    "explanation": "'Huurtoeslag' is a monthly government rent allowance from Dienst Toeslagen (toeslagen.nl) for residents with lower incomes who rent an independent living space (zelfstandige woonruimte). From 2026 there is no hard maximum rent cutoff to qualify, though the subsidy is still calculated up to a statutory rent cap and depends on your income, savings, and age. Check eligibility with a free trial calculation ('proefberekening') at toeslagen.nl and apply with DigiD."
   },
   "zorgtoeslag": {
     "category": "benefits",

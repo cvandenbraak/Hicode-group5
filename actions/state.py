@@ -177,7 +177,6 @@ class Memory:
         self.topic: Optional[str] = get("last_topic")
         self.city: Optional[str] = get("last_municipality")
         self.city_website: Optional[str] = get("municipality_website")
-        self.city_housing_url: Optional[str] = get("municipality_housing_url")
         self.city_phone: Optional[str] = get("municipality_phone")
         self.nationality: Optional[str] = get("known_nationality")
         self.eu_citizen: Optional[bool] = get("known_eu_citizen")
@@ -192,8 +191,7 @@ class Memory:
             city = extract_dutch_city(text, preps="in|to|into|naar|gemeente|municipality\\s+of|from")
             display, info, valid = normalize_municipality(city) if city else (None, None, False)
             if valid and display and info:
-                self.city, self.city_website = display, info["registration_url"]
-                self.city_housing_url, self.city_phone = info["housing_url"], info["phone"]
+                self.city, self.city_website, self.city_phone = display, info["registration_url"], info["phone"]
                 return
 
     @property
@@ -212,7 +210,6 @@ def remember_city(display: str, info: Dict[str, Any]) -> Events:
     return [
         SlotSet("last_municipality", display),
         SlotSet("municipality_website", info["registration_url"]),
-        SlotSet("municipality_housing_url", info["housing_url"]),
         SlotSet("municipality_phone", info["phone"]),
     ]
 

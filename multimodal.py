@@ -39,16 +39,6 @@ MAX_IMAGE_DIM = 2048
 # Rasa's hosted tutorial-llm rejects messages longer than 420 characters.
 MAX_RASA_MESSAGE_CHARS = 380
 
-ALLOWED_MIME_TYPES = {
-    "image/png",
-    "image/jpeg",
-    "image/jpg",
-    "image/webp",
-    "image/gif",
-    "image/bmp",
-    "image/tiff",
-}
-
 SWIFT_OCR_SOURCE = r"""
 import Foundation
 import Vision
@@ -155,7 +145,7 @@ def get_multimodal_status() -> Dict[str, Any]:
             "provider": "openai",
             "label": "OpenAI Vision",
         }
-    if platform.system() == "Darwin" and shutil.which("swift"):
+    if platform.system() == "Darwin" and shutil.which("swiftc"):
         return {
             "available": True,
             "mode": "local_ocr",
@@ -290,7 +280,7 @@ def run_local_ocr(png_bytes: bytes) -> Tuple[str, str]:
 def _build_vision_system_prompt() -> str:
     glossary = _load_glossary()
     glossary_lines: List[str] = []
-    for key, entry in list(glossary.items())[:40]:
+    for key, entry in glossary.items():
         expl = entry.get("explanation", "")
         if expl:
             glossary_lines.append(f"- {key}: {expl}")
@@ -370,7 +360,12 @@ def _call_gemini_vision(png_bytes: bytes, user_message: str) -> Tuple[str, str]:
             "responseMimeType": "application/json",
         },
     }
-    resp = requests.post(url, params={"key": api_key}, json=payload, timeout=45)
+    resp = requests.post(
+        url,
+        headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+        json=payload,
+        timeout=45,
+    )
     resp.raise_for_status()
     data = resp.json()
     candidates = data.get("candidates") or []
@@ -652,11 +647,12 @@ def analyze_screenshot(raw_bytes: bytes, user_message: str = "") -> Dict[str, An
             }
         except Exception as exc:
             logger.warning(
-                "Vision LLM (%s) failed, falling back to local OCR: %s", provider, exc
+                "Vision LLM (%s) failed (%s), falling back to local OCR", provider, type(exc).__name__
             )
 
     # Local OCR fallback (or default when no API key is set)
-    extracted_text, ocr_provider = run_local_ocr(png_bytes)
+    raw_ocr_text, ocr_provider = run_local_ocr(png_bytes)
+    extracted_text = despace_ocr(raw_ocr_text) if raw_ocr_text else ""
     label = "Local macOS OCR" if ocr_provider == "macos_vision" else "Local Tesseract OCR"
     rasa_msg = (
         build_rasa_message_from_ocr(user_message, extracted_text)

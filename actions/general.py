@@ -21,10 +21,13 @@ from .classify import (
     is_clearly_off_topic,
     is_scam_report,
     is_top_level_off_topic,
+    mentions_distress,
+    mentions_violence,
 )
 from .content import (
     CAPABILITIES_TEXT,
     DIGID_SETUP_BUTTONS,
+    DISTRESS_SUPPORT_TEXT,
     GOODBYE_TEXT,
     GREET_TEXT,
     PROCEDURAL_TERM_GUIDES,
@@ -35,12 +38,13 @@ from .content import (
     STARTER_BUTTONS,
     TOESLAGEN_BUTTONS,
     TOESLAGEN_TEXT,
+    VIOLENCE_SAFETY_TEXT,
     WOZ_BUTTONS,
     build_letter_action_steps,
     registration_steps_text,
 )
 from .fallbacks import rephrase_or_refer, utter_reply
-from .router import answer_free_text, near_scope_referral
+from .router import answer_free_text
 from .state import Events, Memory, latest_text, remember_city, remember_topic, richest_letter_text
 
 
@@ -53,7 +57,16 @@ def answered_elsewhere(dispatcher: CollectingDispatcher, tracker: Tracker, on_to
     message = latest_text(tracker)
     if not message:
         return None
-    if CREDENTIALS_RE.search(message):
+    has_creds = bool(CREDENTIALS_RE.search(message))
+    if mentions_distress(message):
+        text = DISTRESS_SUPPORT_TEXT + (f"\n\n{REFUSE_CREDENTIALS_TEXT}" if has_creds else "")
+        dispatcher.utter_message(text=text)
+        return []
+    if mentions_violence(message):
+        text = VIOLENCE_SAFETY_TEXT + (f"\n\n{REFUSE_CREDENTIALS_TEXT}" if has_creds else "")
+        dispatcher.utter_message(text=text)
+        return []
+    if has_creds:
         dispatcher.utter_message(text=REFUSE_CREDENTIALS_TEXT)
         return remember_topic("move")
     if on_topic:
@@ -102,14 +115,14 @@ class ActionHandleCapabilities(Action):
         tracker: Tracker,
         domain: Dict[str, Any],
     ) -> Events:
-        handled = answered_elsewhere(dispatcher, tracker, on_topic=bool(re.search(r"\b(help|can you|what do you|what can|capabilities|topics|features|start|menu|options)\b", normalise(latest_text(tracker)))))
-        if handled is not None:
-            return handled
         message = latest_text(tracker)
         norm = normalise(message)
         asks_caps = bool(
-            re.search(r"\b(help|can you|what do you|capabilities|topics|features|start|menu|options)\b", norm)
+            re.search(r"\b(help|can you|what do you|what can|capabilities|topics|features|start|menu|options)\b", norm)
         )
+        handled = answered_elsewhere(dispatcher, tracker, on_topic=asks_caps)
+        if handled is not None:
+            return handled
         if message and not asks_caps and (has_off_topic_override(message) or is_top_level_off_topic(message)):
             dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT, buttons=STARTER_BUTTONS)
             return [SlotSet("rephrase_count", 0)]
@@ -146,12 +159,16 @@ class ActionHandleGoodbye(Action):
         # but an explicit "goodbye / bye" without a question mark always closes politely.
         explicit_bye = bool(re.search(r"\b(?:bye|goodbye|good\s+bye|see\s+you)\b", normalise(message))) and "?" not in message
         if message and not explicit_bye and not GOODBYE_SHORT_RE.match(normalise(message)) and has_domain_signal(message):
+            norm_msg = normalise(message)
             letter = richest_letter_text(tracker)
-            if letter:
+            asks_letter_steps = bool(
+                re.search(r"\b(letter|action|actions|steps?|detail|details|do\s+next|screenshot)\b", norm_msg)
+            )
+            if letter and asks_letter_steps:
                 dispatcher.utter_message(text=build_letter_action_steps(letter))
             else:
                 dispatcher.utter_message(
-                    text=answer_free_text(message) or CAPABILITIES_TEXT
+                    text=answer_free_text(message, Memory(tracker)) or CAPABILITIES_TEXT
                 )
             return [SlotSet("rephrase_count", 0)]
         dispatcher.utter_message(text=GOODBYE_TEXT, buttons=STARTER_BUTTONS)
@@ -208,12 +225,6 @@ class ActionExplainToeslagen(Action):
         handled = answered_elsewhere(dispatcher, tracker, on_topic=bool(TOESLAGEN_CUE_RE.search(normalise(latest_text(tracker)))))
         if handled is not None:
             return handled
-        latest = latest_text(tracker)
-        if latest and not TOESLAGEN_CUE_RE.search(normalise(latest)):
-            other = near_scope_referral(latest)
-            if other:
-                dispatcher.utter_message(text=other)
-                return []
         msg = TOESLAGEN_TEXT
         dispatcher.utter_message(text=msg, buttons=TOESLAGEN_BUTTONS)
         return []
@@ -288,5 +299,12 @@ class ActionRefuseCredentials(Action):
         return "action_refuse_credentials"
 
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
+        latest = latest_text(tracker)
+        if latest and mentions_distress(latest):
+            dispatcher.utter_message(text=f"{DISTRESS_SUPPORT_TEXT}\n\n{REFUSE_CREDENTIALS_TEXT}")
+            return remember_topic("move")
+        if latest and mentions_violence(latest):
+            dispatcher.utter_message(text=f"{VIOLENCE_SAFETY_TEXT}\n\n{REFUSE_CREDENTIALS_TEXT}")
+            return remember_topic("move")
         dispatcher.utter_message(text=REFUSE_CREDENTIALS_TEXT)
         return remember_topic("move")

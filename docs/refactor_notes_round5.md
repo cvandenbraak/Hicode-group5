@@ -1,3 +1,5 @@
+> **[HISTORICAL]** Pre-refactor working notes from Round 5 (preserved for traceability). Action names such as `action_check_cancel_off_topic` were subsequently refactored into the modular `actions/` package (`actions/fallbacks.py`, etc.).
+
 # Refactor notes from stress round 5
 
 Messy paths seen in the round-5 suite (`scripts/synthetic_cases_round5.py`). Each was

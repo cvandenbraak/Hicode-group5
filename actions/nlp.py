@@ -405,12 +405,8 @@ def is_gibberish(text: Optional[str]) -> bool:
             gib_count += 1
             continue
 
-    # Single gibberish token, or majority of tokens are gibberish
-    if len(tokens) == 1 and gib_count == 1:
-        return True
-    if gib_count >= max(1, (len(tokens) + 1) // 2) and gib_count == len(tokens):
-        return True
-    return False
+    # All tokens are gibberish
+    return gib_count == len(tokens)
 
 
 def has_real_words(norm: str, min_words: int = 2) -> bool:

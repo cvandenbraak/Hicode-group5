@@ -865,8 +865,12 @@ flows:
           - if: slots.answer_valid
             then: goodbye
           - if: slots.attempts > 2
-            then: END
+            then: retry_referral
           - else: ask_anything_else
+
+      - id: retry_referral
+        action: utter_flow_retry_referral
+        next: END
 
       - id: how_else
         action: utter_how_else_can_i_help

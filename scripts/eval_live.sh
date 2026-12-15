@@ -33,32 +33,39 @@ PORT="${PORT:-3000}"
 LOG_DIR="evaluations/logs"
 mkdir -p "$LOG_DIR"
 
+TMP_DIR="$(mktemp -d)"
+EVAL_ENDPOINTS="$TMP_DIR/endpoints.eval.yml"
+sed "s|db: rasa_trackers.db|db: $TMP_DIR/eval_trackers.db|" endpoints.yml > "$EVAL_ENDPOINTS"
+
 cleanup() {
     kill "${FLASK_PID:-}" "${RASA_PID:-}" 2>/dev/null || true
-    pkill -f "python app.py" 2>/dev/null || true
     wait 2>/dev/null || true
+    rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT INT TERM
-
-# Fresh tracker DB so old sessions never leak into an eval run.
-rm -f rasa_trackers.db
 
 if [ -z "${SKIP_TRAIN:-}" ]; then
     echo "== rasa train"
     rasa train > "$LOG_DIR/train_${LABEL}.log" 2>&1 || { tail -40 "$LOG_DIR/train_${LABEL}.log"; exit 1; }
 fi
 
-echo "== starting rasa"
-rasa run --enable-api --cors "*" > "$LOG_DIR/rasa_${LABEL}.log" 2>&1 &
+echo "== starting rasa (isolated eval tracker DB)"
+rasa run --enable-api --cors "*" --endpoints "$EVAL_ENDPOINTS" > "$LOG_DIR/rasa_${LABEL}.log" 2>&1 &
 RASA_PID=$!
+RASA_READY=0
 for _ in $(seq 1 90); do
-    if curl -sf http://localhost:5005/status >/dev/null 2>&1; then break; fi
+    if curl -sf http://localhost:5005/status >/dev/null 2>&1; then RASA_READY=1; break; fi
     if ! kill -0 "$RASA_PID" 2>/dev/null; then tail -40 "$LOG_DIR/rasa_${LABEL}.log"; exit 1; fi
     sleep 2
 done
+if [ "$RASA_READY" -ne 1 ]; then
+    echo "Error: Rasa did not become ready in time."
+    tail -40 "$LOG_DIR/rasa_${LABEL}.log"
+    exit 1
+fi
 
 echo "== starting flask on $PORT"
-PORT="$PORT" python app.py > "$LOG_DIR/flask_${LABEL}.log" 2>&1 &
+PORT="$PORT" FLASK_DEBUG=0 python app.py > "$LOG_DIR/flask_${LABEL}.log" 2>&1 &
 FLASK_PID=$!
 for _ in $(seq 1 30); do
     if curl -sf "http://localhost:$PORT/api/check_rasa" >/dev/null 2>&1; then break; fi

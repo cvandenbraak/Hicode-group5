@@ -11,8 +11,8 @@ from rasa_sdk.executor import CollectingDispatcher
 
 from .nlp import is_gibberish, normalise
 from .knowledge import GLOSSARY, find_terms_in_text, infer_tax_question_type, infer_tax_type
-from .classify import DEFINITION_Q_RE, GRATITUDE_RE, IBAN_RE, PAY_FOR_ME_RE, is_clearly_off_topic
-from .content import REFUSE_PAYMENT_TEXT, SETTLENL_SCOPE_TEXT, build_tax_answer, build_tax_details
+from .classify import DEFINITION_Q_RE, GRATITUDE_RE, IBAN_RE, PAY_FOR_ME_RE, TOESLAGEN_CUE_RE, is_clearly_off_topic
+from .content import REFUSE_PAYMENT_TEXT, SETTLENL_SCOPE_TEXT, TOESLAGEN_TEXT, build_tax_answer, build_tax_details
 from .router import is_tax_payment_answer, screenshot_reply, new_question_answer, tax_flow_redirect
 from .state import Events, Memory, accepted, only_collect_ran_this_turn, failed_attempts, latest_text, rejected, remember_topic
 
@@ -102,14 +102,7 @@ class ActionAnswerTaxQuestion(Action):
                 SlotSet("tax_details_given", False), SlotSet("attempts", 0)] + remember_topic("tax")
 
 
-_TOESLAGEN_RE = re.compile(r"\b(rent\s*support|rent\s*allowance|rent\s*subsidy|huurtoeslag|zorgtoeslag|toeslag\w*)\b")
-_SPECIFIC_QUESTIONS = {"payment_frequency", "whats_included", "same_for_everyone", "who_pays", "how_to_pay_or_reduce"}
-_TOESLAGEN_ANSWER = (
-    "Rent support in the Netherlands is called **huurtoeslag** (part of **toeslagen**, handled by Dienst "
-    "Toeslagen at **toeslagen.nl**). To qualify, you must be 18+, registered in the BRP, rent an independent "
-    "living space (*zelfstandige woonruimte*), and meet income/rent limits. You can check your eligibility "
-    "with a free **Proefberekening** at **toeslagen.nl** and apply with DigiD."
-)
+_SPECIFIC_QUESTIONS = {"payment_frequency", "whats_included", "same_for_everyone", "amount_or_factors", "who_pays", "how_to_pay_or_reduce"}
 
 
 def tax_details(message: str, tax_type: Optional[str], details_given: bool, switched: bool,
@@ -118,8 +111,8 @@ def tax_details(message: str, tax_type: Optional[str], details_given: bool, swit
 
     Returns (text, details_given).
     """
-    if message and _TOESLAGEN_RE.search(normalise(message)):
-        return _TOESLAGEN_ANSWER, details_given
+    if message and TOESLAGEN_CUE_RE.search(normalise(message)):
+        return TOESLAGEN_TEXT, details_given
     if message:
         specific = infer_tax_question_type(message)
         if specific in _SPECIFIC_QUESTIONS:

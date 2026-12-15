@@ -51,6 +51,7 @@ class TurnSpec:
     must_any: List[str] = field(default_factory=list)
     must_not: List[str] = field(default_factory=list)
     screenshot_lines: Optional[List[str]] = None
+    must_all: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -454,13 +455,26 @@ def build_100_cases() -> List[ChatCase]:
     return cases
 
 
+def _load_eval_font(size: int = 22):
+    for candidate in (
+        "/System/Library/Fonts/Helvetica.ttc",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    ):
+        try:
+            return ImageFont.truetype(candidate, size)
+        except Exception:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def make_png(lines: List[str]) -> bytes:
     img = Image.new("RGB", (960, max(260, 40 + 38 * len(lines))), color=(255, 255, 255))
     draw = ImageDraw.Draw(img)
-    try:
-        font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 22)
-    except Exception:
-        font = ImageFont.load_default()
+    font = _load_eval_font(22)
     y = 20
     for line in lines:
         draw.text((24, y), line[:95], fill=(15, 23, 42), font=font)
@@ -504,6 +518,9 @@ def run_case(case: ChatCase) -> Dict[str, Any]:
 
         if turn.must_any and not any(tok.lower() in low for tok in turn.must_any):
             failures.append(f"turn {idx+1}: missing expected keyword (any of {turn.must_any})")
+        for req in turn.must_all:
+            if req.lower() not in low:
+                failures.append(f"turn {idx+1}: missing required phrase '{req}'")
         for bad in GLOBAL_FORBIDDEN + turn.must_not:
             if bad.endswith("$"):
                 if low.strip().endswith(bad[:-1].lower()) and len(bot_texts) == 1:

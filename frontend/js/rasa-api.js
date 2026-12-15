@@ -10,14 +10,11 @@ class RasaAPI {
         // Keep track of pending requests to avoid duplicates
         this.pendingRequests = new Map();
         
-        // Add connection status tracking
+        // Add connection status tracking (polling is owned by app.js)
         this.isConnected = true;
         this.multimodalStatus = null;
         this.lastCheckTime = Date.now();
-        this.connectionCheckInterval = setInterval(() => this.checkAvailability(), 30000);
-        
-        // Initialize by checking connection
-        this.checkAvailability();
+        this.connectionCheckInterval = null;
     }
 
     /**
@@ -126,7 +123,6 @@ class RasaAPI {
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), timeout);
 
-                console.log(`Sending request to Rasa: ${message.substring(0, 30)}${message.length > 30 ? '...' : ''}`);
                 const startTime = Date.now();
                 
                 const response = await fetch(this.baseUrl, {
@@ -211,8 +207,8 @@ class RasaAPI {
      * @private
      */
     generateRequestId(message, context) {
-        // Simple implementation - in a real app you might want to use a hash function
-        return `${message.substring(0, 50)}_${Date.now()}`;
+        const sid = (context && context.session_id) || '';
+        return `${sid}:${String(message || '').substring(0, 120)}`;
     }
 
     /**

@@ -53,20 +53,28 @@ RASA_PID=$!
 
 # Wait for Rasa server to become ready (up to 60s)
 echo "Waiting for Rasa server..."
+RASA_READY=0
 for _ in $(seq 1 30); do
     if ! kill -0 "$RASA_PID" 2>/dev/null; then
         echo "Rasa server exited unexpectedly."
         exit 1
     fi
     if curl -sf http://localhost:5005/version >/dev/null 2>&1; then
+        RASA_READY=1
         break
     fi
     sleep 2
 done
 
+if [ "$RASA_READY" -ne 1 ]; then
+    echo "Error: Rasa server did not become ready within 60 seconds. Check the Rasa output above."
+    kill "$RASA_PID" 2>/dev/null || true
+    exit 1
+fi
+
 # Start Flask frontend server (default port 3000 avoids macOS AirPlay on port 5000)
 echo "Starting Flask server on port $PORT..."
-python app.py &
+FLASK_DEBUG="${FLASK_DEBUG:-0}" python app.py &
 FLASK_PID=$!
 
 echo "Chatbot servers are running!"

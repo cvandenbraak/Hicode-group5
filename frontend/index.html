@@ -19,23 +19,23 @@
         <div class="main-content">
             <div class="chat-header">
                 <div class="chat-title">
-                    <i class="fa-solid fa-robot"></i>
+                    <i class="fa-solid fa-robot" aria-hidden="true"></i>
                     <div>
-                        <h2>SettleNL</h2>
+                        <h1>SettleNL</h1>
                         <span class="chat-subtitle">Dutch letters, local taxes, registration, DigiD &amp; housing</span>
                     </div>
-                    <span class="connection-badge" id="connectionBadge">Checking backend...</span>
+                    <span class="connection-badge" id="connectionBadge" role="status" aria-live="polite">Checking backend...</span>
                     <span class="multimodal-badge" id="multimodalBadge" title="Active screenshot analysis mode" style="display: none;"></span>
                 </div>
                 <div class="chat-actions">
                     <button class="btn btn-export-txt" title="Save readable chat notes (.txt)" aria-label="Download readable chat notes as plain text">
-                        <i class="fa-solid fa-file-lines"></i>
+                        <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
                     </button>
-                    <button class="btn btn-export" title="Export session transcript (JSON)" aria-label="Export session transcript as JSON">
-                        <i class="fa-solid fa-download"></i>
+                    <button class="btn btn-export" title="Export session transcript (JSON — research mode)" aria-label="Export session transcript as JSON" style="display: none;">
+                        <i class="fa-solid fa-download" aria-hidden="true"></i>
                     </button>
                     <button class="btn btn-clear" title="Clear chat" aria-label="Clear chat history">
-                        <i class="fa-solid fa-broom"></i>
+                        <i class="fa-solid fa-broom" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
@@ -65,15 +65,15 @@
                     </div>
                     <div class="chat-input">
                         <input type="file" id="imageFileInput" accept="image/*" hidden>
-                        <button type="button" class="attach-button" id="attachButton" title="Upload screenshot or photo (or paste with Cmd+V)" aria-label="Upload screenshot or photo of a Dutch letter">
-                            <i class="fa-solid fa-image"></i>
+                        <button type="button" class="attach-button" id="attachButton" title="Upload screenshot or photo (or paste with Ctrl+V / Cmd+V)" aria-label="Upload screenshot or photo of a Dutch letter">
+                            <i class="fa-solid fa-image" aria-hidden="true"></i>
                         </button>
                         <textarea placeholder="Type a message, or paste/attach a screenshot..." aria-label="Message input" rows="1"></textarea>
-                        <button class="mic-button" title="Speak your message" aria-label="Speak your message">
-                            <i class="fa-solid fa-microphone"></i>
+                        <button class="mic-button" title="Speak your message" aria-label="Speak your message" aria-pressed="false">
+                            <i class="fa-solid fa-microphone" aria-hidden="true"></i>
                         </button>
                         <button class="send-button" title="Send message" aria-label="Send message">
-                            <i class="fa-solid fa-paper-plane"></i>
+                            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
                         </button>
                     </div>
                     <div class="voice-controls">
@@ -84,7 +84,7 @@
                         <div class="voice-indicator" role="status" aria-live="polite">Listening...</div>
                     </div>
                     <div class="privacy-notice">
-                        Privacy: never share your BSN, DigiD password, or bank login. SettleNL gives general guidance, not legal advice.
+                        Privacy: never share your BSN, DigiD password, or bank login. Screenshots use local OCR by default (or an external Vision AI only if configured). SettleNL gives general guidance, not legal advice.
                     </div>
                 </div>
             </div>
@@ -100,18 +100,6 @@
 
     <!-- Load scripts in correct order to ensure dependencies are available -->
     <script src="js/db.js"></script>
-    <!-- Add a small delay to ensure DB is initialized -->
-    <script>
-        // Wait for DB initialization
-        setTimeout(() => {
-            if (!window.DB) {
-                console.error("DB not initialized. Attempting to reload DB script...");
-                const dbScript = document.createElement('script');
-                dbScript.src = 'js/db.js';
-                document.body.appendChild(dbScript);
-            }
-        }, 100);
-    </script>
     <script src="js/rasa-api.js"></script>
     <script src="js/app.js"></script>
 </body>

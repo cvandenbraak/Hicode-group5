@@ -1,51 +1,101 @@
 (function () {
-    // Initialize Dexie
-    const db = new Dexie('chatbot');
+    const memoryStore = [];
+    let db = null;
 
-    // Define database schema
-    db.version(1).stores({
-        conversations: '++id, timestamp, sender, message, context',
-    });
+    if (typeof window.Dexie !== 'undefined') {
+        db = new window.Dexie('chatbot');
+        db.version(1).stores({
+            conversations: '++id, timestamp, sender, message, context',
+        });
+    } else {
+        console.warn('Dexie CDN unavailable; using in-memory session history fallback.');
+    }
 
-    /**
-     * Save a conversation to the database
-     * @param {Object} conversationData - Conversation data to save
-     * @returns {Promise} - Promise that resolves with the new conversation ID
-     */
     async function saveConversation(conversationData) {
+        const record = {
+            ...conversationData,
+            timestamp: conversationData.timestamp || new Date().toISOString(),
+        };
+        if (!db) {
+            record.id = memoryStore.length + 1;
+            memoryStore.push(record);
+            return record.id;
+        }
         try {
-            const id = await db.conversations.add({
-                ...conversationData,
-                timestamp: new Date().toISOString()
-            });
-            console.log(`Conversation saved with ID: ${id}`);
-            return id;
+            return await db.conversations.add(record);
         } catch (error) {
             console.error('Error saving conversation:', error);
-            throw error;
+            record.id = memoryStore.length + 1;
+            memoryStore.push(record);
+            return record.id;
         }
     }
 
-    /**
-     * Get all conversations
-     * @returns {Promise} - Promise that resolves with an array of conversations
-     */
-    async function getConversations() {
+    async function getConversations(sessionId) {
+        let rows = [];
+        if (!db) {
+            rows = memoryStore.slice();
+        } else {
+            try {
+                rows = await db.conversations.toArray();
+            } catch (error) {
+                console.error('Error fetching conversations:', error);
+                rows = memoryStore.slice();
+            }
+        }
+        if (!sessionId) {
+            return rows;
+        }
+        return rows.filter(
+            (r) => r.sessionId === sessionId || (r.context && r.context.session_id === sessionId)
+        );
+    }
+
+    async function clearSession(sessionId) {
+        if (!db) {
+            if (!sessionId) {
+                memoryStore.length = 0;
+            } else {
+                for (let i = memoryStore.length - 1; i >= 0; i--) {
+                    const r = memoryStore[i];
+                    if (r.sessionId === sessionId || (r.context && r.context.session_id === sessionId)) {
+                        memoryStore.splice(i, 1);
+                    }
+                }
+            }
+            return;
+        }
         try {
-            return await db.conversations.toArray();
+            if (!sessionId) {
+                await db.conversations.clear();
+                return;
+            }
+            const toDelete = await getConversations(sessionId);
+            const ids = toDelete.map((r) => r.id).filter((id) => id !== undefined);
+            if (ids.length > 0) {
+                await db.conversations.bulkDelete(ids);
+            }
         } catch (error) {
-            console.error('Error fetching conversations:', error);
-            throw error;
+            console.error('Error clearing session conversations:', error);
         }
     }
 
-    // Export functions to global scope to ensure they're accessible
+    async function clearAll() {
+        memoryStore.length = 0;
+        if (db) {
+            try {
+                await db.conversations.clear();
+            } catch (error) {
+                console.error('Error clearing database:', error);
+            }
+        }
+    }
+
     window.DB = {
         saveConversation,
         getConversations,
-        db
+        clearSession,
+        clearAll,
+        db,
     };
-
-    // Log that initialization is complete
-    console.log('DB initialized successfully');
 })();

@@ -43,6 +43,7 @@ from .classify import (
     PROCEDURAL_TERM_RE,
     REMISSION_CUE_RE,
     SMALL_TALK_RE,
+    STAY_UNSURE_RE,
     TOESLAGEN_CUE_RE,
     VERIFY_LETTER_RE,
     YES_NO_START_RE,
@@ -105,9 +106,6 @@ SCREENSHOT_MARKER_RE = re.compile(r"\bscreenshot\s+text\s*:", re.I)
 _WHY_RE = re.compile(r"\bwhy\b", re.I)
 _WHY_CUES = {"need", "ask", "asking", "want", "know", "eu", "eea", "citizen", "country", "nationality",
              "stay", "month", "months", "city", "municipality", "location", "reason"}
-_STAY_UNSURE_RE = re.compile(
-    r"\b(not\s+sure|unsure|don\s*t\s+know|dont\s+know|idk|no\s+idea|depends|undecided|maybe)\b", re.I
-)
 
 # Back-references to something said earlier in the conversation.
 _FOUR_MONTH_RULE_RE = re.compile(r"\b(?:4|four)[\s-]*months?\b.*\b(?:rule|thing|mentioned|said|again|mean\w*)\b|"
@@ -156,6 +154,8 @@ def tax_flow_redirect(text: Optional[str]) -> Optional[str]:
         return referral
     if NON_PAYMENT_RE.search(norm):
         return NON_PAYMENT_TEXT
+    if OBJECTION_CUE_RE.search(norm):
+        return GLOSSARY["bezwaar"]["explanation"]
     if TOESLAGEN_CUE_RE.search(norm):
         return TOESLAGEN_TEXT
     for key in find_terms_in_text(clean):
@@ -320,15 +320,19 @@ def answer_free_text(
         return None
     tokens = set(norm.split())
 
-    # Safety first: credentials, scams, distress and violence get a direct answer.
-    if CREDENTIALS_RE.search(clean):
+    # Safety first: immediate personal safety (distress / violence) takes highest priority.
+    # If credential language co-occurs with crisis/violence, include both so emergency help is never suppressed.
+    has_creds = bool(CREDENTIALS_RE.search(clean))
+    if mentions_distress(clean):
+        text = DISTRESS_SUPPORT_TEXT + (f"\n\n{REFUSE_CREDENTIALS_TEXT}" if has_creds else "")
+        return Reply(text)
+    if mentions_violence(clean):
+        text = VIOLENCE_SAFETY_TEXT + (f"\n\n{REFUSE_CREDENTIALS_TEXT}" if has_creds else "")
+        return Reply(text)
+    if has_creds:
         return Reply(REFUSE_CREDENTIALS_TEXT, "move")
     if is_scam_report(clean):
         return Reply(SCAM_WARNING_TEXT)
-    if mentions_distress(clean):
-        return Reply(DISTRESS_SUPPORT_TEXT)
-    if mentions_violence(clean):
-        return Reply(VIOLENCE_SAFETY_TEXT)
     if has_strong_off_topic(clean):
         return None
     if VERIFY_LETTER_RE.search(norm):
@@ -339,6 +343,9 @@ def answer_free_text(
     # "huh?", "what did you just say?": say the last answer again.
     if CONFUSED_RE.search(norm) and memory and memory.last_answer:
         return Reply("No problem, here it is again:\n\n" + memory.last_answer)
+    # Explicit goodbyes ("no, that's all thanks") close politely before polite-no.
+    if GOODBYE_SHORT_RE.match(norm):
+        return Reply(GOODBYE_TEXT)
     # "no thanks" is a polite no, not gratitude.
     if is_polite_no(norm):
         return Reply("No problem!")
@@ -352,8 +359,6 @@ def answer_free_text(
         return Reply(NEW_QUESTION_TEXT)
     if GREET_RE.match(norm) and len(tokens) <= 4 and not (tokens & OFF_TOPIC_KEYWORDS):
         return Reply(GREET_TEXT)
-    if GOODBYE_SHORT_RE.match(norm):
-        return Reply(GOODBYE_TEXT)
     if GRATITUDE_RE.search(norm) and len(tokens) <= 8 and not (tokens & OFF_TOPIC_KEYWORDS):
         return Reply(GRATITUDE_TEXT)
     if SMALL_TALK_RE.search(norm) and not (tokens & OFF_TOPIC_KEYWORDS):
@@ -362,7 +367,7 @@ def answer_free_text(
     why = why_answer(norm)
     if why:
         return Reply(why)
-    if asking == "stay_duration" and _STAY_UNSURE_RE.search(norm) and not (tokens & {"eu", "eea", "country", "countries"}):
+    if asking == "stay_duration" and STAY_UNSURE_RE.search(norm) and not (tokens & {"eu", "eea", "country", "countries"}):
         return Reply(STAY_UNSURE_TEXT)
     if EU_UNCERTAINTY_RE.search(norm):
         return Reply(EU_COUNTRIES_TEXT)

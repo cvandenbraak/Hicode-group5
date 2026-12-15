@@ -104,7 +104,10 @@ class ActionValidateHousingIssue(Action):
         if not norm or is_gibberish(raw):
             return rejected(tracker, SlotSet("housing_issue_type", None))
         if mentions_violence(raw) or mentions_violence(latest):
-            dispatcher.utter_message(text=VIOLENCE_SAFETY_TEXT)
+            # Only utter here if municipality is still missing; otherwise ActionHandleHousingIssue
+            # immediately runs on the same turn and includes VIOLENCE_SAFETY_TEXT once.
+            if not (current or city):
+                dispatcher.utter_message(text=VIOLENCE_SAFETY_TEXT)
             return accepted(*city_events)
         if HOUSING_CUE_RE.search(norm):
             return accepted(*city_events)
@@ -149,11 +152,6 @@ class ActionHandleHousingIssue(Action):
         issue = raw_issue if raw_issue and HOUSING_CUE_RE.search(normalise(raw_issue)) else (
             "this landlord or employer housing issue"
         )
-        housing_type, deduction = tracker.get_slot("housing_type"), tracker.get_slot("housing_deduction")
-        if housing_type and housing_type.lower() not in issue.lower():
-            issue = f"{housing_type} ({issue})"
-        if deduction and deduction.lower() not in issue.lower():
-            issue = f"{issue}, with {deduction} deducted"
 
         violent = mentions_violence(raw_issue) or mentions_violence(latest)
         dispatcher.utter_message(text=build_housing_desk_text(display, info, issue, violent))

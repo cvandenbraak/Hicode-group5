@@ -4,20 +4,23 @@ let isListening = false;
 let synth = window.speechSynthesis;
 let isSpeaking = false;
 
+let voiceDraftPrefix = '';
+
 /**
  * Toggle speech recognition
  */
 function toggleSpeechRecognition() {
+    if (!recognition) return;
     if (isListening) {
         recognition.stop();
     } else {
-        // Clear any existing text
-        document.querySelector('.chat-input textarea').value = '';
+        const inputEl = document.querySelector('.chat-input textarea');
+        voiceDraftPrefix = inputEl ? inputEl.value.trim() : '';
         recognition.start();
     }
 }
 
-speakTextQueue = [];
+let speakTextQueue = [];
 
 let activeSpeakButton = null;
 
@@ -166,7 +169,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const lightboxImage = document.getElementById('lightboxImage');
     const lightboxClose = document.getElementById('lightboxClose');
     const voiceIndicator = document.querySelector('.voice-indicator');
-    const voiceControls = document.querySelector('.voice-controls');
     const clearButton = document.querySelector('.btn-clear');
     const exportButton = document.querySelector('.btn-export');
     const exportTxtButton = document.querySelector('.btn-export-txt');
@@ -179,15 +181,17 @@ document.addEventListener('DOMContentLoaded', () => {
         { title: "Explain 'aanslag gemeentelijke belastingen'", payload: "What does 'aanslag gemeentelijke belastingen' mean?" },
         { title: 'Is waste tax the same?', payload: 'Is waste tax the same for everyone?' },
         { title: 'Permit & registration', payload: 'Moving to the NL, do I need a permit?' },
-        { title: 'Reporting a move / DigiD', payload: "I'm moving to Nijmegen. Do I need DigiD to report it?" },
+        { title: 'Reporting a move / DigiD', payload: 'Do I need DigiD to report a move?' },
         { title: 'Housing issue', payload: 'Where can I report an employer housing or landlord issue?' }
     ];
 
     // State
     let isTyping = false;
+    let isSending = false;
     let pendingImageFile = null;
     let pendingImageDataUrl = null;
     let dragDepth = 0;
+    let lightboxTriggerEl = null;
     const SESSION_STORAGE_KEY = 'settlenl_session_id';
 
     function generateSessionId() {
@@ -220,6 +224,10 @@ document.addEventListener('DOMContentLoaded', () => {
     sendButton.addEventListener('click', sendMessage);
     clearButton.addEventListener('click', clearChat);
     if (exportButton) {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('research') === '1') {
+            exportButton.style.display = 'inline-flex';
+        }
         exportButton.addEventListener('click', exportTranscript);
     }
     if (exportTxtButton) {
@@ -302,16 +310,24 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function openLightbox(src) {
+    function openLightbox(src, triggerEl) {
         if (!imageLightbox || !lightboxImage || !src) return;
+        lightboxTriggerEl = triggerEl || document.activeElement;
         lightboxImage.src = src;
         imageLightbox.style.display = 'flex';
+        if (lightboxClose) {
+            lightboxClose.focus();
+        }
     }
 
     function closeLightbox() {
         if (!imageLightbox || !lightboxImage) return;
         imageLightbox.style.display = 'none';
         lightboxImage.src = '';
+        if (lightboxTriggerEl && typeof lightboxTriggerEl.focus === 'function') {
+            lightboxTriggerEl.focus();
+            lightboxTriggerEl = null;
+        }
     }
 
     function createThumbnailDataUrl(file, maxDim = 720) {
@@ -466,6 +482,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize the voices as soon as possible
     function initVoices() {
+        if (!synth || typeof synth.getVoices !== 'function') {
+            return Promise.resolve([]);
+        }
         return new Promise((resolve) => {
             if (synth.getVoices().length > 0) {
                 resolve(synth.getVoices());
@@ -479,9 +498,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     
     // Initialize voices
-    initVoices().then(voices => {
-        console.log('Available voices:', voices.map(v => v.name).join(', '));
-    });
+    initVoices();
     
     // Initialize speech recognition if supported
     if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
@@ -494,6 +511,7 @@ document.addEventListener('DOMContentLoaded', () => {
         recognition.onstart = () => {
             isListening = true;
             micButton.classList.add('listening');
+            micButton.setAttribute('aria-pressed', 'true');
             voiceIndicator.style.display = 'block';
         };
 
@@ -501,22 +519,20 @@ document.addEventListener('DOMContentLoaded', () => {
             const transcript = Array.from(event.results)
                 .map(result => result[0])
                 .map(result => result.transcript)
-                .join('');
-            
-            chatInput.value = transcript;
+                .join('')
+                .trim();
+            chatInput.value = voiceDraftPrefix ? `${voiceDraftPrefix} ${transcript}`.trim() : transcript;
             autoResizeTextarea();
         };
 
         recognition.onend = () => {
             isListening = false;
             micButton.classList.remove('listening');
+            micButton.setAttribute('aria-pressed', 'false');
             voiceIndicator.style.display = 'none';
-            
-            // If we have content, send after a short delay to allow user to see what was recognized
+            // Keep recognized text in the input so the user can review/edit before sending
             if (chatInput.value.trim()) {
-                setTimeout(() => {
-                    sendMessage();
-                }, 1000);
+                chatInput.focus();
             }
         };
 
@@ -524,6 +540,7 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('Speech recognition error', event.error);
             isListening = false;
             micButton.classList.remove('listening');
+            micButton.setAttribute('aria-pressed', 'false');
             voiceIndicator.style.display = 'none';
         };
 
@@ -563,9 +580,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     );
                     if (conversation.sender === 'bot') {
                         lastBotText = conversation.message || '';
-                        if (Array.isArray(conversation.buttons) && conversation.buttons.length > 0) {
-                            lastButtons = conversation.buttons;
-                        }
+                        lastButtons = (Array.isArray(conversation.buttons) && conversation.buttons.length > 0)
+                            ? conversation.buttons
+                            : null;
                     }
                 });
                 if (lastButtons) {
@@ -589,9 +606,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function showWelcomeMessage() {
         addMessageToChat(
             'bot',
-            "Hi! I'm **SettleNL**. Ask me in your own words, **upload or paste (`Cmd+V`) a screenshot**, or click a starter topic below about:\n" +
+            "Hi! I'm **SettleNL**. Ask me in your own words, **upload or paste (`Ctrl+V` / `Cmd+V`) a screenshot**, or pick a topic below about:\n" +
             "• **Dutch letters & official terms** (paste text or attach a photo/screenshot of a letter)\n" +
-            "• **Local taxes** (waste, sewage, property, water board, remission)\n" +
+            "• **Local taxes & allowances** (waste, sewage, property, water board, remission, toeslagen)\n" +
             "• **Moving to the Netherlands** (permits & BRP/RNI registration)\n" +
             "• **Reporting a move & DigiD** (without ever sharing your login info)\n" +
             "• **Housing & landlord issues** (where to report safely)",
@@ -621,11 +638,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function stripMarkdownForNotes(text) {
+        return String(text || '')
+            .replace(/```([\s\S]*?)```/g, '$1')
+            .replace(/`([^`]+)`/g, '$1')
+            .replace(/\*\*(.*?)\*\*/g, '$1')
+            .replace(/\*(.*?)\*/g, '$1')
+            .trim();
+    }
+
     async function exportTranscript() {
         try {
             const conversations = (await loadRecentConversations()) || [];
+            if (conversations.length === 0) {
+                alert('There are no messages in this session to export yet.');
+                return;
+            }
             const payload = {
-                source: 'pilot_user_study',
+                source: 'user_session_export',
                 session_id: sessionId,
                 exported_at: new Date().toISOString(),
                 messages: conversations.map((c) => ({
@@ -651,6 +681,10 @@ document.addEventListener('DOMContentLoaded', () => {
     async function exportReadableNotes() {
         try {
             const conversations = (await loadRecentConversations()) || [];
+            if (conversations.length === 0) {
+                alert('There are no messages in this session to export yet.');
+                return;
+            }
             const lines = [
                 'SettleNL — Conversation Notes',
                 `Exported: ${new Date().toLocaleString()}`,
@@ -662,7 +696,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const who = c.sender === 'user' ? 'You' : 'SettleNL';
                 const when = c.timestamp ? formatTimestamp(c.timestamp) : '';
                 lines.push(`[${when}] ${who}:`);
-                lines.push(String(c.message || '').trim());
+                lines.push(stripMarkdownForNotes(c.message));
                 lines.push('');
             });
             const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
@@ -680,17 +714,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /**
-     * Load recent conversations from the database for UI display only.
+     * Load conversations for the active session from the database for UI display only.
      * Session state lives in Rasa's tracker store keyed by sessionId.
      */
     async function loadRecentConversations() {
         try {
-            const conversations = (await window.DB.getConversations())
+            const conversations = (await window.DB.getConversations(sessionId))
                 .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
             return conversations;
         } catch (error) {
             console.error('Error loading conversations:', error);
+            return [];
         }
     }
 
@@ -716,24 +751,29 @@ document.addEventListener('DOMContentLoaded', () => {
      * Send user message (and optional attached screenshot) and get bot response
      */
     function sendMessage() {
+        if (isSending) return;
         const message = chatInput.value.trim();
         const imageFile = pendingImageFile;
         const imageDataUrl = pendingImageDataUrl;
         if (!message && !imageFile) return;
 
+        isSending = true;
+        if (sendButton) sendButton.disabled = true;
+        const requestSessionId = sessionId;
+
         // Current timestamp
         const timestamp = new Date();
         const displayMessage = message || (imageFile ? 'Explain this screenshot' : '');
 
-        // Add user message to chat (with image thumbnail if attached)
+        // Add user message to chat (with image thumbnail in live DOM only; never persisted to IndexedDB)
         addMessageToChat('user', displayMessage, timestamp, true, { imageDataUrl });
 
-        // Save user message to database
+        // Save text-only user message scoped to this session
         window.DB.saveConversation({
+            sessionId: requestSessionId,
             sender: 'user',
             message: displayMessage,
-            imageDataUrl: imageDataUrl || undefined,
-            context: conversationContext,
+            context: { session_id: requestSessionId },
             timestamp: timestamp.toISOString()
         });
 
@@ -745,112 +785,59 @@ document.addEventListener('DOMContentLoaded', () => {
         // Show typing indicator
         showTypingIndicator();
 
-        // Route to multimodal endpoint if a screenshot is attached, otherwise standard Rasa text endpoint
-        let requestPromise;
-        if (imageFile) {
-            requestPromise = window.rasaAPI
-                ? window.rasaAPI.sendMultimodal(imageFile, message, conversationContext, { senderId: sessionId })
-                : (() => {
-                    const formData = new FormData();
-                    formData.append('image', imageFile, imageFile.name || 'screenshot.png');
-                    formData.append('message', message);
-                    formData.append('sender_id', sessionId);
-                    formData.append('context', JSON.stringify(conversationContext));
-                    return fetch('/api/send_multimodal', { method: 'POST', body: formData }).then(r => r.json());
-                })();
-        } else {
-            requestPromise = window.rasaAPI
-                ? window.rasaAPI.sendMessage(message, conversationContext, { senderId: sessionId })
-                : fetch('/api/send_message', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        sender_id: sessionId,
-                        message: message,
-                        context: conversationContext
-                    })
-                }).then(response => {
-                    if (!response.ok) {
-                        throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
-                    }
-                    return response.json();
-                });
-        }
+        const requestPromise = imageFile
+            ? window.rasaAPI.sendMultimodal(imageFile, message, conversationContext, { senderId: requestSessionId })
+            : window.rasaAPI.sendMessage(message, conversationContext, { senderId: requestSessionId });
 
         requestPromise
             .then(data => {
-                console.log("Response from backend:", data);
+                if (requestSessionId !== sessionId) return; // Ignore stale response after Clear Chat
                 const responseTimestamp = new Date();
                 hideTypingIndicator();
-
-                if (data.fallback_response) {
-                    addMessageToChat('bot', data.fallback_response[0].text, responseTimestamp);
-                    return;
-                }
-
-                handleRasaResponse(data, responseTimestamp);
+                handleRasaResponse(data, responseTimestamp, requestSessionId);
             })
             .catch(error => {
+                if (requestSessionId !== sessionId) return;
                 const errorTimestamp = new Date();
                 console.error('Error getting response:', error);
                 hideTypingIndicator();
                 addMessageToChat('bot', 'Sorry, I encountered a network error. Please try again later.', errorTimestamp);
+            })
+            .finally(() => {
+                isSending = false;
+                if (sendButton) sendButton.disabled = false;
             });
     }
 
     /**
-     * Handle Rasa response and perform actions based on it
+     * Handle Rasa response and render messages & contextual quick-reply suggestions
      * @param {Object} response - Response from Rasa backend
      * @param {Date} timestamp - Timestamp when response was received
+     * @param {string} activeSessionId - Session ID owning this request
      */
-    function handleRasaResponse(response, timestamp) {
-        console.log("Processing response:", response);
-        
-        // Check if response is an array (direct messages)
-        if (Array.isArray(response)) {
-            const suggestions = extractSuggestionsFromResponse(response);
-            response.forEach((message, idx) => {
-                if (message.text) {
-                    addMessageToChat('bot', message.text, timestamp);
+    function handleRasaResponse(response, timestamp, activeSessionId = sessionId) {
+        const normalized = Array.isArray(response) ? { messages: response } : (response || {});
+        const messages = Array.isArray(normalized.messages) ? normalized.messages : [];
+        const suggestions = extractSuggestionsFromResponse(normalized);
 
-                    // Save bot response to database
-                    window.DB.saveConversation({
-                        sender: 'bot',
-                        message: message.text,
-                        buttons: idx === response.length - 1 && suggestions.length > 0 ? suggestions : undefined,
-                        context: conversationContext,
-                        timestamp: timestamp.toISOString()
-                    });
-                }
-            });
-            if (suggestions.length > 0) {
-                renderSuggestions(suggestions, {
-                    contextual: true,
-                    showUploadAction: shouldOfferUploadChip(response)
-                });
-            } else {
-                renderSuggestions(DEFAULT_STARTER_SUGGESTIONS, { contextual: false });
-            }
-            return;
-        }
-        
-        const suggestions = extractSuggestionsFromResponse(response);
-
-        // Handle messages
-        if (response.messages && response.messages.length > 0) {
-            const lastTextIdx = response.messages.reduce((acc, m, idx) => (m.text ? idx : acc), -1);
-            response.messages.forEach((message, idx) => {
+        if (messages.length > 0) {
+            const lastTextIdx = messages.reduce((acc, m, idx) => (m.text ? idx : acc), -1);
+            // Persist only non-sensitive multimodal provider label (never raw OCR extracted_text)
+            const persistedMultimodal = normalized.multimodal && normalized.multimodal.label
+                ? { label: normalized.multimodal.label, mode: normalized.multimodal.mode }
+                : undefined;
+            messages.forEach((message, idx) => {
                 if (message.text) {
-                    const extras = idx === 0 && response.multimodal ? { multimodal: response.multimodal } : {};
+                    const extras = idx === 0 && normalized.multimodal ? { multimodal: normalized.multimodal } : {};
                     addMessageToChat('bot', message.text, timestamp, true, extras);
 
-                    // Save bot response to database
                     window.DB.saveConversation({
+                        sessionId: activeSessionId,
                         sender: 'bot',
                         message: message.text,
                         buttons: idx === lastTextIdx && suggestions.length > 0 ? suggestions : undefined,
-                        multimodal: extras.multimodal || undefined,
-                        context: response.context || conversationContext,
+                        multimodal: idx === 0 ? persistedMultimodal : undefined,
+                        context: { session_id: activeSessionId },
                         timestamp: timestamp.toISOString()
                     });
                 }
@@ -860,43 +847,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (suggestions.length > 0) {
             renderSuggestions(suggestions, {
                 contextual: true,
-                showUploadAction: shouldOfferUploadChip(response.messages)
+                showUploadAction: shouldOfferUploadChip(messages)
             });
         } else {
             renderSuggestions(DEFAULT_STARTER_SUGGESTIONS, { contextual: false });
         }
 
-        // Process actions from Rasa
-        if (response.actions && response.actions.length > 0) {
-            response.actions.forEach(action => {
-                executeAction(action, response.context);
-            });
-        }
-
-        // Update conversation context
-        if (response.context) {
+        if (normalized.context) {
             conversationContext = {
                 ...conversationContext,
-                ...response.context
+                ...normalized.context,
+                session_id: activeSessionId
             };
         }
-        
-        // If no response was processed, show a fallback message
-        if ((!response.messages || response.messages.length === 0) && 
-            (!response.actions || response.actions.length === 0)) {
-            addMessageToChat('bot', "I'm processing your request. Please give me a moment.", timestamp);
-        }
-    }
 
-    /**
-     * Execute actions received from Rasa
-     * @param {Object} action - Action to execute
-     * @param {Object} context - Context for the action
-     */
-    function executeAction(action, context) {
-        switch (action.name) {
-            default:
-                console.log('Unknown action:', action.name);
+        if (messages.length === 0) {
+            addMessageToChat('bot', "I'm processing your request. Please give me a moment.", timestamp);
         }
     }
 
@@ -957,30 +923,42 @@ document.addEventListener('DOMContentLoaded', () => {
             imgWrap.classList.add('message-image-wrap');
             const img = document.createElement('img');
             img.src = extras.imageDataUrl;
-            img.alt = 'Uploaded screenshot';
+            img.alt = 'Uploaded screenshot (click or press Enter to view full size)';
             img.classList.add('message-image');
             img.title = 'Click to view full size';
-            img.addEventListener('click', () => openLightbox(extras.imageDataUrl));
+            img.setAttribute('role', 'button');
+            img.setAttribute('tabindex', '0');
+            img.addEventListener('click', () => openLightbox(extras.imageDataUrl, img));
+            img.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openLightbox(extras.imageDataUrl, img);
+                }
+            });
             imgWrap.appendChild(img);
             textDiv.appendChild(imgWrap);
         }
 
-        // Escape HTML first to prevent XSS and preserve pasted <...> text, then apply markdown
+        // Escape HTML first to prevent XSS and preserve pasted <...> text, then apply inline markdown,
+        // convert newlines, and linkify both https:// URLs and whitelisted bare official domains in one pass.
         const escaped = String(text || '')
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
+        const LINK_RE = /(https?:\/\/[^\s<]+)|(\b(?:www\.)?(?:[a-z0-9-]+\.)?(?:digid|ind|toeslagen|belastingdienst|rijksoverheid|mijnoverheid|juridischloket|huurcommissie|nlarbeidsinspectie|netherlandsworldwide|wozwaardeloket|veiligthuis|politie|113|rdw|cbr|uwv|svb|duo|hetcak|werk|kamernet|funda|pararius|room|nibud|government|huurwoningen|entree)\.(?:nl|com|nu)\b(?:\/[^\s<.,);:!?]*)?)/gi;
         const formattedText = escaped
-            .replace(/\n/g, '<br>')
-            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\*(.*?)\*/g, '<em>$1</em>')
             .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
-            .replace(/`(.*?)`/g, '<code>$1</code>')
-            .replace(/(https?:\/\/[^\s<]+)/g, (match) => {
-                const cleanUrl = match.replace(/[.,);:!?]+$/, '');
-                const trailing = match.slice(cleanUrl.length);
-                return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="chat-link">${cleanUrl}</a>${trailing}`;
+            .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*([^\n*]+?)\*/g, '<em>$1</em>')
+            .replace(/\n/g, '<br>')
+            .replace(LINK_RE, (match, fullUrl, bareDomain) => {
+                const raw = fullUrl || bareDomain;
+                const cleanUrl = raw.replace(/[.,);:!?]+$/, '');
+                const trailing = raw.slice(cleanUrl.length);
+                const href = fullUrl ? cleanUrl : `https://${cleanUrl}`;
+                return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="chat-link">${cleanUrl}</a>${trailing}`;
             });
 
         if (formattedText) {
@@ -1117,40 +1095,37 @@ document.addEventListener('DOMContentLoaded', () => {
             const messages = Array.from(document.querySelectorAll('.message'));
             messages.forEach(msg => msg.remove());
 
-            // Clear conversations from database
-            clearConversationsFromDB();
-
-            // Reset Rasa session and rotate session ID
+            // Clear active session conversations from database and rotate session ID atomically
             const oldSessionId = sessionId;
+            clearConversationsFromDB(oldSessionId);
+
             sessionId = generateSessionId();
             localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
             conversationContext = { session_id: sessionId };
+            hideTypingIndicator();
+            isSending = false;
+            if (sendButton) sendButton.disabled = false;
             showWelcomeMessage();
 
+            // Notify backend to restart the old session without overwriting our new client sessionId
             fetch('/api/reset_session', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ sender_id: oldSessionId })
-            })
-                .then(res => res.ok ? res.json() : null)
-                .then(data => {
-                    if (data && data.sender_id) {
-                        sessionId = data.sender_id;
-                        localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
-                        conversationContext = { session_id: sessionId };
-                    }
-                })
-                .catch(err => console.warn('Could not notify backend of session reset:', err));
+            }).catch(err => console.warn('Could not notify backend of session reset:', err));
         }
     }
 
     /**
-     * Clear conversations from the database
+     * Clear conversations for a session from the database
      */
-    async function clearConversationsFromDB() {
+    async function clearConversationsFromDB(targetSessionId) {
         try {
-            await window.DB.db.conversations.clear();
-            console.log('Deleted all conversations from database');
+            if (typeof window.DB.clearSession === 'function') {
+                await window.DB.clearSession(targetSessionId);
+            } else if (window.DB.db) {
+                await window.DB.db.conversations.clear();
+            }
         } catch (error) {
             console.error('Error clearing conversations from database:', error);
         }
@@ -1170,7 +1145,3 @@ document.addEventListener('DOMContentLoaded', () => {
         sendMessage();
     };
 });
-
-
-// Make the function available globally
-window.speakText = speakText;

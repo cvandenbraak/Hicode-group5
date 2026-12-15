@@ -317,13 +317,18 @@ def build_round4_cases() -> List[ChatCase]:
             ]),
         ]),
         ChatCase("I02", "screenshots", [
-            TurnSpec("explain please", ["woz", "value", "not"], screenshot_lines=[
-                "Gemeente Nijmegen",
-                "WOZ-beschikking 2026",
-                "WOZ-waarde per 1 januari 2025: EUR 313.000",
-                "Bent u het niet eens met de WOZ-waarde? Dien dan binnen 6 weken bezwaar in.",
-            ]),
-            TurnSpec("do i have to pay 313000??", ["not", "woz", "value", "don't", "do not"]),
+            TurnSpec(
+                "explain please",
+                ["woz", "value", "not a bill", "do not pay", "do **not** pay"],
+                must_not=["pay the amount", "pay before the vervaldatum"],
+                screenshot_lines=[
+                    "Gemeente Nijmegen",
+                    "WOZ-beschikking 2026",
+                    "WOZ-waarde per 1 januari 2025: EUR 313.000",
+                    "Bent u het niet eens met de WOZ-waarde? Dien dan binnen 6 weken bezwaar in.",
+                ],
+            ),
+            TurnSpec("do i have to pay 313000??", ["not", "woz", "value", "don't", "do not"], ["pay the amount"]),
         ]),
         ChatCase("I03", "screenshots", [
             TurnSpec("", ["aanmaning", "reminder", "overdue"], screenshot_lines=[

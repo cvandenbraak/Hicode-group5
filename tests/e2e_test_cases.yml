@@ -344,13 +344,21 @@ test_cases:
 
   - test_case: capabilities_and_greeting
     steps:
-      - user: "Hi"
+      - user: "Hello there"
         assertions:
           - bot_uttered:
               text_matches: "(?i)settlenl"
               buttons:
                 - title: "Explain 'aanslag gemeentelijke belastingen'"
                   payload: "What does 'aanslag gemeentelijke belastingen' mean?"
+                - title: "Is waste tax the same?"
+                  payload: "Is waste tax the same for everyone?"
+                - title: "Permit & registration"
+                  payload: "Moving to the NL, do I need a permit?"
+                - title: "Reporting a move / DigiD"
+                  payload: "Do I need DigiD to report a move?"
+                - title: "Housing issue"
+                  payload: "Where can I report an employer housing or landlord issue?"
       - user: "What can you do?"
         assertions:
           - flow_started:
@@ -504,4 +512,67 @@ test_cases:
               buttons:
                 - title: "Explain 'aanslag gemeentelijke belastingen'"
                   payload: "What does 'aanslag gemeentelijke belastingen' mean?"
+
+  - test_case: permit_literal_eu_button_and_decimal_duration
+    steps:
+      - user: "I am moving to the Netherlands, do I need a residence permit?"
+        assertions:
+          - flow_started:
+              flow_ids: [check_permit_and_registration]
+              operator: all
+          - bot_uttered:
+              utter_name: utter_ask_eu_citizen
+      - user: "No, I am not an EU/EEA citizen"
+        assertions:
+          - slot_was_set:
+              - name: eu_citizen
+                value: false
+          - bot_uttered:
+              utter_name: utter_ask_nationality
+      - user: "Japan"
+        assertions:
+          - slot_was_set:
+              - name: nationality
+                value: Japan
+          - bot_uttered:
+              utter_name: utter_ask_stay_duration
+      - user: "3.5 months"
+        assertions:
+          - slot_was_set:
+              - name: stay_duration
+                value: less_than_4_months
+          - bot_uttered:
+              text_matches: "(?is)90 days.*rni"
+
+  - test_case: digid_move_from_foreign_city_paris
+    steps:
+      - user: "Do I need DigiD to report a move?"
+        assertions:
+          - flow_started:
+              flow_ids: [check_digid_move]
+              operator: all
+      - user: "From Paris to Utrecht"
+        assertions:
+          - slot_was_set:
+              - name: destination_city
+                value: Utrecht
+      - user: "For work"
+        assertions:
+          - bot_uttered:
+              text_matches: "(?i)stay|4 months|in-person|abroad"
+      - user: "2 years"
+        assertions:
+          - slot_was_set:
+              - name: moving_from_abroad
+                value: true
+          - bot_uttered:
+              text_matches: "(?is)from abroad.*in-person.*utrecht"
+
+  - test_case: woz_valuation_not_a_payable_bill
+    steps:
+      - user: "Here is my letter: Gemeente Nijmegen WOZ-beschikking 2026 WOZ-waarde EUR 313.000 bezwaar binnen 6 weken"
+        assertions:
+          - bot_uttered:
+              text_matches: "(?is)do not pay|not.*bill|estimated.*value"
+
 

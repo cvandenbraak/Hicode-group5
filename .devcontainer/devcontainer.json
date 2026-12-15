@@ -12,10 +12,10 @@
 	// "features": {},
 
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
-	// "forwardPorts": [],
+	"forwardPorts": [3000],
 
-	// Use 'postCreateCommand' to run commands after the container is created.
-	"onCreateCommand": "pip install -U pip uv; uv venv; source .venv/bin/activate; uv pip install --extra-index-url https://europe-west3-python.pkg.dev/rasa-releases/rasa-pro-python/simple rasa-pro; uv pip install -r requirements.txt",
+	// Install Linux OCR (Tesseract + Dutch data) and pinned Python dependencies.
+	"onCreateCommand": "apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-nld && pip install -U pip uv && uv venv && uv pip install --python .venv/bin/python --extra-index-url https://europe-west3-python.pkg.dev/rasa-releases/rasa-pro-python/simple 'rasa-pro==3.15.19' -r requirements.txt",
 
 	// Configure tool-specific properties.
 	"customizations": {

@@ -14,48 +14,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 
-def _install_rasa_sdk_stub() -> None:
-    """Install a lightweight rasa_sdk stub if rasa_sdk is not installed."""
-    if "rasa_sdk" in sys.modules:
-        return
+from tests.calm_simulator import ensure_rasa_sdk_stub
 
-    rasa_sdk = types.ModuleType("rasa_sdk")
-    events_mod = types.ModuleType("rasa_sdk.events")
-    executor_mod = types.ModuleType("rasa_sdk.executor")
-
-    class Action:
-        def name(self) -> str:
-            raise NotImplementedError
-
-    class Tracker:
-        def __init__(self, slots=None, latest_text=""):
-            self.slots = slots or {}
-            self.latest_message = {"text": latest_text}
-
-        def get_slot(self, key):
-            return self.slots.get(key)
-
-    class CollectingDispatcher:
-        def __init__(self):
-            self.messages = []
-
-        def utter_message(self, text=None, **kwargs):
-            self.messages.append({"text": text, **kwargs})
-
-    def SlotSet(key, value=None):  # noqa: N802
-        return {"event": "slot", "name": key, "value": value}
-
-    rasa_sdk.Action = Action
-    rasa_sdk.Tracker = Tracker
-    events_mod.SlotSet = SlotSet
-    executor_mod.CollectingDispatcher = CollectingDispatcher
-
-    sys.modules["rasa_sdk"] = rasa_sdk
-    sys.modules["rasa_sdk.events"] = events_mod
-    sys.modules["rasa_sdk.executor"] = executor_mod
-
-
-_install_rasa_sdk_stub()
+ensure_rasa_sdk_stub()
 
 import actions as act  # noqa: E402
 from rasa_sdk import Action, Tracker  # noqa: E402
@@ -676,6 +637,232 @@ class TestFeedbackFixesAndButtons(unittest.TestCase):
             [{"recipient_id": "u1", "text": "Hello!"}], {"session_id": "u1"}
         )
         self.assertEqual(res_no_buttons["suggestions"], [])
+
+
+class TestAuditRegressions(unittest.TestCase):
+    """Targeted regression tests for P0/P1 audit findings and real user-study feedback."""
+
+    def test_woz_only_letter_never_instructs_payment(self):
+        woz_letter = (
+            "Gemeente Nijmegen\n"
+            "WOZ-beschikking 2026\n"
+            "WOZ-waarde per 1 januari 2025: EUR 313.000\n"
+            "Bent u het niet eens met de WOZ-waarde? Dien dan binnen 6 weken bezwaar in."
+        )
+        steps = act.build_letter_action_steps(woz_letter).lower()
+        self.assertNotIn("pay the amount", steps)
+        self.assertIn("do not pay", steps)
+        self.assertIn("bezwaar", steps)
+
+        explained = (act.explain_letter(woz_letter) or "").lower()
+        self.assertNotIn("pay before the **vervaldatum**", explained)
+        self.assertIn("do not pay", explained)
+        self.assertIn("your municipality (gemeente)", explained)
+
+        # Combined bill with both WOZ valuation and payable tax never tells user to pay 313.000
+        combined = (
+            "Gemeente Nijmegen\n"
+            "Aanslag gemeentelijke belastingen 2026\n"
+            "WOZ-waarde: EUR 313.000\n"
+            "Afvalstoffenheffing: EUR 312,00\n"
+            "Vervaldatum: 31-03-2026"
+        )
+        combined_steps = act.build_letter_action_steps(combined)
+        self.assertIn("EUR 312,00", combined_steps)
+        self.assertNotIn("EUR 313.000", combined_steps)
+        self.assertIn("verify the iban", combined_steps.lower())
+
+    def test_aanmaning_steps_numbered_sequentially(self):
+        letter = "Belastingdienst\nAanmaning huurtoeslag\nTerug te betalen: EUR 120,00"
+        steps = act.build_letter_action_steps(letter)
+        self.assertIn("\n1. ", steps)
+        self.assertIn("\n2. ", steps)
+        self.assertEqual(steps.count("\n1. "), 1)
+
+    def test_eu_quick_reply_button_payloads_accepted(self):
+        for payload, expected in [
+            ("Yes, I am an EU/EEA citizen", True),
+            ("No, I am not an EU/EEA citizen", False),
+            ("Yes", True),
+            ("No", False),
+        ]:
+            kind, is_eu, _, _ = act.parse_citizenship_input(payload)
+            self.assertEqual(kind, "bool", f"Rejected payload {payload!r}")
+            self.assertEqual(is_eu, expected)
+
+    def test_duration_parsing_decimals_negations_units_and_words(self):
+        self.assertEqual(act.parse_stay_duration("3.5 months"), "less_than_4_months")
+        self.assertEqual(act.parse_stay_duration("3,5 months"), "less_than_4_months")
+        self.assertEqual(act.parse_stay_duration("no more than 4 months"), "less_than_4_months")
+        self.assertEqual(act.parse_stay_duration("not longer than 4 months"), "less_than_4_months")
+        self.assertEqual(act.parse_stay_duration("six months"), "more_than_4_months")
+        self.assertEqual(act.parse_stay_duration("actually six months"), "more_than_4_months")
+        self.assertEqual(act.parse_stay_duration("half a year"), "more_than_4_months")
+        self.assertIsNone(act.parse_stay_duration("more than 4 weeks"))
+        self.assertIsNone(act.parse_stay_duration("less than 4 years"))
+
+    def test_non_eu_100_days_mentions_90_day_permit_rule(self):
+        disp = CollectingDispatcher()
+        tracker = Tracker({"eu_citizen": False, "nationality": "Japan", "stay_duration": "less_than_4_months"}, latest_text="100 days")
+        act.ActionEvaluatePermitRegistration().run(disp, tracker, {})
+        text = disp.messages[0]["text"].lower()
+        self.assertIn("90 days", text)
+        self.assertIn("residence permit", text)
+        self.assertIn("rni", text)
+
+    def test_foreign_city_moves_from_abroad_and_no_doubled_phrase(self):
+        for city in ("Paris", "London", "Berlin"):
+            disp = CollectingDispatcher()
+            ev = act.ActionEvaluateDigidMove().run(
+                disp,
+                Tracker({"origin_city": city, "destination_city": "Utrecht", "move_reason": "work", "stay_duration": "more_than_4_months"}),
+                {},
+            )
+            text = disp.messages[0]["text"].lower()
+            self.assertTrue(_slots_from_events(ev)["moving_from_abroad"], city)
+            self.assertIn("from abroad", text)
+            self.assertNotIn("within the netherlands", text)
+
+        # No doubled "from abroad ... from abroad"
+        disp_abroad = CollectingDispatcher()
+        act.ActionEvaluateDigidMove().run(
+            disp_abroad,
+            Tracker({"origin_city": "abroad", "destination_city": "Nijmegen", "move_reason": "work", "stay_duration": "more_than_4_months"}),
+            {},
+        )
+        self.assertEqual(disp_abroad.messages[0]["text"].lower().count("from abroad"), 1)
+
+        # Invalid placeholder increments attempts instead of infinite loop
+        ev_inv = act.ActionValidateOriginCity().run(
+            CollectingDispatcher(),
+            Tracker({"origin_city": "Netherlands", "attempts": 0}, latest_text="Netherlands"),
+            {},
+        )
+        self.assertEqual(_slots_from_events(ev_inv).get("attempts"), 1)
+
+    def test_safety_false_positives_and_priority(self):
+        for safe_msg in ("I hit the wrong button", "I hit submit twice", "My rent increase hurts"):
+            self.assertFalse(act.mentions_violence(safe_msg), safe_msg)
+
+        self.assertTrue(act.mentions_violence("my landlord hit me and threatens me, what do I do"))
+        combined = act.answer_free_text("My partner hits me and took my password")
+        self.assertIsNotNone(combined)
+        self.assertIn("112", str(combined))
+        self.assertIn("never share", str(combined).lower())
+
+    def test_tax_natural_openings_and_payment_branches(self):
+        q_how_much = act.infer_tax_question_type("How much is waste tax?")
+        ans_how_much = act.build_tax_answer("waste_tax", q_how_much)
+        self.assertFalse(ans_how_much.startswith("No,"))
+
+        q_cover = act.infer_tax_question_type("What does waste tax cover?")
+        ans_cover = act.build_tax_answer("waste_tax", q_cover)
+        self.assertFalse(ans_cover.startswith("Yes,"))
+
+        ans_water_pay = act.build_tax_answer("water_tax", act.infer_tax_question_type("What is waterschapsbelasting and how do I pay?"))
+        self.assertIn("kwijtschelding", ans_water_pay.lower())
+        self.assertIn("automatische incasso", ans_water_pay.lower())
+
+        ans_sewage_freq = act.build_tax_answer("sewage_tax", act.infer_tax_question_type("How often do I pay sewage tax?"))
+        self.assertIn("once per year", ans_sewage_freq.lower())
+
+    def test_user_study_terms_fuzzy_edges_2026_huurtoeslag_and_den_bosch(self):
+        # Participant 2 terms: aanslag-nummer & voice STT "dicky day" -> DigiD
+        k_num, _, m_num = act.lookup_term_match("aanslag-nummer")
+        self.assertEqual(k_num, "aanslagnummer")
+        self.assertEqual(m_num, "exact")
+
+        k_digid, _, _ = act.lookup_term_match("dicky day")
+        self.assertEqual(k_digid, "digid")
+
+        # Fuzzy guards: "dig it" not DigiD, mixed exact+typo extracts both
+        k_digit_phrase, _, m_digit_phrase = act.lookup_term_match("dig it")
+        self.assertNotEqual((k_digit_phrase, m_digit_phrase), ("digid", "fuzzy"))
+        self.assertEqual(set(act.find_terms_in_text("BRP and rioolhefing")), {"brp", "rioolheffing"})
+
+        # 2026 huurtoeslag update
+        self.assertNotIn("below the rent limit", act.GLOSSARY["huurtoeslag"]["explanation"].lower())
+        self.assertIn("2026", act.TOESLAGEN_TEXT)
+
+        # Den Bosch verified URL & non-detailed fallback to rijksoverheid directory
+        disp_db, info_db, ok_db = act.normalize_municipality("Den Bosch")
+        self.assertTrue(ok_db)
+        self.assertEqual(info_db["website"], "https://www.s-hertogenbosch.nl")
+        _, info_ede, ok_ede = act.normalize_municipality("Ede")
+        self.assertTrue(ok_ede)
+        self.assertIn("rijksoverheid.nl", info_ede["website"])
+
+    def test_j01_l14_lj05_deterministic_fixes(self):
+        # J01: "no im from turkey" inside check_permit_and_registration keeps flow & saves Turkey
+        tracker_j01 = Tracker({"nationality": "Germany"}, latest_text="no im from turkey")
+        tracker_j01.stack = [
+            {"type": "flow", "flow_id": "check_permit_and_registration"},
+            {"type": "pattern_cancel_flow", "canceled_name": "check_permit_and_registration"},
+        ]
+        disp_j01 = CollectingDispatcher()
+        ev_j01 = act.ActionCheckCancel().run(disp_j01, tracker_j01, {})
+        slots_j01 = _slots_from_events(ev_j01)
+        self.assertEqual(slots_j01.get("cancel_mode"), "keep")
+        self.assertEqual(slots_j01.get("nationality"), "Turkey")
+
+        # LJ05: tax_flow_redirect handles objection questions
+        redir = act.tax_flow_redirect("that seems too high, can I object?")
+        self.assertIsNotNone(redir)
+        self.assertIn("bezwaar", redir.lower())
+
+        # L14: ActionCheckCancel returns letter steps on follow-up when letter is stored
+        tracker_l14 = Tracker(
+            {"uploaded_letter_text": "Gemeente Nijmegen\nAfvalstoffenheffing EUR 312,00\nVervaldatum 31-03-2026"},
+            latest_text="can you go into more detail about which actions I must take based on the letter",
+        )
+        disp_l14 = CollectingDispatcher()
+        ev_l14 = act.ActionCheckCancel().run(disp_l14, tracker_l14, {})
+        slots_l14 = _slots_from_events(ev_l14)
+        self.assertEqual(slots_l14.get("cancel_mode"), "cancel")
+        self.assertIn("312,00", slots_l14.get("cancel_followup_text", ""))
+
+    def test_flask_vision_and_long_letter_sync_slots(self):
+        from unittest.mock import patch
+        import io
+        import app as flask_app
+
+        client = flask_app.app.test_client()
+        # Vision LLM Path 1 syncs extracted_text to Rasa
+        fake_analysis = {
+            "mode": "vision_llm",
+            "provider": "gemini",
+            "label": "Gemini Vision",
+            "extracted_text": "Gemeente Nijmegen\nAfvalstoffenheffing EUR 312,00",
+            "direct_answer": "This is your waste tax bill.",
+            "rasa_message": None,
+            "image_size": [400, 300],
+        }
+        with patch("app.analyze_screenshot", return_value=fake_analysis), patch(
+            "app._sync_letter_slot_to_rasa"
+        ) as mock_sync:
+            resp = client.post(
+                "/api/send_multimodal",
+                data={"image": (io.BytesIO(b"fake"), "letter.png"), "sender_id": "vis-1", "message": "explain"},
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(resp.status_code, 200)
+            mock_sync.assert_called_once()
+
+        # Long pasted letter (>380 chars) syncs full text and condenses message instead of tail-truncating
+        long_letter = (
+            "Gemeente Nijmegen\nAanslag gemeentelijke belastingen 2026\n"
+            "Afvalstoffenheffing: EUR 312,00\nRioolheffing: EUR 145,00\nVervaldatum: 31-03-2026\n"
+            + ("Dit is algemene toelichting over uw gemeentelijke belastingaanslag. " * 8)
+        )
+        with patch("app._sync_letter_slot_to_rasa") as mock_sync2, patch(
+            "app._post_to_rasa", return_value=[{"text": "Explained"}]
+        ) as mock_post:
+            resp2 = client.post("/api/send_message", json={"sender_id": "ltr-1", "message": long_letter})
+            self.assertEqual(resp2.status_code, 200)
+            self.assertGreaterEqual(mock_sync2.call_count, 1)
+            sent_msg = mock_post.call_args[0][1]
+            self.assertLessEqual(len(sent_msg), flask_app.MAX_RASA_MESSAGE_CHARS)
+            self.assertIn("Nijmegen", sent_msg)
 
 
 if __name__ == "__main__":

@@ -125,6 +125,13 @@
       "registration_url": "https://www.breda.nl/verhuizen",
       "housing_url": "https://www.breda.nl/meldpunt-goed-verhuurderschap",
       "phone": "14 076"
+    },
+    "s-hertogenbosch": {
+      "display": "'s-Hertogenbosch",
+      "website": "https://www.s-hertogenbosch.nl",
+      "registration_url": "https://www.s-hertogenbosch.nl/inwoner/verhuizen",
+      "housing_url": "https://www.s-hertogenbosch.nl",
+      "phone": "073 615 51 55"
     }
   },
   "aliases": {

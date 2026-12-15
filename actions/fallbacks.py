@@ -15,6 +15,7 @@ from rasa_sdk.executor import CollectingDispatcher
 
 from .nlp import has_real_words, is_gibberish, normalise
 from .classify import (
+    GOODBYE_SHORT_RE,
     TOPIC_SWITCH_PREFIX_RE,
     has_conversational_reply_signal,
     has_off_topic_override,
@@ -33,6 +34,7 @@ from .content import (
     REPHRASE_TEXT,
     SETTLENL_SCOPE_TEXT,
     STARTER_BUTTONS,
+    build_letter_action_steps,
     country_note,
     rephrase_referral_text,
 )
@@ -49,6 +51,7 @@ from .state import (
     latest_text,
     llm_started_flow,
     remember_topic,
+    richest_letter_text,
 )
 
 _EXPLICIT_STOP_RE = re.compile(
@@ -153,9 +156,31 @@ class ActionCheckCancel(Action):
             dispatcher.utter_message(text=REPHRASE_TEXT)
             return _keep()
 
+        # Explicit goodbyes ("no, that's all thanks") close politely before polite-no.
+        if GOODBYE_SHORT_RE.match(norm) and not llm_started_flow(tracker):
+            return _cancel(GOODBYE_TEXT)
+
         # "no thanks" to an offer: a polite no, not "thanks" and not a topic switch.
         if is_polite_no(norm):
             return _cancel(POLITE_NO_TEXT)
+
+        # Permit country corrections ("no im from turkey", "I'll use my Mexican passport") MUST run
+        # BEFORE TOPIC_SWITCH_PREFIX_RE so "no ..." does not cancel check_permit_and_registration.
+        flow = canceled_flow(tracker) or active_flow(tracker)
+        if flow == "check_permit_and_registration":
+            country, is_eu = stated_country(message)
+            if country and is_eu is not None and country != tracker.get_slot("nationality"):
+                dispatcher.utter_message(text=country_note(country, is_eu, correction=True))
+                return _keep(*country_events(country, is_eu), SlotSet("answer_valid", False))
+            if CHANGE_COUNTRY_RE.search(norm):
+                dispatcher.utter_message(text=CHANGE_COUNTRY_TEXT)
+                return _keep()
+
+        # Letter-action follow-up ("what actions must I take based on the letter?") when offer_more_help is cancelled.
+        if re.search(r"\b(action|actions|steps?|detail|details|do\s+next|must\s+i\s+take|need\s+to\s+do)\b", norm):
+            letter = richest_letter_text(tracker)
+            if letter and re.search(r"\b(letter|bill|tax|screenshot|this|it|that)\b", norm):
+                return _cancel(build_letter_action_steps(letter)) + remember_topic("letter")
 
         # "never mind, what is DUO?": cancel, but answer the new question instead of only "stopped".
         switch = TOPIC_SWITCH_PREFIX_RE.match(message)
@@ -177,16 +202,6 @@ class ActionCheckCancel(Action):
         if explicit_stop:
             return _cancel()
 
-        # Corrections the LLM read as "cancel": "I have both, but I'll use my Mexican passport".
-        flow = canceled_flow(tracker) or active_flow(tracker)
-        if flow == "check_permit_and_registration":
-            country, is_eu = stated_country(message)
-            if country and is_eu is not None and country != tracker.get_slot("nationality"):
-                dispatcher.utter_message(text=country_note(country, is_eu, correction=True))
-                return _keep(*country_events(country, is_eu), SlotSet("answer_valid", False))
-            if CHANGE_COUNTRY_RE.search(norm):
-                dispatcher.utter_message(text=CHANGE_COUNTRY_TEXT)
-                return _keep()
         recheck = recheck_permit(message, memory) or (
             move_city_correction(message, memory, tracker) if flow == "offer_guide" else None)
         if recheck:

@@ -21,13 +21,20 @@ from .knowledge import (
     extract_country_from_text,
     extract_duration_from_text,
     extract_dutch_city,
+    extract_stay_days,
     is_domestic_move,
     normalize_municipality,
     parse_citizenship_input,
     parse_stay_duration,
     resolve_country,
 )
-from .classify import EU_UNCERTAINTY_RE, MOVE_REPORT_RE, has_conversational_reply_signal, is_clearly_off_topic
+from .classify import (
+    EU_UNCERTAINTY_RE,
+    MOVE_REPORT_RE,
+    STAY_UNSURE_RE,
+    has_conversational_reply_signal,
+    is_clearly_off_topic,
+)
 from .content import (
     EU_COUNTRIES_TEXT,
     SETTLENL_SCOPE_TEXT,
@@ -53,9 +60,6 @@ from .state import (
     user_messages,
 )
 
-_STAY_UNSURE_RE = re.compile(
-    r"\b(not\s+sure|unsure|don\s*t\s+know|dont\s+know|idk|no\s+idea|depends|undecided|maybe)\b", re.I
-)
 CHANGE_COUNTRY_RE = re.compile(
     r"\b(?:change|correct|fix|update|wrong)\b.*\b(?:country|nationality|passport)\b|"
     r"\b(?:country|nationality|passport)\b.*\b(?:wrong|change|different)\b|\bgo\s+back\b",
@@ -244,7 +248,7 @@ class ActionValidateStayDuration(Action):
                 dispatcher.utter_message(text=CHANGE_COUNTRY_TEXT)
                 return [SlotSet("answer_valid", False), SlotSet("stay_duration", None)]
 
-        if latest and _STAY_UNSURE_RE.search(norm):
+        if latest and STAY_UNSURE_RE.search(norm):
             dispatcher.utter_message(text=STAY_UNSURE_TEXT)
             return [SlotSet("answer_valid", False), SlotSet("stay_duration", None)]
         if latest and AMBIGUOUS_SHORT_LOWER_BOUND_RE.search(norm):
@@ -280,7 +284,17 @@ class ActionEvaluatePermitRegistration(Action):
             else:  # not a country (e.g. "No" copied into the slot)
                 nationality = None
 
-        msg = permit_result_text(nationality, eu_citizen, stay)
+        stay_days = None
+        if not eu_citizen and stay == "less_than_4_months":
+            for msg_text in reversed(user_messages(tracker)[-4:]):
+                days = extract_stay_days(msg_text)
+                if days is not None:
+                    stay_days = days
+                    break
+            if stay_days is None:
+                stay_days = extract_stay_days(latest_text(tracker))
+
+        msg = permit_result_text(nationality, eu_citizen, stay, stay_days=stay_days)
         city = tracker.get_slot("last_municipality")
         display, info, valid = normalize_municipality(city) if city else (None, None, False)
         if valid and display and info:

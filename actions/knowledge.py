@@ -102,16 +102,6 @@ for _det_key, _det_val in MUNICIPALITIES.items():
     ALL_DUTCH_MUNICIPALITIES.setdefault(_det_norm, _det_val["display"])
 
 
-EU_EEA_COUNTRIES = {
-    normalise(name)
-    for name, info in COUNTRIES.items()
-    if info.get("eu_eea")
-}
-
-
-EU_EEA_COUNTRIES.add("czech republic")
-
-
 def build_country_index() -> Tuple[Dict[str, Tuple[str, bool, str]], List[Tuple[str, str, bool]]]:
     """Build exact lookup map and candidate list for country matching."""
     exact_map: Dict[str, Tuple[str, bool, str]] = {}
@@ -375,12 +365,12 @@ def parse_citizenship_input(raw: Optional[str]) -> Tuple[str, Optional[bool], Op
     if norm in NO_EXACT:
         return "bool", False, None, "exact"
 
-    # Handle phrasing like "yes I am an EU citizen" or "no I am not from the EU"
+    # Handle phrasing like "yes I am an EU citizen" or "Yes, I am an EU/EEA citizen"
     if re.search(r"^(?:yes|yeah|yep|yup)\b", norm) and not (set(norm.split()) & OFF_TOPIC_KEYWORDS):
-        if len(norm.split()) <= 6:
+        if len(norm.split()) <= 9:
             return "bool", True, None, "exact"
     if re.search(r"^(?:no|nope|nah|not|non)\b", norm) and not (set(norm.split()) & OFF_TOPIC_KEYWORDS):
-        if len(norm.split()) <= 6:
+        if len(norm.split()) <= 9:
             return "bool", False, None, "exact"
 
     return "invalid", None, None, "none"
@@ -407,22 +397,26 @@ def lookup_term_match(term: Optional[str]) -> Tuple[Optional[str], float, str]:
         if norm == name or (len(norm_compact) >= 3 and norm_compact == c_name):
             return key, 1.0, "exact"
 
+    # Guard short everyday English phrases (e.g. "dig it") from fuzzy-matching short keys like "digid"
+    _short_english_stoplist = {"dig it", "big it", "did it"}
+
     # Whole-string fuzzy match (both spaced and compound-collapsed, with Damerau-Levenshtein)
     best_key: Optional[str] = None
     best_score = 0.0
     best_dl = 99
     best_name_len = 0
-    for name, key in NAME_INDEX:
-        if len(name) < 4:
-            continue
-        c_name = compact(name)
-        score = max(fuzzy_score(norm, name), fuzzy_score(norm_compact, c_name))
-        dl = min(damerau_levenshtein(norm, name), damerau_levenshtein(norm_compact, c_name))
-        if score > best_score or (score == best_score and dl < best_dl):
-            best_score = score
-            best_dl = dl
-            best_key = key
-            best_name_len = len(c_name)
+    if norm not in _short_english_stoplist:
+        for name, key in NAME_INDEX:
+            if len(name) < 4:
+                continue
+            c_name = compact(name)
+            score = max(fuzzy_score(norm, name), fuzzy_score(norm_compact, c_name))
+            dl = min(damerau_levenshtein(norm, name), damerau_levenshtein(norm_compact, c_name))
+            if score > best_score or (score == best_score and dl < best_dl):
+                best_score = score
+                best_dl = dl
+                best_key = key
+                best_name_len = len(c_name)
 
     if best_key and (
         best_score >= 0.84
@@ -446,7 +440,7 @@ def lookup_term_match(term: Optional[str]) -> Tuple[Optional[str], float, str]:
     for win in range(max_window, 0, -1):
         for start in range(0, len(tokens) - win + 1):
             chunk = " ".join(tokens[start : start + win])
-            if len(chunk) < 4:
+            if len(chunk) < 4 or chunk in _short_english_stoplist:
                 continue
             chunk_compact = compact(chunk)
             for name, key in NAME_INDEX:
@@ -503,23 +497,29 @@ def find_terms_in_text(text: str) -> List[str]:
             taken.append(span)
             first_seen[key] = min(first_seen.get(key, span[0]), span[0])
 
-    # Fallback: if no exact terms found in a manually typed letter with typos,
-    # scan 1-4 word n-grams >= 6 chars for high-confidence fuzzy matches (>= 0.86).
-    if not first_seen and norm:
-        tokens = norm.split()
-        max_w = min(4, len(tokens))
+    # Also scan unmatched spans for high-confidence fuzzy terms (>= 0.86, >= 6 chars)
+    # so mixed queries like "BRP and rioolhefing" extract both exact and misspelled terms.
+    if norm:
+        masked = list(norm)
+        for s, e in taken:
+            for idx in range(s, e):
+                masked[idx] = " "
+        remainder = "".join(masked)
+        rem_tokens = [(m.group(0), m.start()) for m in re.finditer(r"[a-z0-9]+", remainder)]
+        max_w = min(4, len(rem_tokens))
         for win in range(max_w, 0, -1):
-            for start in range(0, len(tokens) - win + 1):
-                chunk = " ".join(tokens[start : start + win])
+            for start in range(0, len(rem_tokens) - win + 1):
+                chunk = " ".join(tok for tok, _ in rem_tokens[start : start + win])
                 if len(chunk) < 6:
                     continue
                 chunk_compact = compact(chunk)
+                pos = rem_tokens[start][1]
                 for name, key in NAME_INDEX:
-                    if len(name) < 6:
+                    if len(name) < 6 or key in first_seen:
                         continue
                     score = max(fuzzy_score(chunk, name), fuzzy_score(chunk_compact, compact(name)))
-                    if score >= 0.86 and key not in first_seen:
-                        first_seen[key] = start
+                    if score >= 0.86:
+                        first_seen[key] = pos
 
     # Specific phrase already covers generic 'aanslag'
     if "aanslag gemeentelijke belastingen" in first_seen:
@@ -557,13 +557,13 @@ def build_municipality_info(key: str) -> Tuple[str, Dict[str, Any]]:
         info = MUNICIPALITIES[key]
         return info["display"], info
     display = ALL_DUTCH_MUNICIPALITIES[key]
-    slug = re.sub(r"[^a-z0-9]", "", compact(display))
+    directory_url = "https://www.rijksoverheid.nl/onderwerpen/gemeenten"
     info = {
         "display": display,
-        "website": f"https://www.{slug}.nl",
-        "registration_url": f"https://www.{slug}.nl",
-        "housing_url": f"https://www.{slug}.nl",
-        "phone": "your municipality's general phone number (often 14 + area code)",
+        "website": directory_url,
+        "registration_url": directory_url,
+        "housing_url": directory_url,
+        "phone": "your municipality's general phone number (often 14 + area code, or call 1400 for general government info)",
     }
     return display, info
 
@@ -678,13 +678,52 @@ CORRECTION_SPLIT_RE = re.compile(
 _DURATION_UNIT_RE = re.compile(r"\b(years?|yrs?|months?|mnths?|weeks?|wks?|days?)\b", re.I)
 
 
+def _normalise_duration_text(text: Optional[str]) -> str:
+    """Lowercase text for duration parsing while preserving decimal numbers like 3.5 or 3,5."""
+    if not text:
+        return ""
+    s = str(text).lower().strip()
+    # Replace decimal comma between digits with dot, then keep dots between digits.
+    s = re.sub(r"(?<=\d),(?=\d)", ".", s)
+    s = re.sub(r"(?<!\d)\.(?!\d)", " ", s)
+    s = re.sub(r"[^\w.\s-]", " ", s)
+    s = re.sub(r"[\s-]+", " ", s).strip()
+    for word, digit in NUMBER_WORDS.items():
+        s = re.sub(rf"\b{word}\b", digit, s)
+    s = re.sub(r"\bhalf\s+a\s+year\b", "6 months", s)
+    s = re.sub(r"\ban?\s+(year|yr|yer|month|mnth|week|wk|day)\b", r"1 \1", s)
+    return s
+
+
+def extract_stay_days(text: Optional[str]) -> Optional[int]:
+    """Return approximate stay length in days when an explicit numeric duration is stated."""
+    norm = _normalise_duration_text(text)
+    if not norm:
+        return None
+    parts = CORRECTION_SPLIT_RE.split(norm)
+    target = parts[-1].strip() if len(parts) > 1 and parts[-1].strip() else norm
+    m_day = re.search(r"\b(\d+)\s*(?:days?|dys?)\b", target)
+    if m_day:
+        return int(m_day.group(1))
+    m_wk = re.search(r"\b(\d+(?:\.\d+)?)\s*(?:weeks?|weks?|wks?)\b", target)
+    if m_wk:
+        return int(round(float(m_wk.group(1)) * 7))
+    m_mo = re.search(r"\b(\d+(?:\.\d+)?)\s*(?:months?|mnths?|moths?|monts?|mths?|mos?)\b", target)
+    if m_mo:
+        val = float(m_mo.group(1))
+        if re.search(r"\band\s+a\s+half\b", target):
+            val += 0.5
+        return int(round(val * 30.5))
+    return None
+
+
 def parse_stay_duration(text: Optional[str]) -> Optional[str]:
     """Parse a stay duration, preferring the corrected part of "I said 3 months but actually 6"."""
-    norm = normalise(text)
+    norm = _normalise_duration_text(text)
     parts = CORRECTION_SPLIT_RE.split(norm)
     if len(parts) > 1 and parts[-1].strip():
         tail = parts[-1]
-        number = re.search(r"\b(\d+(?:[.,]\d+)?)\b", tail)
+        number = re.search(r"\b(\d+(?:\.\d+)?)\b", tail)
         unit = _DURATION_UNIT_RE.search(tail) or _DURATION_UNIT_RE.search(norm)
         if number and not _DURATION_UNIT_RE.search(tail) and unit:
             tail = f"{tail} {unit.group(1)}"
@@ -695,44 +734,56 @@ def parse_stay_duration(text: Optional[str]) -> Optional[str]:
 
 
 def _parse_stay_once(text: Optional[str]) -> Optional[str]:
-    norm = normalise(text)
-    if not norm or is_gibberish(text):
+    if not text or is_gibberish(text):
+        return None
+    norm = _normalise_duration_text(text)
+    if not norm:
         return None
 
-    # Explicit comparisons with 4 months
-    if re.search(r"\b(longer|more|over|above|exceed\w*)\b.*\b4\b", norm) or re.search(
-        r"\b(permanen\w*|permannt\w*|forever|indefinit\w*|long\s*term|longterm|settle|relocat\w*)\b", norm
-    ):
-        return "more_than_4_months"
-    if re.search(r"\b(less|under|below|up to|at most|shorter|max|maximum)\b.*\b4\b", norm) or re.search(
-        r"\b(4\s*m\w*\s*or\s*less|short\s*stay|short\s*term|short\s*sty)\b", norm
-    ):
+    # Negated upper bounds first ("no more than 4 months", "not longer than 4 months")
+    if re.search(
+        r"\b(?:no\s+more|not\s+more|not\s+longer|not\s+over|not\s+above|not\s+exceed\w*|"
+        r"less|under|below|up\s+to|at\s+most|shorter|max|maximum)\b[^0-9]*\b4\b(?:\s*(?:months?|mnths?|moths?|monts?|mths?|mos?)\b|(?!\s*(?:years?|yrs?|weeks?|wks?|days?)\b))",
+        norm,
+    ) or re.search(r"\b(4\s*m\w*\s*or\s*less|short\s*stay|short\s*term|short\s*sty)\b", norm):
         return "less_than_4_months"
 
-    # Ambiguous lower bounds like "longer than 2 months" or "more than 3 months"
-    # could be either <= 4 months or > 4 months — ask to clarify instead of guessing.
+    # Ambiguous bounds ("more than 4 weeks", "less than 4 years", "more than 2 months"): ask to clarify.
+    if re.search(r"\b(?:longer|more|over|above|at\s+least)\b[^0-9]*\b\d+(?:\.\d+)?\s*(?:weeks?|wks?|days?)\b", norm):
+        return None
+    if re.search(r"\b(?:less|under|below|shorter|at\s+most|up\s+to|max|maximum)\b[^0-9]*\b\d+(?:\.\d+)?\s*(?:years?|yrs?)\b", norm):
+        return None
     if AMBIGUOUS_SHORT_LOWER_BOUND_RE.search(norm):
         return None
 
-    # Numeric durations with units (typo-tolerant unit spellings, optional hyphen)
-    m_yr = re.search(r"\b(\d+(?:[.,]\d+)?)[\s-]*(?:years?|yers?|yaers?|yrs?)\b", norm)
-    if m_yr:
-        val = float(m_yr.group(1).replace(",", "."))
-        return "more_than_4_months" if val * 12.0 > 4.0 else "less_than_4_months"
-    if re.search(r"\b(?:a|one)[\s-]+(?:year|yr|yer)\b", norm):
+    # Explicit comparisons with 4 months (requiring months or no conflicting unit)
+    if re.search(
+        r"\b(longer|more|over|above|exceed\w*)\b[^0-9]*\b4\b(?:\s*(?:months?|mnths?|moths?|monts?|mths?|mos?)\b|(?!\s*(?:years?|yrs?|weeks?|wks?|days?)\b))",
+        norm,
+    ) or re.search(
+        r"\b(permanen\w*|permannt\w*|forever|indefinit\w*|long\s*term|longterm|settle|relocat\w*)\b", norm
+    ):
         return "more_than_4_months"
 
-    m_mo = re.search(r"\b(\d+(?:[.,]\d+)?)[\s-]*(?:months?|mnths?|moths?|monts?|mths?|mos?)\b", norm)
+    # Numeric durations with units (typo-tolerant unit spellings, preserving decimals)
+    m_yr = re.search(r"\b(\d+(?:\.\d+)?)\s*(?:years?|yers?|yaers?|yrs?)\b", norm)
+    if m_yr:
+        val = float(m_yr.group(1))
+        return "more_than_4_months" if val * 12.0 > 4.0 else "less_than_4_months"
+
+    m_mo = re.search(r"\b(\d+(?:\.\d+)?)\s*(?:months?|mnths?|moths?|monts?|mths?|mos?)\b", norm)
     if m_mo:
-        val = float(m_mo.group(1).replace(",", "."))
+        val = float(m_mo.group(1))
+        if re.search(r"\band\s+a\s+half\b", norm):
+            val += 0.5
         return "more_than_4_months" if val > 4.0 else "less_than_4_months"
 
-    m_wk = re.search(r"\b(\d+(?:[.,]\d+)?)[\s-]*(?:weeks?|weks?|wks?)\b", norm)
+    m_wk = re.search(r"\b(\d+(?:\.\d+)?)\s*(?:weeks?|weks?|wks?)\b", norm)
     if m_wk:
-        val = float(m_wk.group(1).replace(",", "."))
+        val = float(m_wk.group(1))
         return "more_than_4_months" if val > 17.5 else "less_than_4_months"
 
-    m_day = re.search(r"\b(\d+)[\s-]*(?:days?|dys?)\b", norm)
+    m_day = re.search(r"\b(\d+)\s*(?:days?|dys?)\b", norm)
     if m_day:
         val = int(m_day.group(1))
         return "more_than_4_months" if val > 122 else "less_than_4_months"
@@ -816,6 +867,16 @@ TAX_LETTER_TERMS = {
 }
 
 
+def _redact_pii(text: Optional[str]) -> str:
+    """Redact potential BSNs, IBANs, and emails before logging unrecognised terms."""
+    if not text:
+        return ""
+    redacted = re.sub(r"\b[A-Z]{2}\d{2}\s?[A-Z]{4}\s?\d{4}\s?\d{4}\s?\d{2,}\b", "[IBAN]", text, flags=re.I)
+    redacted = re.sub(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b", "[EMAIL]", redacted)
+    redacted = re.sub(r"\b\d{9}\b", "[BSN]", redacted)
+    return redacted
+
+
 def log_unrecognised_term(
     term_value: Optional[str],
     raw_message: str,
@@ -826,8 +887,8 @@ def log_unrecognised_term(
         log_path.parent.mkdir(parents=True, exist_ok=True)
         entry = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "term_slot": term_value,
-            "raw_message": raw_message,
+            "term_slot": _redact_pii(term_value),
+            "raw_message": _redact_pii(raw_message),
         }
         with log_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
@@ -978,13 +1039,17 @@ def infer_tax_question_type(message: str) -> str:
     ):
         return "payment_frequency"
     if re.search(
-        r"\b(separate|separately|on top of|included|include|includes|including|part of|"
-        r"combined|already in|extra bill|additional|together|all in one|cover|covered|covers)\b",
+        r"\b(separate|separately|on top of|part of|combined|already in|extra bill|additional|together|all in one)\b",
         norm,
+    ) or (
+        re.search(r"\b(included|include|includes|including|cover|covered|covers)\b", norm)
+        and re.search(r"\b(aanslag|bill|bills|sewage|riool|water|ozb|property|municipal|gemeentelijke|same bill|one bill)\b", norm)
     ):
         return "whats_included"
-    if re.search(r"\b(same|smame|everyone|evryone|everybody|equal|fair|differ|depend|how much|calculate|rate)\b", norm):
+    if re.search(r"\b(same|smame|everyone|evryone|everybody|equal|fair)\b", norm):
         return "same_for_everyone"
+    if re.search(r"\b(differ|depend|depends|how much|calculate|rate|rates|cost|costs|family size|household size)\b", norm):
+        return "amount_or_factors"
     if re.search(r"\b(who pays|tenant|tennt|landlord|landlrd|owner|renter|homeowner)\b", norm):
         return "who_pays"
     if re.search(

@@ -146,13 +146,12 @@ class ActionExplainLetterActions(Action):
         # screenshot text is kept separately in a controlled slot, so prefer the richer one.
         letter = richest_letter_text(tracker)
         # Only look at what the user typed, not the OCR text appended after "Screenshot text:".
-        user_part = re.split(r"\bscreenshot\s+text\s*:", latest, maxsplit=1, flags=re.I)[0]
         # (A pasted letter can itself mention "automatische incasso"; only short questions count.)
         if (
-            user_part
-            and len(user_part) <= 160
-            and not AMOUNT_RE.search(user_part)
-            and PAY_IN_PARTS_RE.search(normalise(user_part))
+            user_typed
+            and len(user_typed) <= 160
+            and not AMOUNT_RE.search(user_typed)
+            and PAY_IN_PARTS_RE.search(normalise(user_typed))
         ):
             answer = build_tax_answer("remission_payment", "how_to_pay_or_reduce")
             if letter and re.search(r"\b(termijn\w*|automatische\s+incasso)\b", letter, re.I):

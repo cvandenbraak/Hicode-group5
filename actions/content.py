@@ -9,20 +9,24 @@ from .nlp import normalise
 from .knowledge import AMOUNT_RE, DATE_RE, GLOSSARY, TAX_LETTER_TERMS, detect_sender, find_terms_in_text
 
 
+SCOPE_ITEMS: List[Tuple[str, str]] = [
+    ("Official letters & Dutch terms", "explaining Dutch terms, summarising pasted letters, or reading uploaded letter screenshots"),
+    ("Local taxes & allowances", "questions about waste, sewage, property (OZB), water board tax, payment plans, tax remission (kwijtschelding), and toeslagen"),
+    ("Moving to the Netherlands", "residence permit (IND) and BRP/RNI registration requirements"),
+    ("Reporting a move & DigiD", "when you need DigiD to report a move and how to set up DigiD safely"),
+    ("Housing & landlord issues", "where to report landlord or employer-housing issues and reliable places to search for housing"),
+]
+
 SETTLENL_SCOPE_TEXT = (
     "Sorry, I can't help with that specific request. Right now I can help you with:\n"
-    "• Explaining terms from official Dutch letters and summarising pasted letters\n"
-    "• Questions about local taxes (waste, sewage, property, water board, remission)\n"
-    "• Residence permit and BRP/RNI registration requirements when moving to the Netherlands\n"
-    "• DigiD requirements and steps for reporting a move\n"
-    "• Where to report landlord or employer-housing issues"
+    + "\n".join(f"• **{title}:** {desc}" for title, desc in SCOPE_ITEMS)
 )
 
 STARTER_BUTTONS: List[Dict[str, str]] = [
     {"title": "Explain 'aanslag gemeentelijke belastingen'", "payload": "What does 'aanslag gemeentelijke belastingen' mean?"},
     {"title": "Is waste tax the same?", "payload": "Is waste tax the same for everyone?"},
     {"title": "Permit & registration", "payload": "Moving to the NL, do I need a permit?"},
-    {"title": "Reporting a move / DigiD", "payload": "I'm moving to Nijmegen. Do I need DigiD to report it?"},
+    {"title": "Reporting a move / DigiD", "payload": "Do I need DigiD to report a move?"},
     {"title": "Housing issue", "payload": "Where can I report an employer housing or landlord issue?"},
 ]
 
@@ -54,41 +58,113 @@ WOZ_BUTTONS: List[Dict[str, str]] = [
 
 NATIONAL_LETTER_STEPS: Dict[str, List[str]] = {
     "belastingdienst": [
-        "1. **What it is:** a letter from the **Belastingdienst** (national Tax Administration) about "
+        "**What it is:** a letter from the **Belastingdienst** (national Tax Administration) about "
         "**income tax** (*inkomstenbelasting*). A *voorlopige aanslag* is a provisional assessment: an "
         "estimate you pay (or receive) in monthly instalments (*termijnen*) during the year.",
-        "2. **Check the estimate in Mijn Belastingdienst** (log in with DigiD). If your income changed, "
+        "**Check the estimate in Mijn Belastingdienst** (log in with DigiD). If your income changed, "
         "you can change the provisional assessment there.",
-        "3. **Pay each instalment on time** using the payment details in the letter, or set up direct debit.",
+        "**Pay each instalment on time** using the verified payment details in Mijn Belastingdienst or on the letter, or set up direct debit.",
         "Note: this is national income tax, not a municipal tax—I only explain it briefly.",
     ],
     "duo": [
-        "1. **What it is:** a letter from **DUO** (Dienst Uitvoering Onderwijs), which handles student "
+        "**What it is:** a letter from **DUO** (Dienst Uitvoering Onderwijs), which handles student "
         "finance and student debt. *Terugbetalen studieschuld* means you start **repaying your student debt**.",
-        "2. **Check the monthly amount and start date in Mijn DUO** (log in with DigiD).",
-        "3. **Low income?** Your repayment amount depends on your income; you can ask DUO to recalculate it "
+        "**Check the monthly amount and start date in Mijn DUO** (log in with DigiD).",
+        "**Low income?** Your repayment amount depends on your income; you can ask DUO to recalculate it "
         "(*draagkrachtmeting*) via Mijn DUO.",
     ],
     "uwv": [
-        "1. **What it is:** a decision from the **UWV**, which pays unemployment benefit (*WW-uitkering*) "
+        "**What it is:** a decision from the **UWV**, which pays unemployment benefit (*WW-uitkering*) "
         "and other employee insurance benefits.",
-        "2. **Check the start date, amount, and duration in Mijn UWV** (log in with DigiD).",
-        "3. **Keep to your obligations:** report income and changes on time (via Mijn UWV / werk.nl), or the "
+        "**Check the start date, amount, and duration in Mijn UWV** (log in with DigiD).",
+        "**Keep to your obligations:** report income and changes on time (via Mijn UWV / werk.nl), or the "
         "benefit can be cut.",
     ],
     "cak": [
-        "1. **What it is:** an invoice from the **CAK** for your **own contribution** (*eigen bijdrage*) "
+        "**What it is:** an invoice from the **CAK** for your **own contribution** (*eigen bijdrage*) "
         "towards care or support you receive, for example under the **Wmo** (home help, aids) or long-term care.",
-        "2. **Check the period and amount**: the contribution depends on your income and assets; questions "
+        "**Check the period and amount**: the contribution depends on your income and assets; questions "
         "go to the CAK (hetcak.nl).",
-        "3. **Pay before the deadline** using the payment details on the invoice, or ask the CAK about a payment plan.",
+        "**Pay before the deadline** using the payment details verified via hetcak.nl, or ask the CAK about a payment plan.",
     ],
     "svb": [
-        "1. **What it is:** a letter from the **SVB** (Sociale Verzekeringsbank), which handles child "
+        "**What it is:** a letter from the **SVB** (Sociale Verzekeringsbank), which handles child "
         "benefit (*kinderbijslag*) and the state pension (AOW).",
-        "2. **Check the details in Mijn SVB** (log in with DigiD).",
+        "**Check the details in Mijn SVB** (log in with DigiD).",
     ],
 }
+
+_SENDER_LABELS: Dict[str, str] = {
+    "municipality": "Your municipality (gemeente)",
+    "belastingdienst": "Belastingdienst / Dienst Toeslagen",
+    "waterschap": "Regional water authority (waterschap)",
+    "ind": "IND (Immigration and Naturalisation Service)",
+    "duo": "DUO (Dienst Uitvoering Onderwijs)",
+    "uwv": "UWV",
+    "svb": "SVB (Sociale Verzekeringsbank)",
+    "cak": "CAK",
+}
+
+_PAYABLE_TAX_BILL_RE = re.compile(
+    r"\b(afvalstoffenheffing|afvalheffing|rioolheffing|waterschapsbelasting|zuiveringsheffing|"
+    r"onroerendezaakbelasting|ozb|te\s+betalen|betalen\s+voor|vervaldatum|betalingskenmerk|"
+    r"iban|totaal\s+te\s+betalen|aanslag\s+gemeentelijke\s+belastingen|automatische\s+incasso|"
+    r"aanmaning|dwangbevel)\b",
+    re.I,
+)
+_WOZ_VALUATION_LINE_RE = re.compile(r"\b(woz[\s-]*waarde|woz[\s-]*beschikking|grondslag|taxatiewaarde|waardepeildatum)\b", re.I)
+
+
+def _classify_letter(letter: str, terms: set, norm: str, sender: Optional[str]) -> Dict[str, Any]:
+    """Shared letter classifier distinguishing WOZ valuations, allowances, bills, and other letters."""
+    is_toeslagen = bool(re.search(r"\b(toeslag\w*|huurtoeslag|zorgtoeslag|kinderopvangtoeslag|kindgebonden)\b", norm))
+    is_health_insurance = bool(re.search(
+        r"\b(zorgverzeker\w*|basisverzekering|aanvullende\s+verzekering|polisblad|polis|eigen\s+risico)\b", norm
+    ))
+    is_brp_address_check = bool(re.search(r"\bonderzoek\b", norm) and re.search(r"\b(adres\w*|brp|ingeschreven)\b", norm))
+    is_income_tax = sender == "belastingdienst" and bool(re.search(r"\binkomstenbelasting|income\s+tax\b", norm))
+    national = sender if sender in {"duo", "uwv", "cak", "svb"} else ("belastingdienst" if is_income_tax else None)
+    mentions_woz = bool(
+        "woz-waarde" in terms or re.search(r"\bwoz(?:\s*waarde|\s*beschikking)?\b", norm)
+    )
+    has_payable_tax_cue = bool(_PAYABLE_TAX_BILL_RE.search(letter or "")) or bool(
+        terms & {"afvalstoffenheffing", "rioolheffing", "onroerendezaakbelasting", "waterschapsbelasting",
+                 "zuiveringsheffing", "vervaldatum", "aanmaning", "dwangbevel", "aanslag gemeentelijke belastingen"}
+    )
+    is_woz_only = mentions_woz and not has_payable_tax_cue and not (
+        is_toeslagen or is_health_insurance or is_brp_address_check or national
+    )
+    is_urgent = bool("dwangbevel" in terms or "dwangbevel" in norm or "aanmaning" in terms or "aanmaning" in norm)
+    return {
+        "is_toeslagen": is_toeslagen,
+        "is_health_insurance": is_health_insurance,
+        "is_brp_address_check": is_brp_address_check,
+        "national": national,
+        "mentions_woz": mentions_woz,
+        "is_woz_only": is_woz_only,
+        "is_urgent": is_urgent,
+        "has_payable_tax_cue": has_payable_tax_cue,
+    }
+
+
+def _payable_amounts(letter: str, amounts: List[str], mentions_woz: bool) -> List[str]:
+    """Filter out WOZ property valuation figures so we never tell users to pay a property value."""
+    if not amounts or not mentions_woz:
+        return amounts
+    woz_amounts: set = set()
+    for line in (letter or "").splitlines():
+        if _WOZ_VALUATION_LINE_RE.search(line):
+            for amt in AMOUNT_RE.findall(line):
+                woz_amounts.add(amt)
+    filtered = []
+    for amt in amounts:
+        if amt in woz_amounts:
+            continue
+        digits_only = re.sub(r"[^\d]", "", amt.split(",")[0])
+        if digits_only.isdigit() and int(digits_only) >= 50000:
+            continue
+        filtered.append(amt)
+    return filtered
 
 
 def build_letter_action_steps(letter: str) -> str:
@@ -98,124 +174,123 @@ def build_letter_action_steps(letter: str) -> str:
     dates = list(dict.fromkeys(DATE_RE.findall(letter or "")))
     norm = normalise(letter)
     sender = detect_sender(letter)
+    kind = _classify_letter(letter or "", terms, norm, sender)
 
-    steps: List[str] = []
+    numbered_steps: List[str] = []
+    extra_bullets: List[str] = []
 
-    if "dwangbevel" in terms or "dwangbevel" in norm or "aanmaning" in terms or "aanmaning" in norm:
-        steps.append(
-            "1. **Act quickly (urgent notice):** An *aanmaning* (formal reminder) or *dwangbevel* "
+    if kind["is_urgent"]:
+        numbered_steps.append(
+            "**Act quickly (urgent notice):** An *aanmaning* (formal reminder) or *dwangbevel* "
             "(enforcement order) means a deadline has passed and extra fees can be added. Contact the "
-            "sender right away if you need a payment plan."
+            "sender right away via their official website or phone number if you need a payment plan."
         )
 
-    is_toeslagen = bool(re.search(r"\b(toeslag\w*|huurtoeslag|zorgtoeslag|kinderopvangtoeslag|kindgebonden)\b", norm))
-    is_health_insurance = bool(re.search(
-        r"\b(zorgverzeker\w*|basisverzekering|aanvullende\s+verzekering|polisblad|polis|eigen\s+risico)\b", norm
-    ))
-    is_brp_address_check = bool(re.search(r"\bonderzoek\b", norm) and re.search(r"\b(adres\w*|brp|ingeschreven)\b", norm))
-    is_income_tax = sender == "belastingdienst" and bool(re.search(r"\binkomstenbelasting|income\s+tax\b", norm))
-    national = sender if sender in {"duo", "uwv", "cak", "svb"} else ("belastingdienst" if is_income_tax else None)
-    is_tax_bill = (bool(terms & TAX_LETTER_TERMS) or bool(amounts)) and not (
-        is_toeslagen or is_health_insurance or is_brp_address_check or national
+    payable_amts = _payable_amounts(letter or "", amounts, kind["mentions_woz"])
+    is_tax_bill = (kind["has_payable_tax_cue"] or (bool(terms & TAX_LETTER_TERMS) and not kind["is_woz_only"]) or bool(payable_amts)) and not (
+        kind["is_toeslagen"] or kind["is_health_insurance"] or kind["is_brp_address_check"] or kind["national"] or kind["is_woz_only"]
     )
-    if national and not is_toeslagen:
-        steps.extend(NATIONAL_LETTER_STEPS[national])
+
+    if kind["national"] and not kind["is_toeslagen"]:
+        numbered_steps.extend(NATIONAL_LETTER_STEPS[kind["national"]])
         if amounts:
-            steps.append(f"• **Amount(s) mentioned:** {', '.join(amounts)}.")
-        steps.append(
+            extra_bullets.append(f"• **Amount(s) mentioned:** {', '.join(amounts)}.")
+        extra_bullets.append(
             "• **Questions or disagree?** Contact the sender via its official website or phone number, "
             "and you can usually file **bezwaar** (objection) within **6 weeks** of the letter date."
         )
-    elif is_toeslagen:
-        kind = "huurtoeslag (rent allowance)" if "huurtoeslag" in norm else (
+    elif kind["is_woz_only"]:
+        val_note = f" ({', '.join(amounts)})" if amounts else ""
+        numbered_steps.extend([
+            f"**Do NOT pay this amount{val_note}:** A **WOZ-beschikking / WOZ-waarde** is the municipality's "
+            "estimated market value of the property—it is **not** a bill or payment request.",
+            "**Check how it affects you:** Homeowners use the WOZ value as the basis for property tax (OZB) "
+            "and part of water board tax; residential tenants do **not** pay homeowner OZB (though it can "
+            "affect maximum rent points under the housing points system).",
+            "**Inspect the valuation report (*taxatieverslag*):** Log in to your municipality's portal with "
+            "DigiD or check **wozwaardeloket.nl** to compare similar homes.",
+            "**Disagree with the valuation?** You can file a free official objection (**bezwaar**) directly "
+            "with your municipality within **6 weeks** of the letter date (*dagtekening*).",
+        ])
+    elif kind["is_toeslagen"]:
+        t_kind = "huurtoeslag (rent allowance)" if "huurtoeslag" in norm else (
             "zorgtoeslag (healthcare allowance)" if "zorgtoeslag" in norm else "an allowance (toeslag)"
         )
         amt_note = f" The amount mentioned is {', '.join(amounts)}." if amounts else ""
-        steps.extend([
-            f"1. **What it is:** a letter from **Dienst Toeslagen** (part of the Belastingdienst) about "
-            f"{kind}.{amt_note} A *voorlopige toekenning* is a provisional decision paid monthly; the final "
+        numbered_steps.extend([
+            f"**What it is:** a letter from **Dienst Toeslagen** (part of the Belastingdienst) about "
+            f"{t_kind}.{amt_note} A *voorlopige toekenning* is a provisional decision paid monthly; the final "
             "amount is settled later based on your actual income.",
-            "2. **Check the details in Mijn toeslagen** (log in with DigiD at **toeslagen.nl**): your income, "
+            "**Check the details in Mijn toeslagen** (log in with DigiD at **toeslagen.nl**): your income, "
             "rent, household members, and bank account.",
-            "3. **Report changes quickly** (new income, moving, someone moving in or out). If your income "
+            "**Report changes quickly** (new income, moving, someone moving in or out). If your income "
             "turns out higher than estimated, you may have to **pay money back** later.",
-            "4. **Disagree?** You can file **bezwaar** (objection) within **6 weeks** of the letter date.",
+            "**Disagree?** You can file **bezwaar** (objection) within **6 weeks** of the letter date.",
         ])
-    elif is_health_insurance:
-        steps.extend([
-            "1. **What it is:** a letter or policy statement (*polisblad*) from your **health insurer** "
+    elif kind["is_health_insurance"]:
+        numbered_steps.extend([
+            "**What it is:** a letter or policy statement (*polisblad*) from your **health insurer** "
             "(*zorgverzekeraar*). Basic health insurance (*zorgverzekering / basisverzekering*) is "
             "mandatory if you live or work in the Netherlands.",
-            "2. **Check the monthly premium and your eigen risico** (compulsory deductible, currently "
+            "**Check the monthly premium and your eigen risico** (compulsory deductible, currently "
             "€385 per year) — you pay that part of most care costs yourself before insurance pays.",
-            "3. **Pay the premium on time**, e.g. by direct debit (*automatische incasso*); unpaid "
+            "**Pay the premium on time**, e.g. by direct debit (*automatische incasso*); unpaid "
             "premiums lead to reminders and extra costs.",
-            "4. **Low income?** Check whether you can get **zorgtoeslag** (healthcare allowance) via "
+            "**Low income?** Check whether you can get **zorgtoeslag** (healthcare allowance) via "
             "**toeslagen.nl**.",
         ])
-    elif is_brp_address_check:
-        steps.extend([
-            "1. **What it is:** the municipality is investigating whether you still live at the address "
+    elif kind["is_brp_address_check"]:
+        numbered_steps.extend([
+            "**What it is:** the municipality is investigating whether you still live at the address "
             "where you are registered in the **BRP** (*adresonderzoek*).",
-            "2. **Respond before the deadline** in the letter: confirm where you live, or report your "
+            "**Respond before the deadline** in the letter: confirm where you live, or report your "
             "move if you moved. If you don't respond, they can deregister you, which can affect your "
             "BSN-linked services, allowances, and residence status.",
-            "3. Contact the municipality using the phone number or website printed on the letter.",
+            "Contact the municipality using the official phone number or website for your gemeente.",
         ])
     elif is_tax_bill:
-        idx = len(steps) + 1
-        steps.append(
-            f"{idx}. **Check the details on the bill:** Verify your name, address, and the number "
-            "of people registered at your address (household size directly affects waste tax and "
-            "water board tax)."
-        )
-        idx += 1
-        amt_note = f" ({', '.join(amounts)})" if amounts else ""
+        amt_note = f" ({', '.join(payable_amts)})" if payable_amts else ""
         date_note = f" — check the date(s) printed on your letter ({', '.join(dates)})" if dates else ""
-        steps.append(
-            f"{idx}. **Check the deadline (`vervaldatum`) and payment details:** Pay the amount"
-            f"{amt_note} before the due date{date_note} using the exact **IBAN** and **payment "
-            "reference (`betalingskenmerk`)** printed on the letter."
-        )
-        idx += 1
-        steps.append(
-            f"{idx}. **Choose how to pay (or request help):** You can pay in one transfer, set up "
+        numbered_steps.extend([
+            "**Check the details on the bill:** Verify your name, address, and the number "
+            "of people registered at your address (household size directly affects waste tax and "
+            "water board tax).",
+            f"**Check the deadline (`vervaldatum`) and verify payment details:** Pay the amount"
+            f"{amt_note} before the due date{date_note} using the **IBAN** and **payment "
+            "reference (`betalingskenmerk`)**—always verify the IBAN against the sender's official "
+            "website or MijnOverheid before transferring money.",
+            "**Choose how to pay (or request help):** You can pay in one transfer, set up "
             "monthly direct debit (*automatische incasso*), or request a payment plan "
-            "(*betalingsregeling*) on the sender's website."
-        )
-        idx += 1
-        steps.append(
-            f"{idx}. **Low income? Apply for tax remission (`kwijtschelding`):** If you have a low "
+            "(*betalingsregeling*) on the sender's website.",
+            "**Low income? Apply for tax remission (`kwijtschelding`):** If you have a low "
             "income and limited savings, apply for *kwijtschelding* via your municipality or water "
-            "board (usually with DigiD) before the deadline."
-        )
-        idx += 1
-        steps.append(
-            f"{idx}. **Think something is wrong?** You normally have **6 weeks** from the letter "
-            "date (*dagtekening*) to submit an official objection (*bezwaar*) with the sender."
-        )
+            "board (usually with DigiD) before the deadline.",
+            "**Think something is wrong?** You normally have **6 weeks** from the letter "
+            "date (*dagtekening*) to submit an official objection (*bezwaar*) with the sender.",
+        ])
     elif "digid" in terms or "digid" in norm:
-        steps.extend([
-            "1. **Check if it contains an activation code:** Follow the instructions at **digid.nl** before the code expires (usually 20 days).",
-            "2. **Keep it strictly private:** Never share your DigiD username, password, or activation code with anyone.",
+        numbered_steps.extend([
+            "**Check if it contains an activation code:** Follow the instructions at **digid.nl** before the code expires (usually 20 days).",
+            "**Keep it strictly private:** Never share your DigiD username, password, or activation code with anyone.",
         ])
     elif "verblijfsvergunning" in terms or "mvv" in terms or sender == "ind":
-        steps.extend([
-            "1. **Check any requested documents or deadlines:** IND letters often list a strict response date or biometrics/collection appointment.",
-            "2. **Log in to Mijn IND (`ind.nl`):** Check your application status or upload requested documents directly through the official IND portal.",
+        numbered_steps.extend([
+            "**Check any requested documents or deadlines:** IND letters often list a strict response date or biometrics/collection appointment.",
+            "**Log in to Mijn IND (`ind.nl`):** Check your application status or upload requested documents directly through the official IND portal.",
         ])
     else:
-        steps.extend([
-            "1. **Identify the sender and any deadline** at the top or bottom of the letter.",
-            "2. **Check whether action is required** (payment, appointment, or sending documents) or if it is informational only.",
-            "3. **Use only the official website or phone number** printed on the letter (or `rijksoverheid.nl` / `1400`) if anything is unclear.",
+        numbered_steps.extend([
+            "**Identify the sender and any deadline** at the top or bottom of the letter.",
+            "**Check whether action is required** (payment, appointment, or sending documents) or if it is informational only.",
+            "**Use only the official website or phone number** of the organisation (or `rijksoverheid.nl` / `1400`) if anything is unclear.",
         ])
 
+    formatted_lines = [f"{idx}. {step}" for idx, step in enumerate(numbered_steps, 1)] + extra_bullets
     footer = (
         "Please note: I can guide you on standard Dutch procedures, but I cannot verify personal "
         "amounts or submit payments/applications on your behalf."
     )
-    return "Here are the practical steps to take based on your letter:\n" + "\n".join(steps) + "\n\n" + footer
+    return "Here are the practical steps to take based on your letter:\n" + "\n".join(formatted_lines) + "\n\n" + footer
 
 
 def explain_letter(letter: str) -> Optional[str]:
@@ -223,30 +298,46 @@ def explain_letter(letter: str) -> Optional[str]:
     terms = find_terms_in_text(letter)
     amounts = list(dict.fromkeys(AMOUNT_RE.findall(letter)))
     dates = list(dict.fromkeys(DATE_RE.findall(letter)))
+    norm = normalise(letter)
     sender = detect_sender(letter)
     if not terms and not amounts:
         return None
 
+    term_set = set(terms)
+    kind = _classify_letter(letter, term_set, norm, sender)
+
     lines = ["Here is what I found in your letter:"]
     if sender:
-        lines.append(f"• **Likely sender:** {sender}")
+        lines.append(f"• **Likely sender:** {_SENDER_LABELS.get(sender, sender)}")
     for key in terms:
         lines.append(f"• {GLOSSARY[key]['explanation']}")
     if amounts:
-        lines.append(f"• **Amount(s) mentioned:** {', '.join(amounts)}.")
+        label = "Valuation / amount(s) mentioned" if kind["is_woz_only"] else "Amount(s) mentioned"
+        lines.append(f"• **{label}:** {', '.join(amounts)}.")
     if dates:
         lines.append(
             f"• **Date(s) mentioned:** {', '.join(dates)}. One of these is usually the letter "
             "date and another the payment or response deadline."
         )
 
-    # Add concise, actionable next steps right away so the reply isn't just raw definitions
-    term_set = set(terms)
-    if term_set & TAX_LETTER_TERMS or amounts:
+    if kind["is_woz_only"]:
+        lines.append(
+            "\n**Suggested next steps:**\n"
+            "1. **Do not pay the WOZ-waarde**—it is the municipality's estimated market value of the home, not a bill.\n"
+            "2. Check your valuation report (*taxatieverslag*) via your municipality's website or **wozwaardeloket.nl**.\n"
+            "3. If you disagree with the valuation, you can file a free objection (**bezwaar**) with your municipality within **6 weeks**."
+        )
+    elif kind["is_toeslagen"]:
+        lines.append(
+            "\n**Suggested next steps:**\n"
+            "1. Log in to **Mijn toeslagen** at **toeslagen.nl** (with DigiD) to check your income, rent, and household details.\n"
+            "2. Report any changes in income, rent, or address quickly so you do not have to pay money back later."
+        )
+    elif kind["has_payable_tax_cue"] or (term_set & TAX_LETTER_TERMS) or _payable_amounts(letter, amounts, kind["mentions_woz"]):
         lines.append(
             "\n**Suggested next steps:**\n"
             "1. Check your name, address, and household size on the bill.\n"
-            "2. Pay before the **vervaldatum** using the IBAN and payment reference (*betalingskenmerk*) on the letter—or set up monthly direct debit (*automatische incasso*).\n"
+            "2. Verify the IBAN on the sender's official website or MijnOverheid, then pay before the **vervaldatum** using the payment reference (*betalingskenmerk*)—or set up monthly direct debit (*automatische incasso*).\n"
             "3. If your income and savings are low, check if you qualify for **kwijtschelding** (tax remission), or file **bezwaar** within 6 weeks if something looks incorrect."
         )
     lines.append(
@@ -254,6 +345,16 @@ def explain_letter(letter: str) -> Optional[str]:
         "specific amounts or personal details are correct. Ask if you'd like a detailed step-by-step action checklist!"
     )
     return "\n".join(lines)
+
+
+_COMBINED_MUNICIPAL_BILL_TEXT = (
+    "Waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property "
+    "tax (OZB) if you own a home—are normally combined into that single annual "
+    "'aanslag gemeentelijke belastingen' from your municipality, so you do not pay "
+    "them separately on top of it. The main local tax that arrives on a separate bill "
+    "is the regional water board tax (waterschapsbelasting), which is sent by your "
+    "water authority (waterschap) instead of the municipality."
+)
 
 
 def build_tax_answer(
@@ -290,18 +391,18 @@ def build_tax_answer(
                 "(automatische incasso)." + city_note
             )
         if q_type == "whats_included":
-            return (
-                "Yes, waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property "
-                "tax (OZB) if you own a home—are normally combined into that single annual "
-                "'aanslag gemeentelijke belastingen' from your municipality, so you do not pay "
-                "them separately on top of it. The main local tax that arrives on a separate bill "
-                "is the regional water board tax (waterschapsbelasting), which is sent by your "
-                "water authority (waterschap) instead of the municipality." + city_note
-            )
+            return _COMBINED_MUNICIPAL_BILL_TEXT + city_note
         if q_type == "same_for_everyone":
             return (
                 "No, waste tax (afvalstoffenheffing) is not the same for everyone. Each "
                 "municipality sets its own rates, and the amount usually depends on how many "
+                "people are registered at your address (for example, a 1-person household pays "
+                "less than a multi-person household)." + city_note
+            )
+        if q_type == "amount_or_factors":
+            return (
+                "Waste tax (afvalstoffenheffing) is not the same across the Netherlands: each "
+                "municipality sets its own annual rate, and the amount usually depends on how many "
                 "people are registered at your address (for example, a 1-person household pays "
                 "less than a multi-person household)." + city_note
             )
@@ -326,19 +427,25 @@ def build_tax_answer(
         )
 
     if t_type == "sewage_tax":
-        if q_type == "whats_included":
+        if q_type == "payment_frequency":
             return (
-                "Yes, waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property "
-                "tax (OZB) if you own a home—are normally combined into that single annual "
-                "'aanslag gemeentelijke belastingen' from your municipality, so you do not pay "
-                "them separately on top of it. The main local tax that arrives on a separate bill "
-                "is the regional water board tax (waterschapsbelasting), which is sent by your "
-                "water authority (waterschap) instead of the municipality." + city_note
+                "Sewage tax (rioolheffing) is billed **once per year** on your annual municipal "
+                "tax assessment (usually in February or March). You can pay the yearly amount at "
+                "once or spread it into monthly instalments via direct debit (automatische incasso)."
+                + city_note
             )
+        if q_type == "whats_included":
+            return _COMBINED_MUNICIPAL_BILL_TEXT + city_note
         if q_type == "same_for_everyone":
             return (
                 "No, sewage tax (rioolheffing) varies per municipality. Depending on the city, "
                 "it can be a fixed rate per home, or depend on household size or property value."
+                + city_note
+            )
+        if q_type == "amount_or_factors":
+            return (
+                "Sewage tax (rioolheffing) varies per municipality—depending on the city, it can be "
+                "a fixed rate per home or depend on household size, water usage, or property value."
                 + city_note
             )
         if q_type == "who_pays":
@@ -347,12 +454,26 @@ def build_tax_answer(
                 "property owner, the resident (user), or both. If you rent, check your tax bill "
                 "and rental contract so you do not pay an owner-only charge twice." + city_note
             )
+        if q_type == "how_to_pay_or_reduce":
+            return (
+                "You can pay sewage tax (rioolheffing) in one transfer or in monthly instalments via "
+                "direct debit (automatische incasso) on your municipal tax bill. If you have a low "
+                "income and limited savings, check whether your municipality offers tax remission "
+                "(kwijtschelding) or a payment plan (betalingsregeling)." + city_note
+            )
         return (
             "Sewage tax (rioolheffing) is a local municipal fee that pays for maintaining and "
             "upgrading the sewer system for rainwater and household wastewater." + city_note
         )
 
     if t_type == "property_tax":
+        if q_type == "payment_frequency":
+            return (
+                "Property tax (OZB) is billed **once per year** to property owners on the combined "
+                "annual municipal tax assessment (usually in February or March), and can be paid at "
+                "once or via monthly direct debit (automatische incasso). Residential tenants do not "
+                "pay homeowner OZB." + city_note
+            )
         if q_type == "whats_included":
             return (
                 "If you own a home, property tax (OZB) is normally included on the same combined "
@@ -366,11 +487,24 @@ def build_tax_answer(
                 "homeowner OZB (tenants do not), and the amount is a percentage of your home's "
                 "official WOZ value (WOZ-waarde)." + city_note
             )
+        if q_type == "amount_or_factors":
+            return (
+                "Property tax (OZB) is paid only by property owners (not residential tenants) and is "
+                "calculated as a municipal percentage of the home's official WOZ value (WOZ-waarde)."
+                + city_note
+            )
         if q_type == "who_pays":
             return (
                 "Municipal property tax (onroerendezaakbelasting / OZB) for homes is paid by the "
                 "property owner—tenants of a residential home do not pay homeowner OZB."
                 + city_note
+            )
+        if q_type == "how_to_pay_or_reduce":
+            return (
+                "Property owners pay OZB on the annual municipal tax assessment—either in one "
+                "payment or in monthly instalments via direct debit (automatische incasso). If you "
+                "think the WOZ value is too high, you can file a free objection (bezwaar) within 6 "
+                "weeks, or ask your municipality about a payment plan (betalingsregeling)." + city_note
             )
         return (
             "Property tax (onroerendezaakbelasting / OZB) is a yearly municipal tax for "
@@ -401,11 +535,26 @@ def build_tax_answer(
                 "(1 pollution unit for a 1-person household, 3 units for 2 or more people), and "
                 "homeowners also pay an owner share based on their home's WOZ value."
             )
+        if q_type == "amount_or_factors":
+            return (
+                "Water board tax (waterschapsbelasting) depends on your regional water authority "
+                "and household size: the wastewater purification charge (zuiveringsheffing) is "
+                "usually 1 pollution unit for a 1-person household and 3 units for 2 or more people, "
+                "and homeowners also pay an owner share based on their home's WOZ value."
+            )
         if q_type == "who_pays":
             return (
                 "Tenants and homeowners both normally pay the resident part of water board tax "
                 "(waterschapsbelasting), such as the wastewater purification levy (zuiveringsheffing). "
                 "Property owners also pay a small owner share."
+            )
+        if q_type == "how_to_pay_or_reduce":
+            return (
+                "Water board tax (waterschapsbelasting) is charged yearly by your regional water "
+                "authority (waterschap). You can pay it in one transfer or spread it into monthly "
+                "instalments via direct debit (automatische incasso). If you have a low income and "
+                "limited savings, you can apply directly to your waterschap for tax remission "
+                "(kwijtschelding) or a payment plan (betalingsregeling)."
             )
         return (
             "Water board tax (waterschapsbelasting) is charged by your regional water authority "
@@ -429,14 +578,7 @@ def build_tax_answer(
             "monthly instalments via direct debit (automatische incasso)." + city_note
         )
     if q_type == "whats_included":
-        return (
-            "Yes, waste tax (afvalstoffenheffing) and sewage tax (rioolheffing)—and property "
-            "tax (OZB) if you own a home—are normally combined into that single annual "
-            "'aanslag gemeentelijke belastingen' from your municipality, so you do not pay "
-            "them separately on top of it. The main local tax that arrives on a separate bill "
-            "is the regional water board tax (waterschapsbelasting), which is sent by your "
-            "water authority (waterschap) instead of the municipality." + city_note
-        )
+        return _COMBINED_MUNICIPAL_BILL_TEXT + city_note
     if q_type == "same_for_everyone":
         return (
             "No, municipal taxes (aanslag gemeentelijke belastingen) are not the same for "
@@ -444,6 +586,13 @@ def build_tax_answer(
             "situation: waste tax (afvalstoffenheffing) usually depends on how many people live "
             "at your address, sewage tax (rioolheffing) varies by municipality, and property tax "
             "(OZB) is only paid by homeowners based on their home's WOZ value." + city_note
+        )
+    if q_type == "amount_or_factors":
+        return (
+            "Municipal taxes (aanslag gemeentelijke belastingen) vary by municipality and "
+            "household: waste tax (afvalstoffenheffing) usually depends on how many people live "
+            "at your address, sewage tax (rioolheffing) varies per city, and property tax (OZB) "
+            "is only paid by homeowners based on their home's WOZ value." + city_note
         )
     if q_type == "who_pays":
         return (
@@ -513,19 +662,15 @@ def build_tax_details(tax_type: Optional[str]) -> str:
 
 GREET_TEXT = (
     "Hi! I'm SettleNL. I help newcomers to the Netherlands understand official Dutch "
-    "letters and terms, local taxes, permits and municipal registration, DigiD and "
-    "reporting a move, and where to report housing issues. What can I help you with today?"
+    "letters and screenshots, local taxes and allowances (toeslagen), permits and municipal registration, "
+    "DigiD and reporting a move, and housing issues. What can I help you with today?"
 )
 
 
 CAPABILITIES_TEXT = (
     "Here is what I can help you with:\n"
-    "1. **Official letters & Dutch terms**: explain terms like 'aanslag gemeentelijke belastingen', 'BRP', or 'kwijtschelding', or read a letter you paste here.\n"
-    "2. **Local taxes**: answer questions about waste tax, sewage tax, property tax (OZB), water board tax, payment plans, and tax remission.\n"
-    "3. **Moving to the Netherlands**: check whether you likely need a residence permit and whether to register in the BRP or RNI.\n"
-    "4. **Reporting a move & DigiD**: check when you need DigiD to report a move and guide you through the steps (without ever asking for your login details).\n"
-    "5. **Housing & landlord issues**: point you to the right municipal reporting desk instead of the police for issues like overcrowding or employer deductions.\n\n"
-    "Which of these would you like help with?"
+    + "\n".join(f"{idx}. **{title}**: {desc}." for idx, (title, desc) in enumerate(SCOPE_ITEMS, 1))
+    + "\n\nWhich of these would you like help with?"
 )
 
 
@@ -540,7 +685,9 @@ TOESLAGEN_TEXT = (
     "• **Huurtoeslag (rent support / rent allowance):** helps pay rent if you are 18+, "
     "registered in the BRP at the address, live in an **independent living space** "
     "(*zelfstandige woonruimte* with its own entrance, kitchen, and toilet—not a shared room), "
-    "and meet income, savings, and rent limits (plus EU/EEA citizenship or a qualifying residence permit).\n"
+    "and meet income and savings rules (plus EU/EEA citizenship or a qualifying residence permit). "
+    "From **2026**, there is no hard maximum rent cutoff to qualify, though the allowance is still "
+    "calculated only up to a statutory rent cap.\n"
     "• **Zorgtoeslag (healthcare allowance):** helps pay mandatory Dutch basic health insurance "
     "if you are 18+ and your income/savings are below the threshold.\n\n"
     "**How to check if you qualify:**\n"
@@ -550,8 +697,8 @@ TOESLAGEN_TEXT = (
 
 
 SHORT_SCOPE_TAIL = (
-    "\n\nWhat I can help with: Dutch letters and terms, local taxes, residence permits and "
-    "BRP/RNI registration, DigiD and reporting a move, and housing issues."
+    "\n\nWhat I can help with: Dutch letters/screenshots and terms, local taxes and toeslagen, "
+    "residence permits and BRP/RNI registration, DigiD and reporting a move, and housing issues."
 )
 
 
@@ -900,11 +1047,12 @@ HANDOFF_TEXT = (
 
 WHY_EU_TEXT = (
     "I ask because EU/EEA and Swiss citizens do not need a Dutch residence permit, whereas non-EU citizens "
-    "staying longer than 4 months usually do."
+    "staying longer than 90 days usually do."
 )
 WHY_STAY_TEXT = (
-    "I ask because stays longer than 4 months require resident registration in the BRP, while stays of "
-    "4 months or less use the non-residents register (RNI) if you need a BSN."
+    "I ask because stays longer than 4 months require resident registration in the BRP (while 4 months or "
+    "less uses RNI if you need a BSN), and for non-EU citizens stays longer than 90 days usually require a "
+    "residence permit from the IND."
 )
 WHY_CITY_TEXT = (
     "I ask because local taxes, registration links, and landlord reporting desks depend on your specific "
@@ -932,11 +1080,11 @@ STAY_AMBIGUOUS_TEXT = (
 )
 
 FOUR_MONTH_RULE_TEXT = (
-    "The **4-month rule**: if you will live in the Netherlands for **longer than 4 months**, you register as a "
-    "resident in the **BRP** at your municipality (within 5 days of arrival) and get a BSN. For **4 months or "
-    "less**, you don't register as a resident; if you need a BSN (for example for work), you register once in "
-    "the **RNI** (non-residents register). Non-EU citizens staying longer than 4 months usually also need a "
-    "residence permit from the **IND**."
+    "The **4-month rule** (for registration): if you will live in the Netherlands for **longer than 4 months**, "
+    "you register as a resident in the **BRP** at your municipality (within 5 days of arrival) and get a BSN. "
+    "For **4 months or less**, you don't register as a resident; if you need a BSN (for example for work), you "
+    "register once in the **RNI** (non-residents register). Note that for **immigration**, non-EU/EEA citizens "
+    "staying **longer than 90 days** usually need a residence permit from the **IND** (ind.nl)."
 )
 
 PERMIT_AUTHORITY_TEXT = (
@@ -966,10 +1114,10 @@ def bare_country_text(country: str, is_eu: bool) -> str:
             "register in the **RNI** if you need a BSN. How long are you planning to stay?"
         )
     return (
-        f"Got it—{country} is a non-EU/EEA country. If you stay **longer than 4 months**, you will likely "
-        "need a **residence permit** (and possibly an MVV entry visa) through the **IND**, and you must "
-        "register in the **BRP**. For **4 months or less**, you may need a short-stay visa and can register "
-        "in the **RNI** if you need a BSN. How long are you planning to stay?"
+        f"Got it—{country} is a non-EU/EEA country. If you stay **longer than 90 days**, you will likely "
+        "need a **residence permit** (and possibly an MVV entry visa) through the **IND** (ind.nl); if you "
+        "stay **longer than 4 months**, you must also register as a resident in the **BRP**. For **4 months "
+        "or less**, you do not register in the BRP (use the **RNI** if you need a BSN). How long are you planning to stay?"
     )
 
 
@@ -978,7 +1126,7 @@ def bare_country_text(country: str, is_eu: bool) -> str:
 # ---------------------------------------------------------------------------
 
 
-def permit_result_text(nationality: Optional[str], eu_citizen: bool, stay: str) -> str:
+def permit_result_text(nationality: Optional[str], eu_citizen: bool, stay: str, stay_days: Optional[int] = None) -> str:
     """Residence permit and BRP/RNI rules for an EU status and length of stay."""
     if eu_citizen and stay == "more_than_4_months":
         core = (
@@ -995,14 +1143,25 @@ def permit_result_text(nationality: Optional[str], eu_citizen: bool, stay: str) 
     elif stay == "more_than_4_months":
         core = (
             "since you are a non-EU/EEA citizen staying longer than 4 months, you will likely need a residence "
-            "permit (verblijfsvergunning, and possibly an MVV entry visa) through the IND. After arriving, you "
-            "must also register in the BRP at your municipality."
+            "permit (verblijfsvergunning, and possibly an MVV entry visa) through the IND (ind.nl). After "
+            "arriving, you must also register in the BRP at your municipality."
+        )
+    elif stay_days is not None and 90 < stay_days <= 122:
+        core = (
+            "because your stay is **longer than 90 days**, you will likely need a **residence permit** "
+            "(verblijfsvergunning) through the **IND** (ind.nl)—even though for a stay of 4 months or less "
+            "you do not register as a resident in the BRP. If you are allowed to work and need a BSN, you "
+            "can register in the **RNI** (check eligible RNI desks for non-EU nationals at "
+            "https://www.netherlandsworldwide.nl/non-residents-records-database/register)."
         )
     else:
         core = (
             "for a stay of 4 months or less as a non-EU/EEA citizen, you do not register as a resident in the "
-            "BRP (though you may need a short-stay visa or work permit depending on your nationality and "
-            "purpose). If you are allowed to work and need a BSN, you can register in the RNI."
+            "BRP. Note that stays **longer than 90 days** still normally require a **residence permit** from "
+            "the **IND** (ind.nl), while stays of 90 days or less may require a short-stay visa or work permit "
+            "depending on your nationality and purpose. If you are allowed to work and need a BSN, you can "
+            "register in the **RNI** (check eligible RNI desks for non-EU nationals at "
+            "https://www.netherlandsworldwide.nl/non-residents-records-database/register)."
         )
     if nationality:
         return f"As a citizen of {nationality}, {core}"
@@ -1093,7 +1252,8 @@ def housing_guide_text(display: Optional[str], info: Optional[Dict[str, Any]]) -
 def digid_move_text(display: str, info: Dict[str, Any], origin: Optional[str], reason: Optional[str],
                     from_abroad: bool, stay: str) -> str:
     """Whether DigiD is needed to report a move, and where to start."""
-    place = f" from {origin} to {display}" if origin else f" to {display}"
+    is_literal_abroad = bool(origin and normalise(origin) == "abroad")
+    place = f" from {origin} to {display}" if (origin and not is_literal_abroad) else f" to {display}"
     why = f" for {reason}" if reason else ""
     if from_abroad and stay == "less_than_4_months":
         msg = (

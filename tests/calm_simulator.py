@@ -25,7 +25,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-def _ensure_rasa_sdk_stub() -> None:
+def ensure_rasa_sdk_stub() -> None:
+    """Install a lightweight rasa_sdk stub when rasa_sdk is not installed."""
     if "rasa_sdk" in sys.modules:
         return
 
@@ -65,196 +66,16 @@ def _ensure_rasa_sdk_stub() -> None:
     sys.modules["rasa_sdk.executor"] = executor_mod
 
 
-_ensure_rasa_sdk_stub()
+ensure_rasa_sdk_stub()
 
+import yaml  # noqa: E402
 import actions as act  # noqa: E402
 from rasa_sdk import Tracker  # noqa: E402
 from rasa_sdk.executor import CollectingDispatcher  # noqa: E402
 
 
-# ---------------------------------------------------------------------------
-# Pure-Python YAML loader (supports anchors, aliases, | and > block scalars)
-# ---------------------------------------------------------------------------
-
-def _strip_comment(line: str) -> str:
-    in_single = False
-    in_double = False
-    for idx, ch in enumerate(line):
-        if ch == "'" and not in_double:
-            in_single = not in_single
-        elif ch == '"' and not in_single:
-            in_double = not in_double
-        elif ch == "#" and not in_single and not in_double:
-            if idx == 0 or line[idx - 1].isspace():
-                return line[:idx].rstrip()
-    return line.rstrip()
-
-
-def _parse_scalar(val: str, anchors: Dict[str, Any]) -> Any:
-    val = val.strip()
-    if val.startswith("*"):
-        return anchors[val[1:].strip()]
-    if val in {"null", "~", ""}:
-        return None
-    if val in {"true", "True"}:
-        return True
-    if val in {"false", "False"}:
-        return False
-    if val == "[]":
-        return []
-    if val == "{}":
-        return {}
-    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
-        return val[1:-1]
-    try:
-        if "." in val:
-            return float(val)
-        return int(val)
-    except ValueError:
-        return val
-
-
 def load_yaml_file(path: Path) -> Any:
-    try:
-        import yaml  # type: ignore
-
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
-    except ImportError:
-        pass
-
-    raw_lines = path.read_text(encoding="utf-8").splitlines()
-    lines: List[Tuple[int, str]] = []
-    for raw in raw_lines:
-        stripped = _strip_comment(raw)
-        if not stripped.strip():
-            continue
-        indent = len(stripped) - len(stripped.lstrip(" "))
-        lines.append((indent, stripped[indent:]))
-
-    anchors: Dict[str, Any] = {}
-
-    def parse_block_scalar(idx: int, parent_indent: int, style: str) -> Tuple[str, int]:
-        # Re-read from raw_lines? Better to preserve blank lines from raw_lines!
-        # Find corresponding raw content directly by scanning raw_lines is overkill;
-        # use the cleaned lines with single newline / space joining.
-        buf: List[str] = []
-        block_indent: Optional[int] = None
-        while idx < len(lines):
-            ind, txt = lines[idx]
-            if ind <= parent_indent:
-                break
-            if block_indent is None:
-                block_indent = ind
-            buf.append((" " * max(0, ind - block_indent)) + txt)
-            idx += 1
-        if style.startswith("|"):
-            return "\n".join(buf), idx
-        # Folded '>'
-        return " ".join(part.strip() for part in buf), idx
-
-    def parse_node(idx: int, expected_indent: int) -> Tuple[Any, int]:
-        if idx >= len(lines):
-            return None, idx
-        ind, txt = lines[idx]
-        if txt.startswith("- "):
-            return parse_list(idx, ind)
-        return parse_dict(idx, ind)
-
-    def parse_list(idx: int, list_indent: int) -> Tuple[List[Any], int]:
-        items: List[Any] = []
-        while idx < len(lines):
-            ind, txt = lines[idx]
-            if ind < list_indent or not txt.startswith("- "):
-                break
-            if ind > list_indent:
-                break
-            rest = txt[2:].strip()
-            if not rest:
-                val, idx = parse_node(idx + 1, list_indent + 2)
-                items.append(val)
-                continue
-
-            # Check for "- key: val" (mapping item inside list)
-            colon_match = re.match(r'^([A-Za-z0-9_.-]+|"[^"]+"|\'[^\']+\')\s*:(.*)$', rest)
-            if colon_match:
-                item_dict: Dict[str, Any] = {}
-                key = colon_match.group(1).strip("\"'")
-                val_part = colon_match.group(2).strip()
-                item_indent = list_indent + 2
-                if val_part in {"|", ">", "|-", ">-"}:
-                    s_val, idx = parse_block_scalar(idx + 1, list_indent, val_part)
-                    item_dict[key] = s_val
-                elif val_part.startswith("&"):
-                    anchor_name = val_part.split()[0][1:]
-                    after = val_part[len(anchor_name) + 1 :].strip()
-                    if after in {"|", ">", "|-", ">-"}:
-                        s_val, idx = parse_block_scalar(idx + 1, list_indent, after)
-                        anchors[anchor_name] = s_val
-                        item_dict[key] = s_val
-                    else:
-                        anchors[anchor_name] = _parse_scalar(after, anchors)
-                        item_dict[key] = anchors[anchor_name]
-                        idx += 1
-                elif val_part == "":
-                    if idx + 1 < len(lines) and lines[idx + 1][0] > list_indent:
-                        sub_val, idx = parse_node(idx + 1, item_indent)
-                        item_dict[key] = sub_val
-                    else:
-                        item_dict[key] = None
-                        idx += 1
-                else:
-                    item_dict[key] = _parse_scalar(val_part, anchors)
-                    idx += 1
-
-                # Parse remaining keys of this dict item at indent >= item_indent
-                if idx < len(lines) and lines[idx][0] == item_indent and not lines[idx][1].startswith("- "):
-                    more_dict, idx = parse_dict(idx, item_indent)
-                    item_dict.update(more_dict)
-                items.append(item_dict)
-            else:
-                items.append(_parse_scalar(rest, anchors))
-                idx += 1
-        return items, idx
-
-    def parse_dict(idx: int, dict_indent: int) -> Tuple[Dict[str, Any], int]:
-        mapping: Dict[str, Any] = {}
-        while idx < len(lines):
-            ind, txt = lines[idx]
-            if ind < dict_indent or txt.startswith("- "):
-                break
-            if ind > dict_indent:
-                break
-            m = re.match(r'^([^:]+?)\s*:(.*)$', txt)
-            if not m:
-                idx += 1
-                continue
-            key = m.group(1).strip().strip("\"'")
-            val_part = m.group(2).strip()
-            anchor_name: Optional[str] = None
-            if val_part.startswith("&"):
-                parts = val_part.split(None, 1)
-                anchor_name = parts[0][1:]
-                val_part = parts[1].strip() if len(parts) > 1 else ""
-
-            if val_part in {"|", ">", "|-", ">-"}:
-                val, idx = parse_block_scalar(idx + 1, dict_indent, val_part)
-            elif val_part == "":
-                if idx + 1 < len(lines) and lines[idx + 1][0] > dict_indent:
-                    val, idx = parse_node(idx + 1, dict_indent + 2)
-                else:
-                    val = None
-                    idx += 1
-            else:
-                val = _parse_scalar(val_part, anchors)
-                idx += 1
-
-            if anchor_name:
-                anchors[anchor_name] = val
-            mapping[key] = val
-        return mapping, idx
-
-    root, _ = parse_node(0, 0)
-    return root
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------------------

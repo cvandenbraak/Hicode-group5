@@ -59,11 +59,14 @@ def _destination_events(text: str) -> Events:
 
 
 def _is_abroad(origin: Optional[str]) -> bool:
+    """True when origin is abroad, a foreign country, or a validated non-Dutch city (e.g. Paris)."""
     norm = normalise(origin)
     if not norm or normalize_municipality(origin)[2]:
         return False
     country, _, _ = resolve_country(origin)
-    return norm in ORIGIN_ABROAD_PHRASES or (country is not None and country != "Netherlands")
+    if country == "Netherlands":
+        return False
+    return True
 
 
 def _domestic_origin_events(display: str) -> Events:
@@ -129,12 +132,15 @@ class ActionValidateOriginCity(Action):
         latest = latest_text(tracker)
         norm = normalise(raw)
 
-        # Placeholders, or the destination copied into origin_city.
+        # Destination copied into origin_city by the LLM: clear without counting as a user failure.
         dest = tracker.get_slot("destination_city")
-        if norm in INVALID_MUNICIPALITY_WORDS or (
-            dest and norm == normalise(dest) and not re.search(r"\b(from|within|inside)\b", normalise(latest))
-        ):
+        if dest and norm == normalise(dest) and not re.search(r"\b(from|within|inside)\b", normalise(latest)):
             return [SlotSet("answer_valid", False), SlotSet("origin_city", None)]
+        # Invalid placeholders ("Netherlands", "idk", "pizza"): count attempts so we never loop infinitely.
+        if norm in INVALID_MUNICIPALITY_WORDS:
+            if is_clearly_off_topic(raw) and failed_attempts(tracker) <= 2:
+                dispatcher.utter_message(text=SETTLENL_SCOPE_TEXT)
+            return rejected(tracker, SlotSet("origin_city", None))
 
         # "from Amsterdam to Arnhem": take the destination too, so a stale city never lingers.
         dest_events = _destination_events(latest) if _TO_RE.search(normalise(latest)) else []

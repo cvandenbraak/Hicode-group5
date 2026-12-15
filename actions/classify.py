@@ -13,13 +13,13 @@ DOMAIN_SIGNAL_RE = re.compile(
     r"\b("
     r"tax|taxes|belasting\w*|aanslag\w*|heffing\w*|afval\w*|riool\w*|woz\w*|ozb|"
     r"kwijtscheld\w*|remission|waiver|incasso|betalings\w*|vervaldatum|herinnering|"
-    r"aanmaning|dwangbevel|bezwaar\w*|waterschap\w*|zuiverings\w*|reinigings\w*|"
+    r"aanmaning|dwangbevel|bezwaar\w*|object|objection|appeal|waterschap\w*|zuiverings\w*|reinigings\w*|"
     r"pay|paying|paid|payment|amount|money|cost|costs|fee|fees|bill|bills|rate|rates|"
     r"same|everyone|everybody|equal|fair|reduce|afford|instalment\w*|installment\w*|"
     r"letter|letters|brief|envelope|document|term|terms|word|words|phrase|mean|means|meaning|explain|"
     r"permit|permits|verblijfs\w*|visa|mvv|ind|immigration|naturalis\w*|"
     r"brp|rni|bsn|burgerservice\w*|register\w*|inschrijv\w*|uittreksel|briefadres|"
-    r"digid|digi-d|mijnoverheid|berichtenbox|login|password|credentials|"
+    r"digid|digi-d|dicky day|dicki day|diggy d|digi day|mijnoverheid|berichtenbox|login|password|credentials|"
     r"move|moving|moved|relocat\w*|verhui\w*|adres\w*|address|"
     r"municipality|municipal|gemeente|city hall|town hall|"
     r"landlord|tenant|renter|rent|rental|huur\w*|koop\w*|deposit|borg|waarborg\w*|"
@@ -107,8 +107,8 @@ def has_off_topic_override(text: Optional[str]) -> bool:
     return False
 
 
-def is_clearly_off_topic(text: Optional[str]) -> bool:
-    """Return True for coherent non-gibberish sentences clearly outside SettleNL's scope."""
+def _is_off_topic(text: Optional[str], has_allowed_signal) -> bool:
+    """Shared off-topic check parameterized by the allowed-signal predicate."""
     if not text or not text.strip():
         return False
     if is_gibberish(text):
@@ -118,25 +118,17 @@ def is_clearly_off_topic(text: Optional[str]) -> bool:
     norm = normalise(text)
     if not has_real_words(norm, min_words=2):
         return False
-    if has_conversational_reply_signal(norm):
-        return False
-    return True
+    return not has_allowed_signal(norm)
+
+
+def is_clearly_off_topic(text: Optional[str]) -> bool:
+    """Return True for coherent non-gibberish sentences clearly outside SettleNL's scope."""
+    return _is_off_topic(text, has_conversational_reply_signal)
 
 
 def is_top_level_off_topic(text: Optional[str]) -> bool:
     """Classify top-level unhandled messages as out-of-scope vs gibberish/unclear."""
-    if not text or not text.strip():
-        return False
-    if is_gibberish(text):
-        return False
-    if has_off_topic_override(text):
-        return True
-    norm = normalise(text)
-    if not has_real_words(norm, min_words=2):
-        return False
-    if has_domain_signal(norm):
-        return False
-    return True
+    return _is_off_topic(text, has_domain_signal)
 
 
 GRATITUDE_RE = re.compile(
@@ -204,16 +196,28 @@ PAY_IN_PARTS_RE = re.compile(
 )
 
 
+_UI_HIT_RE = re.compile(
+    r"\bhit\s+(?:the\s+)?(?:wrong\s+)?(?:button|key|enter|send|submit|return|tab|link)\b",
+    re.I,
+)
+
 VIOLENCE_RE = re.compile(
-    r"\b(hit|hits|hitting|beat|beats|beaten|punch\w*|kick\w*|slap\w*|assault\w*|attack\w*|hurt\w*|"
-    r"violen\w*|weapon|knife|gun|kill\w*|threaten\w*\s+(?:to\s+)?(?:hurt|kill|beat|hit)|"
-    r"threat\w*\s+(?:of\s+)?violence|in\s+danger|unsafe\s+for\s+me|scared\s+for\s+my\s+life|abus\w*)\b",
+    r"\b(beat(?:s|en|ing)?|punch\w*|kick\w*|slap\w*|assault\w*|attack\w*|"
+    r"violen\w*|weapon|knife|gun|kill\w*|threaten\w*\s+(?:to\s+)?(?:hurt|kill|beat|hit|me|us)|"
+    r"threat\w*\s+(?:of\s+)?violence|in\s+danger|unsafe\s+for\s+me|scared\s+for\s+my\s+life|abus\w*)\b|"
+    r"\b(?:he|she|they|partner|husband|wife|boyfriend|girlfriend|landlord|landlady|boss|employer|"
+    r"roommate|housemate|someone|somebody|man|woman|people)\b.{0,24}\b(?:hit|hits|hitting|hurt|hurts|hurting)\b|"
+    r"\b(?:hit|hits|hitting|hurt|hurts|hurting)\s+(?:me|us|him|her|them|my\s+(?:child|kids?|partner|wife|husband|face|head|body))\b|"
+    r"\bgetting\s+(?:hit|hurt|beaten)\b",
     re.I,
 )
 
 
 def mentions_violence(text: Optional[str]) -> bool:
-    return bool(VIOLENCE_RE.search(normalise(text)))
+    norm = normalise(text)
+    if not norm or _UI_HIT_RE.search(norm):
+        return False
+    return bool(VIOLENCE_RE.search(norm))
 
 
 DISTRESS_RE = re.compile(
@@ -353,6 +357,11 @@ CREDENTIALS_RE = re.compile(
 CONFUSED_RE = re.compile(
     r"^(?:huh|eh|hm+|what|sorry|pardon|come\s+again)\W*$|\bwhat\s+did\s+you\s+(?:just\s+)?(?:say|mean)\b|"
     r"\bsay\s+(?:that|it)\s+again\b|\bi\s+(?:still\s+)?don\s*t\s+(?:get|understand)\s+(?:it|that|you)\b",
+    re.I,
+)
+
+STAY_UNSURE_RE = re.compile(
+    r"\b(not\s+sure|unsure|don\s*t\s+know|dont\s+know|idk|no\s+idea|depends|undecided|maybe)\b",
     re.I,
 )
 

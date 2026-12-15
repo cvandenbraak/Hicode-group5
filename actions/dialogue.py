@@ -21,6 +21,7 @@ from .content import (
     GOODBYE_TEXT,
     NO_YES_NO_TEXT,
     SETTLENL_SCOPE_TEXT,
+    STARTER_BUTTONS,
     build_housing_desk_text,
     digid_move_text,
     housing_guide_text,
@@ -247,5 +248,5 @@ class ActionGoodbyeUnlessAnswered(Action):
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain: Dict[str, Any]) -> Events:
         if tracker.get_slot("new_question_answered"):
             return [SlotSet("new_question_answered", False)]
-        dispatcher.utter_message(text=GOODBYE_TEXT)
+        dispatcher.utter_message(text=GOODBYE_TEXT, buttons=STARTER_BUTTONS)
         return []

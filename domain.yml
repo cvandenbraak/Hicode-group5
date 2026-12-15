@@ -131,11 +131,6 @@ slots:
     mappings:
       - type: controlled
 
-  municipality_housing_url:
-    type: text
-    mappings:
-      - type: controlled
-
   municipality_phone:
     type: text
     mappings:
@@ -164,17 +159,7 @@ slots:
       - type: controlled
 
   # --- Housing issues ---
-  housing_type:
-    type: text
-    mappings:
-      - type: from_llm
-
   housing_issue_type:
-    type: text
-    mappings:
-      - type: from_llm
-
-  housing_deduction:
     type: text
     mappings:
       - type: from_llm
@@ -547,7 +532,7 @@ responses:
         - title: "Permit & registration"
           payload: "Moving to the NL, do I need a permit?"
         - title: "Reporting a move / DigiD"
-          payload: "I'm moving to Nijmegen. Do I need DigiD to report it?"
+          payload: "Do I need DigiD to report a move?"
         - title: "Housing issue"
           payload: "Where can I report an employer housing or landlord issue?"
 
@@ -564,7 +549,7 @@ responses:
         - title: "Permit & registration"
           payload: "Moving to the NL, do I need a permit?"
         - title: "Reporting a move / DigiD"
-          payload: "I'm moving to Nijmegen. Do I need DigiD to report it?"
+          payload: "Do I need DigiD to report a move?"
         - title: "Housing issue"
           payload: "Where can I report an employer housing or landlord issue?"
 
@@ -608,7 +593,7 @@ responses:
         - title: "Permit & registration"
           payload: "Moving to the NL, do I need a permit?"
         - title: "Reporting a move / DigiD"
-          payload: "I'm moving to Nijmegen. Do I need DigiD to report it?"
+          payload: "Do I need DigiD to report a move?"
         - title: "Housing issue"
           payload: "Where can I report an employer housing or landlord issue?"
 
@@ -763,7 +748,7 @@ responses:
         - title: "Permit & registration"
           payload: "Moving to the NL, do I need a permit?"
         - title: "Reporting a move / DigiD"
-          payload: "I'm moving to Nijmegen. Do I need DigiD to report it?"
+          payload: "Do I need DigiD to report a move?"
         - title: "Housing issue"
           payload: "Where can I report an employer housing or landlord issue?"
 

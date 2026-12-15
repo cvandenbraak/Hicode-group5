@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -19,13 +20,26 @@ import app as flask_app
 import multimodal
 
 
+def _load_font(size: int = 28):
+    for candidate in (
+        "/System/Library/Fonts/Helvetica.ttc",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    ):
+        try:
+            return ImageFont.truetype(candidate, size)
+        except Exception:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def _make_letter_image(lines: list[str]) -> bytes:
     img = Image.new("RGB", (900, 420), color=(255, 255, 255))
     draw = ImageDraw.Draw(img)
-    try:
-        font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 28)
-    except Exception:
-        font = ImageFont.load_default()
+    font = _load_font(28)
     y = 30
     for line in lines:
         draw.text((35, y), line, fill=(15, 23, 42), font=font)
@@ -73,7 +87,7 @@ class TestMultimodal(unittest.TestCase):
         self.assertLessEqual(len(condensed_q), multimodal.MAX_RASA_MESSAGE_CHARS)
         self.assertTrue(condensed_q.startswith("Is waste tax the same for everyone?"))
 
-    def test_local_macos_ocr_reads_dutch_letter(self):
+    def test_local_ocr_reads_dutch_letter(self):
         env_patch = {
             "GEMINI_API_KEY": "",
             "GOOGLE_API_KEY": "",
@@ -81,21 +95,44 @@ class TestMultimodal(unittest.TestCase):
             "VISION_PROVIDER": "auto",
         }
         with patch.dict(os.environ, env_patch, clear=False):
-            png = _make_letter_image([
-                "Gemeente Nijmegen",
-                "Aanslag gemeentelijke belastingen 2026",
-                "Afvalstoffenheffing: EUR 312,00",
-                "Rioolheffing: EUR 145,00",
-                "Vervaldatum: 31-03-2026",
-            ])
-            result = multimodal.analyze_screenshot(png, user_message="")
-            self.assertEqual(result["mode"], "local_ocr")
-            self.assertEqual(result["provider"], "macos_vision")
-            text_lower = result["extracted_text"].lower()
-            self.assertIn("nijmegen", text_lower)
-            self.assertIn("afvalstoffenheffing", text_lower)
-            self.assertIn("rioolheffing", text_lower)
-            self.assertIn("31-03-2026", text_lower)
+            status = multimodal.get_multimodal_status()
+            if not status["available"]:
+                self.skipTest("No local OCR engine (macOS Vision or Tesseract) installed on this host")
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp_path = Path(tmpdir)
+                with patch.object(multimodal, "OCR_CACHE_DIR", tmp_path), patch.object(
+                    multimodal, "OCR_BINARY_PATH", tmp_path / "macos_vision_ocr"
+                ):
+                    png = _make_letter_image([
+                        "Gemeente Nijmegen",
+                        "Aanslag gemeentelijke belastingen 2026",
+                        "Afvalstoffenheffing: EUR 312,00",
+                        "Rioolheffing: EUR 145,00",
+                        "Vervaldatum: 31-03-2026",
+                    ])
+                    result = multimodal.analyze_screenshot(png, user_message="")
+                    self.assertEqual(result["mode"], "local_ocr")
+                    self.assertIn(result["provider"], {"macos_vision", "tesseract"})
+                    text_lower = result["extracted_text"].lower()
+                    self.assertIn("nijmegen", text_lower)
+                    self.assertIn("afvalstoffenheffing", text_lower)
+                    self.assertIn("rioolheffing", text_lower)
+                    self.assertIn("31-03-2026", text_lower)
+
+    def test_analyze_screenshot_despaces_ocr_text(self):
+        env_patch = {
+            "GEMINI_API_KEY": "",
+            "GOOGLE_API_KEY": "",
+            "OPENAI_API_KEY": "",
+            "VISION_PROVIDER": "auto",
+        }
+        png = _make_letter_image(["Test"])
+        spaced_ocr = "G e m e e n t e  N i j m e g e n\nRioolheffing EUR 1 6 8,00"
+        with patch.dict(os.environ, env_patch, clear=False):
+            with patch("multimodal.run_local_ocr", return_value=(spaced_ocr, "tesseract")):
+                result = multimodal.analyze_screenshot(png, user_message="")
+                self.assertIn("Gemeente Nijmegen", result["extracted_text"])
+                self.assertIn("EUR 168,00", result["extracted_text"])
 
     def test_vision_llm_gemini_path(self):
         env_patch = {
@@ -146,9 +183,25 @@ class TestMultimodal(unittest.TestCase):
         png = _make_letter_image(["Gemeente Nijmegen", "Afvalstoffenheffing 2026"])
         with patch.dict(os.environ, env_patch, clear=False):
             with patch("multimodal.requests.post", side_effect=RuntimeError("API down")):
-                result = multimodal.analyze_screenshot(png, user_message="")
-                self.assertEqual(result["mode"], "local_ocr")
-                self.assertIn("afvalstoffenheffing", result["extracted_text"].lower())
+                with patch("multimodal.run_local_ocr", return_value=("Gemeente Nijmegen\nAfvalstoffenheffing 2026", "tesseract")):
+                    result = multimodal.analyze_screenshot(png, user_message="")
+                    self.assertEqual(result["mode"], "local_ocr")
+                    self.assertIn("afvalstoffenheffing", result["extracted_text"].lower())
+
+    def test_gemini_uses_header_not_query_param(self):
+        env_patch = {"GEMINI_API_KEY": "secret-test-key", "OPENAI_API_KEY": "", "VISION_PROVIDER": "gemini"}
+        fake_resp = MagicMock()
+        fake_resp.raise_for_status.return_value = None
+        fake_resp.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": json.dumps({"answer": "OK", "extracted_text": "BRP"})}]}}]
+        }
+        png = _make_letter_image(["BRP"])
+        with patch.dict(os.environ, env_patch, clear=False):
+            with patch("multimodal.requests.post", return_value=fake_resp) as mock_post:
+                multimodal.analyze_screenshot(png, user_message="Explain")
+                _, kwargs = mock_post.call_args
+                self.assertNotIn("params", kwargs)
+                self.assertEqual(kwargs["headers"].get("x-goog-api-key"), "secret-test-key")
 
     def test_flask_send_multimodal_validation(self):
         client = flask_app.app.test_client()

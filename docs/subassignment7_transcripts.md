@@ -1,3 +1,5 @@
+> **[HISTORICAL — Sub-assignment 7 snapshot]** Captured during Sub-assignment 7 before the final hardening sprint. Earlier prompt wording and `"Thanks!"` edge cases visible in this snapshot were fixed in later commits; see `evaluations/e2e_results_passed.yml` and `evaluations/README.md` for current verified behaviour.
+
 # Sub-assignment 7 — Live Happy & Repair Path Transcripts
 
 Generated directly against the live SettleNL Rasa Pro + Flask server (`http://localhost:3000`).
